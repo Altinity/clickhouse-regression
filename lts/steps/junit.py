@@ -72,6 +72,14 @@ def parse_junit(xml_paths, strip_prefix=""):
             if classname == name:
                 classname = ""
             outcome, message, details = _outcome(testcase)
+            # CTest's failure element only says "Failed"; what went wrong is at
+            # the end of the test's output, so it becomes part of the message
+            # that xfails match.
+            output = _child(testcase, "system-out")
+            if outcome in ("failed", "error") and not details.strip():
+                if output is not None and (output.text or "").strip():
+                    details = output.text
+                    message = f"{message}\n{details.strip()[-1500:]}"
             cases.append(
                 {
                     "path": [

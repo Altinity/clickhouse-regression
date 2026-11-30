@@ -21,10 +21,12 @@
         * 4.4.1 [RQ.SRS-107.DBeaver.UI.Queries](#rqsrs-107dbeaveruiqueries)
     * 4.5 [Navigator](#navigator)
         * 4.5.1 [RQ.SRS-107.DBeaver.UI.Navigator](#rqsrs-107dbeaveruinavigator)
-    * 4.6 [Screenshots](#screenshots)
-        * 4.6.1 [RQ.SRS-107.DBeaver.UI.Screenshots](#rqsrs-107dbeaveruiscreenshots)
-    * 4.7 [Compatibility](#compatibility)
-        * 4.7.1 [RQ.SRS-107.DBeaver.UI.Compatibility.LTS](#rqsrs-107dbeaveruicompatibilitylts)
+    * 4.6 [Log](#log)
+        * 4.6.1 [RQ.SRS-107.DBeaver.UI.Log](#rqsrs-107dbeaveruilog)
+    * 4.7 [Screenshots](#screenshots)
+        * 4.7.1 [RQ.SRS-107.DBeaver.UI.Screenshots](#rqsrs-107dbeaveruiscreenshots)
+    * 4.8 [Compatibility](#compatibility)
+        * 4.8.1 [RQ.SRS-107.DBeaver.UI.Compatibility.LTS](#rqsrs-107dbeaveruicompatibilitylts)
 
 ## Introduction
 
@@ -148,6 +150,16 @@ After a refresh, the navigator SHALL show the database `lts_dbeaver_ui`, its
 table `events` and the table's columns with their types: `id (UInt64)`,
 `name (String)`, `created (DateTime)`, `score (Nullable(Float64))` and
 `tags (Array(String))`.
+
+### Log
+
+#### RQ.SRS-107.DBeaver.UI.Log
+version: 1.0
+
+DBeaver's debug log, `.metadata/dbeaver-debug.log` in its workspace, SHALL
+contain no Java exception after the session. DBeaver logs some failures there
+without showing them, for example when it can't parse the server version and
+turns off JSON rendering.
 
 ### Screenshots
 

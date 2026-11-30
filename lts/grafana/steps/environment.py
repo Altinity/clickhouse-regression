@@ -9,6 +9,7 @@ from testflows.core import *
 
 from lts.steps.docker import (
     compose_command,
+    compose_container,
     compose_down,
     save_compose_logs,
     suite_results_dir,
@@ -82,6 +83,16 @@ def grafana_environment(
         logs_dir = os.path.join(suite_results_dir("grafana"), "logs")
         save_compose_logs(_compose_cmd(compose_file), env, logs_dir)
         compose_down(_compose_cmd(compose_file), env, logs_dir)
+
+
+def clickhouse_container(context):
+    """Return the container ID of the ClickHouse service of the environment
+    that ``grafana_environment`` started in ``context``."""
+    return compose_container(
+        _compose_cmd(context.grafana_compose_file),
+        context.grafana_compose_env,
+        "clickhouse",
+    )
 
 
 def _get_compose_service_host_port(compose_file, env, service, container_port):

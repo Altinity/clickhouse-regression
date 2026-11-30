@@ -103,24 +103,88 @@ def lts_argparser(parser):
 
 # ClickHouse#108038: INSERT of string datetime literals ignores
 # use_client_time_zone when async_insert is on, the default since 26.3. These
-# tests pass with async_insert=0. The xfails apply only from 26.3 and only to
-# that failure, so any other failure at these paths is still reported.
+# tests pass with async_insert=0. ClickHouse#109051 fixed it in 26.7 and was not
+# backported. The xfails apply only from 26.3 to 26.6 and only to that failure,
+# so any other failure at these paths is still reported.
 issue_108038 = "https://github.com/ClickHouse/ClickHouse/issues/108038"
+
+
+def affected_by_108038(test):
+    return check_clickhouse_version(">=26.3")(test) and check_clickhouse_version(
+        "<26.7"
+    )(test)
+
+
 wrong_client_timezone = r"AssertionError: '\d+\\n\d+\\n' != '\d+\\n\d+\\n'"
 naive_column_not_converted = r"AssertionError: np\.False_ is not true"
 
+# Through iusql, the Unicode isql, the ODBC driver sends the 50-byte UTF-8 string
+# 'абвгдеёжзийклмнопрстуфхцч' as more than 100 bytes, so inserting it into a
+# FixedString(100) fails with TOO_LARGE_STRING_SIZE. Through isql it is stored
+# as 50 bytes. Seen on 26.3 and 26.8. The xfail applies only while it is the
+# only failed query.
+iusql_cyrillic_fixedstring = (
+    "iusql: Cyrillic string too long for FixedString(100), "
+    "see lts/clickhouse_odbc/AGENTS.md"
+)
+only_fixedstring_insert_failed = (
+    r".*FAILED QUERIES: 1\n\[INSERT INTO test\.fixedstring VALUES \('a'\), "
+    r"\('abcdefg'\), \('абвгдеёжзийклмнопрстуфхцч'\)\]\s*\Z"
+)
+
+# DBeaver parses the server version with OSGi Version, which rejects the dot in
+# the qualifier of every Altinity version (26.8.39.20001.altinityantalya). It
+# then logs the exception and turns off JSON string rendering. Still in DBeaver
+# 26.3.0 (ClickhouseDataSource.isJsonStringSerializationSupported). The xfail
+# applies only while that exception is the only one in the log.
+dbeaver_altinity_version = (
+    "DBeaver can't parse Altinity server versions, JSON rendering is off, "
+    "see lts/dbeaver_ui/AGENTS.md"
+)
+only_altinity_version_exceptions = (
+    r"\d+ exceptions in dbeaver-debug\.log:\n"
+    r"(Can't determine ClickHouse server version for JSON rendering\n"
+    r"java\.lang\.IllegalArgumentException: invalid version \"\d+(\.\d+)*\.altinity\w+\": "
+    r"invalid qualifier \"[^\"\n]+\"\n?)+\Z"
+)
+
+# clickhouse-java's jdbc-v2 tests fail on any table engine or keyword of the
+# server that the driver does not know. Antalya builds add the Hybrid engine and
+# the CLAIMS, EXPORT and PROCESSOR keywords, which upstream ClickHouse does not
+# have. The xfails apply only while those are the only unknown ones.
+antalya_catalog = (
+    "clickhouse-java does not know Antalya-only engines and keywords, "
+    "see lts/clickhouse_jdbc/AGENTS.md"
+)
+only_hybrid_engine_unmapped = r".*Unmapped engines: \[Hybrid\] expected"
+only_antalya_keywords_new = (
+    r".*system\.keywords.*: \[\"CLAIMS\", \"EXPORT\", \"PROCESSOR\"\] expected"
+)
+
 xfails = {
+    "/lts/dbeaver-ui/session/dbeaver log": [
+        (Fail, dbeaver_altinity_version, None, only_altinity_version_exceptions)
+    ],
+    "/lts/clickhouse-odbc/test*sh-iusql-dsn-*": [
+        (Fail, iusql_cyrillic_fixedstring, None, only_fixedstring_insert_failed)
+    ],
+    "/lts/clickhouse-jdbc/v2/jdbc/metadata/*DatabaseMetaDataTest/testAllTableEnginesFromSystemTableEnginesAreMapped": [
+        (Fail, antalya_catalog, None, only_hybrid_engine_unmapped)
+    ],
+    "/lts/clickhouse-jdbc/v2/jdbc/StatementSQLTest/testAllowedKeywordAliasesMatchSystemKeywords": [
+        (Fail, antalya_catalog, None, only_antalya_keywords_new)
+    ],
     "/lts/clickhouse-driver/tests/columns/test_datetime/*TimezonesTestCase/test_use_client_timezone": [
-        (Fail, issue_108038, check_clickhouse_version(">=26.3"), wrong_client_timezone)
+        (Fail, issue_108038, affected_by_108038, wrong_client_timezone)
     ],
     "/lts/clickhouse-driver/tests/numpy/columns/test_datetime/*TimezonesTestCase/test_use_client_timezone": [
-        (Fail, issue_108038, check_clickhouse_version(">=26.3"), wrong_client_timezone)
+        (Fail, issue_108038, affected_by_108038, wrong_client_timezone)
     ],
     "/lts/clickhouse-driver/tests/numpy/columns/test_datetime/*TimezonesTestCase/test_read_tz_naive_column_with_client_timezone": [
         (
             Fail,
             issue_108038,
-            check_clickhouse_version(">=26.3"),
+            affected_by_108038,
             naive_column_not_converted,
         )
     ],
@@ -195,31 +259,32 @@ def regression(
     )
     note(f"ClickHouse version: {self.context.clickhouse_version}")
 
-    Feature(test=load("lts.clickhouse_odbc.feature", "feature"))(
+    Feature(test=load("lts.clickhouse_odbc.feature", "feature"), flags=TE)(
         release=odbc_release,
     )
-    Feature(test=load("lts.superset.feature", "feature"))(
+    Feature(test=load("lts.superset.feature", "feature"), flags=TE)(
         superset_version=superset_version,
         clickhouse_driver=clickhouse_driver,
     )
-    Feature(test=load("lts.grafana.feature", "feature"))(
+    Feature(test=load("lts.grafana.feature", "feature"), flags=TE)(
         grafana_version=grafana_version,
         grafana_plugin_version=grafana_plugin_version,
     )
-    Feature(test=load("lts.clickhouse_driver.feature", "feature"))(
+    Feature(test=load("lts.clickhouse_driver.feature", "feature"), flags=TE)(
         release=clickhouse_driver_release,
     )
-    Feature(test=load("lts.clickhouse_sqlalchemy.feature", "feature"))(
+    Feature(test=load("lts.clickhouse_sqlalchemy.feature", "feature"), flags=TE)(
         release=sqlalchemy_release,
+        driver_release=clickhouse_driver_release,
     )
-    Feature(test=load("lts.clickhouse_jdbc.feature", "feature"))(
+    Feature(test=load("lts.clickhouse_jdbc.feature", "feature"), flags=TE)(
         release=jdbc_release,
         maven_args=jdbc_maven_args,
     )
-    Feature(test=load("lts.dbeaver.feature", "feature"))(
+    Feature(test=load("lts.dbeaver.feature", "feature"), flags=TE)(
         dbeaver_version=dbeaver_version,
     )
-    Feature(test=load("lts.dbeaver_ui.feature", "feature"))(
+    Feature(test=load("lts.dbeaver_ui.feature", "feature"), flags=TE)(
         dbeaver_version=dbeaver_version,
     )
 

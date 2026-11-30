@@ -155,7 +155,11 @@ that groups related `@TestScenario` functions.
 3. reports every `<testcase>` as a scenario through
    `lts.steps.junit.report_junit_results`. The dotted class name becomes
    nested features, so `tests.test_x.SomeTestCase::test_y` is reported as
-   `/lts/<suite>/tests/test_x/SomeTestCase/test_y`.
+   `/lts/<suite>/tests/test_x/SomeTestCase/test_y`. A failure without text,
+   as CTest writes, gets the end of the test's output as its message, so an
+   xfail can match it;
+4. checks the server's error log in the scenario `clickhouse server log`
+   (`lts.steps.server_log`), unless `server_log=False`.
 
 Known failures of these tests go into `xfails` in `lts/regression.py` using those
 paths. Do not use `.` in an `xfails` pattern for a class name: TestFlows
@@ -174,6 +178,19 @@ Rules for runners, each of which was a real hole:
   `ok_exit_codes` (pytest `0, 1`; Maven with `-Dmaven.test.failure.ignore` `0`).
   A crashed or interrupted tool can leave partial JUnit XML in which everything
   passed.
+- Copy `/var/log/clickhouse-server/clickhouse-server.log` and
+  `clickhouse-server.err.log` to `/results/logs/` in the exit trap, and send the
+  entrypoint's output to `logs/clickhouse-entrypoint.log`. The entrypoint
+  prints only its startup lines, and the real logs are lost with the
+  container. Suites that run their own containers (grafana, superset,
+  dbeaver-ui) copy them with `copy_server_logs` and run `check_server_log` in a
+  `finally`.
+- Check that the tool's tests reached the image under test. clickhouse-java
+  renamed its image option in v0.11.1 and silently tested upstream
+  `clickhouse/clickhouse-server:latest`; the jdbc suite now checks the image
+  of every container Testcontainers starts.
+- Check every pinned dependency's version, not only the tool's: an unpinned
+  clickhouse-driver made clickhouse-sqlalchemy test a release no suite tests.
 
 Patches for the Python drivers live in `configs/patches/`. `<release>.series`
 lists the patches for one release in order; a release without its own series
@@ -201,6 +218,12 @@ Every one of these was a real false positive in this suite:
   features outside the requirements rather than as requirements.
 - Prove a new check can fail: run it against a deliberately broken image, for
   example a `users.d` profile with `readonly=1` or `limit=3`.
+- Don't trust a client's exit code: `isql -b` exits 0 when a query fails, so
+  the ODBC `test.sh` targets passed with failed queries. Look for the tool's
+  error marker in its output.
+- Anchor an xfail's message regex at the end with `\Z`, not `$`: xfails match
+  with `re.MULTILINE`, so `$` stops at the first line end and lets extra
+  failures through.
 
 Shared helpers have unit tests: `python3 -m unittest discover -s lts/steps/tests -t .`
 
@@ -225,7 +248,7 @@ you change what the suite does.
 | `--grafana-plugin-version <ver>` | 3.4.9 | Altinity clickhouse-grafana plugin version |
 | `--clickhouse-driver-release <tag>` | 0.2.10 | clickhouse-driver (Python) git tag |
 | `--sqlalchemy-release <tag>` | 0.3.2 | clickhouse-sqlalchemy git tag |
-| `--jdbc-release <tag>` | v0.11.2 | clickhouse-java git tag (clickhouse-jdbc module) |
+| `--jdbc-release <tag>` | v0.11.2 | clickhouse-java git tag (clickhouse-jdbc and jdbc-v2 modules) |
 | `--jdbc-maven-args "<opts>"` | | Extra `mvn verify` options, e.g. one test class |
 | `--dbeaver-version <tag>` | 26.2.1 | DBeaver CE tag: its bundled JDBC driver (dbeaver) and the release that is run (dbeaver-ui) |
 

@@ -1,19 +1,22 @@
 # clickhouse-jdbc suite — agent instructions
 
-This suite tests the `clickhouse-jdbc` module of [clickhouse-java] against a
-ClickHouse LTS image by running the module's own unit and integration tests.
+This suite tests the JDBC drivers of [clickhouse-java], the `clickhouse-jdbc`
+module (V1) and the `jdbc-v2` module (V2), against a ClickHouse LTS image by
+running the modules' own unit and integration tests.
 It follows the shared conventions in [../AGENTS.md](../AGENTS.md); debugging is
 in [../DEBUGGING.md](../DEBUGGING.md#clickhouse-jdbc).
 
 ## How it works
 
 The runner is a Maven + JDK 17 container. It clones clickhouse-java at
-`$RELEASE`, builds the module and runs `mvn verify` with
-`-DclickhouseImage=<image under test>`. The integration tests then start
-ClickHouse from that image themselves with Testcontainers, through the host's
-Docker socket. Surefire (unit) and Failsafe (integration) XML is copied to
-`reports/` and each testcase is reported under `/lts/clickhouse-jdbc/`, for
-example `/lts/clickhouse-jdbc/jdbc/ClickHouseConnectionTest/testAutoCommit`.
+`$RELEASE`, builds both modules and runs `mvn verify -fae` with the image
+under test in `TEST_CLICKHOUSE_IMAGE` and `-DclickhouseImage`. The integration
+tests then start ClickHouse from that image themselves with Testcontainers,
+through the host's Docker socket. Surefire (unit) and Failsafe (integration)
+XML is copied to `reports/<module>/` and each testcase is reported under
+`/lts/clickhouse-jdbc/v1/` or `/lts/clickhouse-jdbc/v2/`, for example
+`/lts/clickhouse-jdbc/v1/jdbc/ClickHouseConnectionTest/testAutoCommit`. The
+scenario `clickhouse image` then checks which images Testcontainers started.
 
 | File | Role |
 |---|---|
@@ -33,6 +36,17 @@ python3 lts/regression.py --clickhouse docker://<image> --only "/lts/clickhouse-
 `--jdbc-release <tag>` selects the clickhouse-java tag (default `v0.11.2`).
 
 ## Rules
+
+- **Pass the image both ways, and keep the `clickhouse image` check.** From
+  v0.11.1 the test harness reads the image only from the environment variable
+  `TEST_CLICKHOUSE_IMAGE`; up to v0.11.0 only from the system property
+  `clickhouseImage`. With neither it starts `clickhouse/clickhouse-server:latest`
+  without an error. That happened with v0.11.2 before the variable was set: the
+  CI run passed and tested upstream latest, not the image under test. The check
+  reads `logs/testcontainers-images.log` (`docker events` for containers
+  labeled `org.testcontainers=true`) and fails if the image under test was not
+  started or another ClickHouse image was.
+- **Keep `-fae`** so V2 still runs when the V1 build or tests break Maven.
 
 - **Mount the work directory at the same path** on the host and in the
   runner. Testcontainers bind-mounts test resources and `java.io.tmpdir` into
@@ -70,6 +84,16 @@ python3 lts/regression.py --clickhouse docker://<image> --only "/lts/clickhouse-
   on 26.8** with `DECIMAL_OVERFLOW`: `setLong` sends a bare integer, which
   26.8 reads as seconds (`input_format_read_datetime_number_as_raw_value`
   now defaults to 0). v0.11.2 binds a `LocalDateTime` there and passes.
+- **V2 fails its catalog-completeness tests on Antalya builds.**
+  `*DatabaseMetaDataTest/testAllTableEnginesFromSystemTableEnginesAreMapped`
+  fails with `Unmapped engines: [Hybrid]`, and
+  `StatementSQLTest/testAllowedKeywordAliasesMatchSystemKeywords` with the new
+  keywords `CLAIMS`, `EXPORT` and `PROCESSOR`. Upstream 26.8 and 26.11 have
+  neither; the Antalya 26.8 build has all of them. V2's `getTables` then has no
+  table type for `Hybrid` tables. Both are scoped xfails in `lts/regression.py`
+  that apply only while those are the only unknown names.
+- **V2 skips 21 tests by design**: the `*DatabaseMetaDataWithEmptyFormatTest`
+  classes throw `SkipException` for the tests they cannot run.
 - **A class whose setup fails** shows one failure and many skips: TestNG skips
   the tests that depend on the setup. Read the setup failure.
 
@@ -80,11 +104,11 @@ clickhouse-java's own tests define what runs, so you don't write tests here:
 - **A test fails because of a ClickHouse bug, or is flaky**: add a scoped xfail
   in `lts/regression.py` with the issue link, a `check_clickhouse_version()`
   condition and a failure-message pattern. Test paths look like
-  `/lts/clickhouse-jdbc/jdbc/<Class>/<test>`.
-- **Another clickhouse-java module** (for example `jdbc-v2` or `client-v2`):
-  change `-pl` in both `mvn` calls in `configs/runner.sh`, copy that module's
-  `target/*-reports/TEST-*.xml` in `finish()`, and set `strip_prefix` and
-  `min_tests` in `feature.py` for the new count. Expect a longer run.
+  `/lts/clickhouse-jdbc/v1/jdbc/<Class>/<test>`.
+- **Another clickhouse-java module** (for example `client-v2`): add it to
+  `modules` in `configs/runner.sh`, and a feature for `reports/<module>/*.xml`
+  to `xml_glob`, `min_tests` and `max_skipped` in `feature.py`. Expect a
+  longer run.
 
 ## Before you finish
 
@@ -129,8 +153,9 @@ Some changes to this suite need matching changes outside `lts/clickhouse_jdbc/`:
 
 ## Evidence
 
-`lts/_instances/clickhouse_jdbc/`: `reports/surefire-*.xml`,
-`reports/failsafe-*.xml`, `logs/build.log`, `logs/test.log` (Maven output).
+`lts/_instances/clickhouse_jdbc/`: `reports/<module>/surefire-*.xml`,
+`reports/<module>/failsafe-*.xml`, `logs/build.log`, `logs/test.log` (Maven
+output), `logs/testcontainers-images.log`.
 The `work/` directory is scratch space and is not collected.
 
 [clickhouse-java]: https://github.com/ClickHouse/clickhouse-java

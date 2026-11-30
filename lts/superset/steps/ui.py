@@ -17,6 +17,9 @@ from testflows.core import *
 
 from lts.steps.docker import screenshots_dir
 
+# configs/ca.crt in the Superset container; it signed the server's certificate,
+# which is issued to the host name clickhouse.
+CA_CERT = "/etc/lts/ca.crt"
 
 # ---------------------------------------------------------------------------
 # WebDriver
@@ -215,14 +218,15 @@ def _sqlalchemy_uri(driver, scheme):
             return "clickhouse+native://default:@clickhouse:9000/default"
         if scheme == "https":
             # clickhouse-sqlalchemy has no clickhouse+https scheme; HTTPS is
-            # the http driver with protocol=https.
-            return "clickhouse+http://default:@clickhouse:8443/default?protocol=https&verify=false"
+            # the http driver with protocol=https. verify is passed to
+            # requests, which takes a CA file.
+            return f"clickhouse+http://default:@clickhouse:8443/default?protocol=https&verify={CA_CERT}"
         return "clickhouse+http://default:@clickhouse:8123/default"
 
     if scheme == "native":
         return None
     if scheme == "https":
-        return "clickhousedb+connect://default:@clickhouse:8443/default?secure=true&verify=false"
+        return f"clickhousedb+connect://default:@clickhouse:8443/default?secure=true&ca_cert={CA_CERT}"
     return "clickhousedb+connect://default:@clickhouse:8123/default"
 
 

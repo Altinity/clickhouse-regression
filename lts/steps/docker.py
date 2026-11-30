@@ -111,16 +111,11 @@ def build_clickhouse_image(self, binary_path, base_image, tag):
     os.makedirs(context_dir)
     shutil.copy(binary_path, os.path.join(context_dir, "clickhouse"))
     with open(os.path.join(context_dir, "Dockerfile"), "w") as f:
-        f.write(
-            "ARG BASE_IMAGE\n"
-            "FROM ${BASE_IMAGE}\n"
-            "COPY clickhouse /usr/bin/clickhouse\n"
-        )
+        f.write(f"FROM {base_image}\nCOPY clickhouse /usr/bin/clickhouse\n")
     try:
         build_runner_image(
             context_dir=context_dir,
             tag=tag,
-            build_args={"BASE_IMAGE": base_image},
             log_path=os.path.join(LTS_DIR, "_instances", "clickhouse_image.log"),
         )
     finally:
@@ -213,6 +208,22 @@ def save_compose_logs(compose_cmd, env, logs_dir, timeout=120):
                 timeout,
             )
     note(f"saved logs of {services} to {logs_dir}")
+
+
+def compose_container(compose_cmd, env, service, timeout=60):
+    """Return the container ID of a Compose service, or an empty string."""
+    try:
+        result = subprocess.run(
+            compose_cmd + ["ps", "--all", "-q", service],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return ""
+    return result.stdout.strip()
 
 
 def compose_down(compose_cmd, env, logs_dir, timeout=300):

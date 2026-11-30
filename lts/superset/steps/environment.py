@@ -9,6 +9,7 @@ from testflows.core import *
 
 from lts.steps.docker import (
     compose_command,
+    compose_container,
     compose_down,
     save_compose_logs,
     suite_results_dir,
@@ -22,6 +23,16 @@ PROJECT_NAME = f"superset-lts-{os.getpid()}"
 def _compose_cmd(compose_file):
     """Return the base docker compose command list with the LTS project name."""
     return compose_command() + ["-f", compose_file, "-p", PROJECT_NAME]
+
+
+def clickhouse_container(context):
+    """Return the container ID of the ClickHouse service of the environment
+    that ``superset_environment`` started in ``context``."""
+    return compose_container(
+        _compose_cmd(context.superset_compose_file),
+        context.superset_compose_env,
+        "clickhouse",
+    )
 
 
 def _get_compose_service_host_port(compose_file, env, service, container_port):

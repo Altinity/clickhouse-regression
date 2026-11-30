@@ -2,6 +2,8 @@
 ClickHouse server, create a dataset from the SQL editor, query it and find it
 in the navigator. The scenarios run in order and share the session."""
 
+import re
+
 from testflows.core import *
 from testflows.asserts import error
 
@@ -11,9 +13,10 @@ from lts.dbeaver_ui.requirements.requirements import (
     RQ_SRS_107_DBeaver_UI_Dataset,
     RQ_SRS_107_DBeaver_UI_Queries,
     RQ_SRS_107_DBeaver_UI_Navigator,
+    RQ_SRS_107_DBeaver_UI_Log,
     RQ_SRS_107_DBeaver_UI_Screenshots,
 )
-from lts.dbeaver_ui.steps.environment import clickhouse_query
+from lts.dbeaver_ui.steps.environment import clickhouse_query, docker_exec
 from lts.dbeaver_ui.steps.desktop import screenshot, wait_for
 from lts.dbeaver_ui.steps.dbeaver import (
     expand_node,
@@ -26,6 +29,11 @@ from lts.dbeaver_ui.steps.dbeaver import (
     run_script,
     test_connection,
 )
+
+DEBUG_LOG = "/root/workspace/.metadata/dbeaver-debug.log"
+LOG_PREFIX = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+ - ")
+# The first line of a Java exception: its class name, then optionally a message.
+JAVA_EXCEPTION = re.compile(r"^(?:[\w$]+\.)+[\w$]*(?:Exception|Error)(?::|$)")
 
 DATABASE = "lts_dbeaver_ui"
 TABLE = f"{DATABASE}.events"
@@ -157,10 +165,33 @@ def navigator(self):
         screenshot(name="navigator")
 
 
+@TestScenario
+@Requirements(RQ_SRS_107_DBeaver_UI_Log("1.0"))
+def dbeaver_log(self):
+    """DBeaver logged no exception during the session."""
+    with When("I read DBeaver's debug log"):
+        lines = docker_exec("cat", DEBUG_LOG).splitlines()
+
+    with Then("it has no exception"):
+        # An entry is a timestamped message, then the exception and its stack.
+        exceptions = [
+            f"{LOG_PREFIX.sub('', lines[i - 1]) if i else ''}\n{line}"
+            for i, line in enumerate(lines)
+            if JAVA_EXCEPTION.match(line)
+        ]
+        if exceptions:
+            fail(
+                f"{len(exceptions)} exceptions in dbeaver-debug.log:\n"
+                + "\n".join(exceptions)
+            )
+
+
 @TestFeature
 @Name("session")
 def feature(self):
     """Run the DBeaver session in order. A failed scenario stops the session,
     because every later scenario depends on the ones before it."""
-    for scenario in (start, create_connection, create_dataset, queries, navigator):
+    for scenario in (
+        start, create_connection, create_dataset, queries, navigator, dbeaver_log
+    ):
         Scenario(run=scenario)

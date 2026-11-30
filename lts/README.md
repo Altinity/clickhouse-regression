@@ -11,7 +11,7 @@ Runs integration tests for third-party tools against ClickHouse LTS builds.
 | `grafana/` | Altinity clickhouse-grafana plugin | Web UI | Active |
 | `clickhouse_driver/` | clickhouse-driver (Python, native protocol) | Tool's test suite | Active |
 | `clickhouse_sqlalchemy/` | clickhouse-sqlalchemy dialect | Tool's test suite | Active |
-| `clickhouse_jdbc/` | clickhouse-jdbc module of clickhouse-java | Tool's test suite | Active |
+| `clickhouse_jdbc/` | clickhouse-jdbc (V1) and jdbc-v2 (V2) modules of clickhouse-java | Tool's test suite | Active |
 | `dbeaver/` | JDBC driver bundled with DBeaver CE (DBeaver itself is not run) | Smoke checks | Active |
 | `dbeaver_ui/` | DBeaver CE itself, driven through its user interface | Desktop UI | Active |
 
@@ -230,10 +230,15 @@ suite folder, for example `lts/_instances/clickhouse_odbc/`.
   `/lts/clickhouse-driver/tests/columns/test_datetime/DateTimeTimezonesTestCase/test_use_client_timezone`.
   The folder holds the JUnit XML (`junit.xml`, or `reports/` for
   clickhouse-jdbc) and the runner's `logs/build.log` and `logs/test.log`, plus
-  `logs/clickhouse-server.log` for the suites that run ClickHouse in the
-  runner and `logs/ctest-detailed.log` for clickhouse-odbc. Each suite fails if
-  fewer tests than its known count run, or if more are skipped than expected;
-  the thresholds are in each `feature.py`.
+  the server's `logs/clickhouse-server.log` and `logs/clickhouse-server.err.log`
+  for the suites that run ClickHouse in the runner and `logs/ctest-detailed.log`
+  for clickhouse-odbc. Each suite fails if fewer tests than its known count
+  run, or if more are skipped than expected; the thresholds are in each
+  `feature.py`.
+
+Every suite except clickhouse-jdbc ends with the scenario `clickhouse server
+log`, which fails if the server logged a crash (`<Fatal>`) or a
+`LOGICAL_ERROR`, or if its log was not collected.
 
 [DEBUGGING.md](DEBUGGING.md#4-read-the-artifacts) lists every file per suite.
 

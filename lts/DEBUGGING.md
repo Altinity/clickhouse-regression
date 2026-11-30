@@ -58,15 +58,25 @@ the next run of that suite:
 
 | Suite | Files |
 |---|---|
-| clickhouse-odbc | `junit.xml`; `logs/build.log`, `logs/test.log`, `logs/ctest-detailed.log`, `logs/clickhouse-server.log` |
-| clickhouse-driver, clickhouse-sqlalchemy | `junit.xml`; `logs/build.log`, `logs/test.log` (pytest output), `logs/clickhouse-server.log` |
-| clickhouse-jdbc | `reports/surefire-*.xml`, `reports/failsafe-*.xml`; `logs/build.log`, `logs/test.log` (Maven output) |
-| dbeaver | `junit.xml`; `logs/build.log`, `logs/test.log` (one `OK` or `FAIL` line per check, with the stack trace) |
-| dbeaver_ui | `screenshots/NN_<step>.png`; `logs/build.log`, `logs/clickhouse-server.log`, `logs/dbeaver.log`, `logs/dbeaver-debug.log`, `logs/container.log` |
-| grafana, superset | `logs/<service>.log` for each Compose service, `logs/compose-ps.log`, `logs/compose-down.log`; `screenshots/*.png` |
+| clickhouse-odbc | `junit.xml`; `logs/build.log`, `logs/test.log`, `logs/ctest-detailed.log`, server logs |
+| clickhouse-driver, clickhouse-sqlalchemy | `junit.xml`; `logs/build.log`, `logs/test.log` (pytest output), server logs |
+| clickhouse-jdbc | `reports/clickhouse-jdbc/` (V1) and `reports/jdbc-v2/` (V2), each with `surefire-*.xml` and `failsafe-*.xml`; `logs/build.log`, `logs/test.log` (Maven output), `logs/testcontainers-images.log` |
+| dbeaver | `junit.xml`; `logs/build.log`, `logs/test.log` (one `OK` or `FAIL` line per check, with the stack trace), server logs |
+| dbeaver_ui | `screenshots/NN_<step>.png`; `logs/build.log`, server logs, `logs/dbeaver.log`, `logs/dbeaver-debug.log`, `logs/container.log` |
+| grafana, superset | `logs/<service>.log` for each Compose service, `logs/compose-ps.log`, `logs/compose-down.log`, server logs; `screenshots/*.png` |
 
 `logs/build.log` is the runner image build. `logs/test.log` is everything the
 runner container printed, which is where a failure before the tests shows up.
+
+The server logs are `logs/clickhouse-server.log` and
+`logs/clickhouse-server.err.log`, copied from `/var/log/clickhouse-server/` at
+the end of the run. `logs/clickhouse-entrypoint.log` in the runner suites, and
+`logs/clickhouse.log` in grafana and superset, hold only the entrypoint's
+output: its startup lines. Every suite but clickhouse-jdbc ends with the
+scenario `clickhouse server log`, which fails on a `<Fatal>` or
+`LOGICAL_ERROR` entry in `clickhouse-server.err.log`, or if the log was not
+collected. clickhouse-jdbc has no server log: Testcontainers removes its
+servers.
 
 For a CI run, the same files are in the job's GitHub artifact,
 `lts_<suite>-artifacts-x86_zookeeper`, and in the job's S3 report folder under
@@ -149,7 +159,7 @@ reference:
 |---|---|---|---|
 | clickhouse-odbc | `lts-clickhouse_odbc-runner` | `CLICKHOUSE_IMAGE`, `ODBC_RELEASE` | none |
 | clickhouse-driver | `lts-clickhouse_driver-runner` | `CLICKHOUSE_IMAGE` | `-e RELEASE=0.2.10` |
-| clickhouse-sqlalchemy | `lts-clickhouse_sqlalchemy-runner` | `CLICKHOUSE_IMAGE` | `-e RELEASE=0.3.2` |
+| clickhouse-sqlalchemy | `lts-clickhouse_sqlalchemy-runner` | `CLICKHOUSE_IMAGE` | `-e RELEASE=0.3.2 -e CLICKHOUSE_DRIVER_RELEASE=0.2.10` |
 | clickhouse-jdbc | `lts-clickhouse_jdbc-runner` | none | Needs the Docker socket, host networking and a work directory mounted at the same path; use `--jdbc-maven-args` instead (see [clickhouse-jdbc](#clickhouse-jdbc)) |
 | dbeaver | `lts-dbeaver-runner` | `CLICKHOUSE_IMAGE` | `-e DRIVER_VERSION=0.10.0 -e HTTPCLIENT_VERSION=5.4.4 -v lts-maven-cache:/root/.m2` |
 
@@ -168,6 +178,13 @@ scenario directly under `/lts/clickhouse-odbc/`, for example
   `test/parameterized/regression.py`, extended in `configs/diff.patch`. Their
   patterns must use `:` wherever the test name contains `.`, for the reason in
   [step 3](#3-rerun-only-what-failed).
+- **A `test.sh-isql-*` or `test.sh-iusql-*` target fails.** `test.sh` feeds
+  104 queries to `isql` or `iusql`, which exit 0 when a query fails, so the
+  patched script fails at the end if any query's output has `[ISQL]ERROR`. The
+  failure message ends with `FAILED QUERIES: <n>` and the failed queries; the
+  server's error for each is above it in the target's output. The `iusql`
+  targets always fail the `test.fixedstring` insert, which is a scoped xfail;
+  see `clickhouse_odbc/AGENTS.md`.
 - **Fewer than 28 targets ran.** `test/CMakeLists.txt` adds the pyodbc, Perl and
   `isql` targets only if it finds those tools when the build stage configures
   the driver. The `Testing with:` block in `logs/build.log` shows what it found.
@@ -201,8 +218,8 @@ Each pytest test is one scenario, for example
   ```
 
 - **A known failure was not marked XFail.** The ClickHouse#108038 xfails in
-  `lts/regression.py` apply only when the ClickHouse version is 26.3 or later
-  *and* the failure message matches the bug. Check the `ClickHouse version:`
+  `lts/regression.py` apply only when the ClickHouse version is 26.3 to 26.6
+  *and* the failure message matches the bug; 26.7 has the fix. Check the `ClickHouse version:`
   note at the start of the run. With a moving tag such as `latest` the version
   is unknown and version-specific xfails don't apply; pass `--clickhouse-version`.
   If the message changed, the failure may have a different cause.
@@ -215,15 +232,30 @@ Each pytest test is one scenario, for example
 
 Works like [clickhouse-driver](#clickhouse-driver), with `RELEASE=0.3.2` and the
 pytest output in `logs/test.log`. The runner pins `asynch`, `alembic` and
-`pytest-asyncio`. If a test fails right after one of those had a new release,
-compare the versions `pip` installed in `logs/test.log` with a passing run.
+`pytest-asyncio`, and clickhouse-driver to `--clickhouse-driver-release`
+(`CLICKHOUSE_DRIVER_RELEASE`), the release the clickhouse-driver suite tests.
+`logs/test.log` lists the installed versions after `pip3 list`. If a test
+fails right after a dependency had a new release, compare them with a passing
+run.
 
 ## clickhouse-jdbc
 
-The suite runs the `clickhouse-jdbc` module tests of clickhouse-java. The
-tests start ClickHouse themselves with Testcontainers, through the host's
-Docker socket, from the image under test. Unit tests are reported from
-`reports/surefire-*.xml` and integration tests from `reports/failsafe-*.xml`.
+The suite runs the tests of two clickhouse-java modules: `clickhouse-jdbc`,
+the V1 driver, reported under `/lts/clickhouse-jdbc/v1/`, and `jdbc-v2`, the V2
+driver that the published `clickhouse-jdbc` artifact uses by default, under
+`/lts/clickhouse-jdbc/v2/`. The tests start ClickHouse themselves with
+Testcontainers, through the host's Docker socket, from the image under test.
+Unit tests are reported from `reports/<module>/surefire-*.xml` and integration
+tests from `reports/<module>/failsafe-*.xml`.
+
+- **`clickhouse image` fails.** The suite records the image of every container
+  Testcontainers starts in `logs/testcontainers-images.log`, and fails unless
+  the image under test is among them and no other ClickHouse image is. The
+  tests' harness reads the image from `TEST_CLICKHOUSE_IMAGE` since v0.11.1
+  and from `-DclickhouseImage` before, and without either starts
+  `clickhouse/clickhouse-server:latest` without an error. The runner passes
+  both; a new release may have renamed the option again. The harness prints
+  `ClickHouse test target: ... image=<image>` into each report's output.
 
 - **Rerun one test class** without a manual container:
 
@@ -295,6 +327,11 @@ and drives it through AT-SPI and xdotool (see `lts/dbeaver_ui/AGENTS.md`).
 
 - **No Connection test result.** The driver download from Maven Central is
   slow or failing; `logs/dbeaver.log` lists every URL DBeaver opened.
+- **`dbeaver log` fails.** DBeaver logged a Java exception in
+  `logs/dbeaver-debug.log`; the failure message lists each one with the log
+  line before it. On Altinity builds DBeaver always logs `Can't determine
+  ClickHouse server version for JSON rendering`, which is a scoped xfail; see
+  `dbeaver_ui/AGENTS.md`. Any other exception fails the scenario.
 - **Look at a running session.** The container is removed at the end of the
   run. While the run is in progress, its name is in the
   `container lts-dbeaver-ui-<pid>` note; run the dump above against it, or save
@@ -366,6 +403,11 @@ tests one driver, selected with `--clickhouse-driver`.
   protocol driver, and its HTTPS URI is `clickhouse+http://...?protocol=https`.
   Try the same URI with **Test Connection** in the database form of the stack
   above.
+- **The HTTPS connection test fails with a certificate error.** The HTTPS
+  URIs verify the server certificate against `configs/ca.crt`, mounted in the
+  Superset container as `/etc/lts/ca.crt`. `configs/server.crt` must be signed
+  by that CA and name the host `clickhouse`; check it with
+  `openssl verify -CAfile ca.crt server.crt`. The two expire in 2126.
 - **The SQL Lab result differs.** The check compares the result grid cells
   (`.virtual-table-cell`) with the rows that `configs/init_schema.sql` produces.
   A visible SQL Lab error fails the step with its text.
