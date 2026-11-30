@@ -153,11 +153,11 @@ class S45(Scenario):
                 ctx.log(f"S45 SYNC {t}: {e}")
         for t in tables:
             try:
-                node.query(f"DROP TABLE IF EXISTS {t}", timeout=120)
+                node.query(C.drop_table_sql(t, sync=False), timeout=600)
             except Exception as e:
                 ctx.log(f"S45 DROP on node1 {t}: {e}")
             try:
-                victim.query(f"DROP TABLE IF EXISTS {t}", timeout=120)
+                victim.query(C.drop_table_sql(t, sync=False), timeout=600)
             except Exception as e:
                 ctx.log(f"S45 DROP on victim {t}: {e}")
         result.observations["tables"] = []

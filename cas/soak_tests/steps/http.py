@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.client import BadStatusLine, IncompleteRead
 
 ABORTED_CODE = 236
 NETWORK_ERROR_CODE = 210
@@ -174,6 +175,8 @@ def is_transport_error(exc: BaseException) -> bool:
             return is_transport_error(reason)
         return True
     if isinstance(exc, (ConnectionError, socket.timeout, TimeoutError)):
+        return True
+    if isinstance(exc, (IncompleteRead, BadStatusLine)):
         return True
     if isinstance(exc, OSError):
         return True

@@ -1,6 +1,7 @@
 """TestFlows runner for registered scenario cards."""
 
 import os
+import sys
 import time
 
 from testflows.core import *
@@ -155,10 +156,23 @@ def run_card(self, card_cls):
             )
         )
     finally:
+        # Try every name. One refused drop must not leave the rest of the
+        # oversized tables behind.
+        drop_errors = []
         for name in list(result.observations.get("tables", []) or []):
-            drop_table_both(cluster, name)
+            try:
+                drop_table_both(cluster, name)
+            except Exception as e:
+                drop_errors.append(e)
         for like in _CLEANUP_LIKE:
-            drop_tables_like(cluster, like)
+            try:
+                drop_tables_like(cluster, like)
+            except Exception as e:
+                drop_errors.append(e)
+        # A drop that did not happen fails the card. An exception already
+        # in flight stays the result; the drops above still ran.
+        if drop_errors and sys.exc_info()[0] is None:
+            raise drop_errors[0]
     result.finalize()
     if result.status == FAIL:
         try:

@@ -121,7 +121,7 @@ class S01(Scenario):
             ctx.log(f"S01 local control: {e}")
         finally:
             try:
-                cl.node1.command(f"DROP TABLE IF EXISTS {local} SYNC", timeout=120)
+                cl.node1.command(C.drop_table_sql(local, sync=True), timeout=600)
             except Exception as e:
                 ctx.log(f"S01 drop local: {e}")
 
