@@ -80,15 +80,19 @@ python3 lts/regression.py --clickhouse docker://<image> --only "/lts/clickhouse-
   `test.gamoraparams`, so its create, insert, two Tableau-style selects and
   drop failed unseen. `diff.patch` replaces it with
   `PARTITION BY toYYYYMM(date) ORDER BY user_id`, its meaning.
-- **`iusql` sends Cyrillic too long.** Through `iusql`, the Unicode client,
-  `INSERT INTO test.fixedstring VALUES (..., 'абвгдеёжзийклмнопрстуфхцч')`
-  fails with `TOO_LARGE_STRING_SIZE` for `FixedString(100)`: the 25-character,
-  50-byte string reaches the server as more than 100 bytes. Through `isql` it
-  is stored as 50 bytes. It happens on 26.3 and 26.8 with `async_insert` on or
-  off, and the runner's `en_US.utf8` locale is installed, so it is in the
-  driver's or unixODBC's wide-character path. Both `test.sh-iusql-dsn-*`
-  targets are a scoped xfail in `lts/regression.py` that applies only while it
-  is the only failed query. It is not yet reported to clickhouse-odbc.
+- **`iusql` doesn't decode UTF-8**, so the `test.sh-iusql-*` targets fail one
+  query. Through `iusql`, `INSERT INTO test.fixedstring VALUES (...,
+  'абвгдеёжзийклмнопрстуфхцч')` fails with `TOO_LARGE_STRING_SIZE` for
+  `FixedString(100)`. `iusql` copies each input byte into one `SQLWCHAR`, so
+  each byte of a Cyrillic letter becomes a separate character and the 50-byte
+  string arrives as 150 bytes (`'аб'` is stored as
+  `EFBF90EFBEB0EFBF90EFBEB1`). It isn't the driver: through pyodbc the same
+  insert stores 50 bytes with both DSNs, and it fails the same way on upstream
+  ClickHouse. See
+  [unixODBC#114](https://github.com/lurcher/unixODBC/issues/114) and
+  [clickhouse-odbc#673](https://github.com/ClickHouse/clickhouse-odbc/issues/673).
+  Both `test.sh-iusql-dsn-*` targets are a scoped xfail in `lts/regression.py`
+  that applies only while it is the only failed query.
 
 ## Adding a check
 
