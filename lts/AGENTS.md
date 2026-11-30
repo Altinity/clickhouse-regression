@@ -225,7 +225,7 @@ you change what the suite does.
 | `--grafana-plugin-version <ver>` | 3.4.9 | Altinity clickhouse-grafana plugin version |
 | `--clickhouse-driver-release <tag>` | 0.2.10 | clickhouse-driver (Python) git tag |
 | `--sqlalchemy-release <tag>` | 0.3.2 | clickhouse-sqlalchemy git tag |
-| `--jdbc-release <tag>` | v0.9.9 | clickhouse-java git tag (clickhouse-jdbc module) |
+| `--jdbc-release <tag>` | v0.11.2 | clickhouse-java git tag (clickhouse-jdbc module) |
 | `--jdbc-maven-args "<opts>"` | | Extra `mvn verify` options, e.g. one test class |
 | `--dbeaver-version <tag>` | 26.2.1 | DBeaver CE tag: its bundled JDBC driver (dbeaver) and the release that is run (dbeaver-ui) |
 

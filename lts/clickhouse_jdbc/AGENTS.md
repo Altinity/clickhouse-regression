@@ -30,7 +30,7 @@ python3 lts/regression.py --clickhouse docker://<image> --only "/lts/clickhouse-
     --jdbc-maven-args "-Dtest=ClickHouseConnectionTest -Dit.test=ClickHouseConnectionTest -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false"
 ```
 
-`--jdbc-release <tag>` selects the clickhouse-java tag (default `v0.9.9`).
+`--jdbc-release <tag>` selects the clickhouse-java tag (default `v0.11.2`).
 
 ## Rules
 
@@ -66,6 +66,10 @@ python3 lts/regression.py --clickhouse docker://<image> --only "/lts/clickhouse-
   on 26.3. The 26.3
   release report says 0.9.0 passed, but the manual script never checked out
   the tag.
+- **v0.9.9 fails `ClickHousePreparedStatementTest/testInsertQueryDateTime64`
+  on 26.8** with `DECIMAL_OVERFLOW`: `setLong` sends a bare integer, which
+  26.8 reads as seconds (`input_format_read_datetime_number_as_raw_value`
+  now defaults to 0). v0.11.2 binds a `LocalDateTime` there and passes.
 - **A class whose setup fails** shows one failure and many skips: TestNG skips
   the tests that depend on the setup. Read the setup failure.
 

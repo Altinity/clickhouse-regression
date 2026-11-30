@@ -21,7 +21,7 @@ from lts.steps.tool_tests import run_tool_tests
     RQ_SRS_105_ClickHouseJDBC_TestSuite("1.0"),
     RQ_SRS_105_ClickHouseJDBC_Compatibility_LTS("1.0"),
 )
-def feature(self, release="v0.9.9", maven_args="", timeout=7200):
+def feature(self, release="v0.11.2", maven_args="", timeout=7200):
     """Run the clickhouse-jdbc module tests of clickhouse-java at tag ``release``
     and report each test.
 
@@ -64,7 +64,7 @@ def feature(self, release="v0.9.9", maven_args="", timeout=7200):
         timeout=timeout,
         xml_glob="reports/*.xml",
         strip_prefix="com.clickhouse.",
-        # v0.9.9 on 26.3: 320 tests (89 unit, 231 integration), none skipped.
+        # v0.11.2 on 26.8: 361 tests, none skipped (v0.9.9 on 26.3: 320).
         # --jdbc-maven-args usually selects a subset, so the guards are relaxed.
         min_tests=1 if maven_args else 300,
         max_skipped=None if maven_args else 5,

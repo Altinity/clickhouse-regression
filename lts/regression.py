@@ -75,8 +75,8 @@ def lts_argparser(parser):
         "--jdbc-release",
         type=str,
         dest="jdbc_release",
-        help="clickhouse-java git tag whose clickhouse-jdbc module is tested, default: v0.9.9",
-        default="v0.9.9",
+        help="clickhouse-java git tag whose clickhouse-jdbc module is tested, default: v0.11.2",
+        default="v0.11.2",
     )
     parser.add_argument(
         "--jdbc-maven-args",
@@ -145,7 +145,7 @@ def regression(
     grafana_plugin_version="3.4.9",
     clickhouse_driver_release="0.2.10",
     sqlalchemy_release="0.3.2",
-    jdbc_release="v0.9.9",
+    jdbc_release="v0.11.2",
     jdbc_maven_args="",
     dbeaver_version="26.2.1",
     stress=None,

@@ -138,10 +138,10 @@ version check, comes from `--clickhouse-version` or from the image tag
 
 ### clickhouse-jdbc
 
-- `--jdbc-release <tag>` — clickhouse-java git tag (default `v0.9.9`). v0.9.0
+- `--jdbc-release <tag>` — clickhouse-java git tag (default `v0.11.2`). v0.9.0
   fails against 26.x servers (`Magic is not correct` while decompressing
   results), on both Altinity and `clickhouse/clickhouse-server` images; v0.9.9
-  passes.
+  passes there but fails one `DateTime64` test on 26.8; v0.11.2 passes.
 - `--jdbc-maven-args "<options>"` — extra options for `mvn verify`, for example
   to run one test class.
 
