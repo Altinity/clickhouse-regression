@@ -24,26 +24,32 @@ from helpers.common import (
 
 
 xfails = {
-    # Server crashes with "Metadata is not initialized" during schema evolution with sanitizers
+    # Server crashes with "Metadata is not initialized" during schema evolution with sanitizers.
+    # Upstream closed the issue in 26.6 with a regression test (CH#107270).
     "/iceberg/iceberg engine/*/schema evolution/*": [
         (
             Fail,
             "https://github.com/ClickHouse/ClickHouse/issues/86024 - Iceberg metadata initialization bug with sanitizers",
-            check_with_any_sanitizer,
+            lambda test: check_with_any_sanitizer(test)
+            and check_clickhouse_version("<26.6")(test),
         )
     ],
     # Logical error 'prewhere_info' on Iceberg row policies without PREWHERE (sanitizer-only chassert).
-    # Fixed upstream in CH#100361; not backported to stable-26.3.
+    # Fixed upstream in CH#100361 (26.4); backported to antalya-26.3 (Altinity#1733), not to stable-26.3.
     "/iceberg/iceberg table engine/feature/row policies/*": [
         (
             Fail,
             "https://github.com/ClickHouse/ClickHouse/pull/100361 - not backported to stable-26.3",
-            check_with_any_sanitizer,
+            lambda test: check_with_any_sanitizer(test)
+            and check_clickhouse_version("<26.4")(test)
+            and check_if_not_antalya_build(test),
         ),
         (
             Error,
             "https://github.com/ClickHouse/ClickHouse/pull/100361 - not backported to stable-26.3",
-            check_with_any_sanitizer,
+            lambda test: check_with_any_sanitizer(test)
+            and check_clickhouse_version("<26.4")(test)
+            and check_if_not_antalya_build(test),
         ),
     ],
     "/iceberg/token forwarding/capture/server setting is reported as hot reloadable": [

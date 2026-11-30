@@ -18,19 +18,21 @@ from helpers.common import (
 )
 
 xfails = {
-    # Profiler settings have different defaults in sanitizer builds (profilers disabled)
+    # Profiler settings default to 0 in sanitizer builds before 26.4 (enabled by CH#100242)
     "/settings/default values/query_profiler_cpu_time_period_ns": [
         (
             Fail,
-            "Profilers are disabled in sanitizer builds",
-            check_with_any_sanitizer,
+            "Profilers are disabled in sanitizer builds before 26.4",
+            lambda test: check_with_any_sanitizer(test)
+            and check_clickhouse_version("<26.4")(test),
         )
     ],
     "/settings/default values/query_profiler_real_time_period_ns": [
         (
             Fail,
-            "Profilers are disabled in sanitizer builds",
-            check_with_any_sanitizer,
+            "Profilers are disabled in sanitizer builds before 26.4",
+            lambda test: check_with_any_sanitizer(test)
+            and check_clickhouse_version("<26.4")(test),
         )
     ],
     "/settings/default values/parallel_replicas_mark_segment_size": [

@@ -17,17 +17,19 @@ xfails = {
     ],
     # MSAN aborts on every kerberos request: bufferToString strips trailing
     # NUL bytes from opaque AP-REP tokens, causing krb5 ASN.1 decoder to read
-    # uninitialized memory. Fixed upstream in CH#103114, not backported to stable-26.3.
+    # uninitialized memory. Fixed upstream in CH#103114 (26.6), not backported to 26.3.
     "/kerberos/*": [
         (
             Fail,
             "https://github.com/ClickHouse/ClickHouse/pull/103114 - not backported to stable-26.3",
-            check_with_msan,
+            lambda test: check_with_msan(test)
+            and check_clickhouse_version("<26.6")(test),
         ),
         (
             Error,
             "https://github.com/ClickHouse/ClickHouse/pull/103114 - not backported to stable-26.3",
-            check_with_msan,
+            lambda test: check_with_msan(test)
+            and check_clickhouse_version("<26.6")(test),
         ),
     ],
 }
