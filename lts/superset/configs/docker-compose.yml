@@ -1,6 +1,6 @@
 services:
   clickhouse:
-    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server}:${CLICKHOUSE_VERSION:-latest}
+    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:latest}
     environment:
       - CLICKHOUSE_ALWAYS_RUN_INITDB_SCRIPTS=true
     volumes:
@@ -33,6 +33,9 @@ services:
       ADMIN_PASSWORD: "admin"
     ports:
       - "0:8088"
+    volumes:
+      # The CA that signed server.crt, so the HTTPS checks verify the certificate.
+      - ./ca.crt:/etc/lts/ca.crt:ro
     depends_on:
       - clickhouse
     command:

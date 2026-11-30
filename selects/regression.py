@@ -7,10 +7,24 @@ from testflows.core import *
 append_path(sys.path, "..")
 
 from helpers.cluster import create_cluster
-from helpers.argparser import argparser, CaptureClusterArgs
+from helpers.argparser import argparser as argparser_base, CaptureClusterArgs
 from helpers.common import *
 
 from selects.requirements import *
+from helpers.cas_storage import add_cas_arguments
+from selects.cas_mode import (
+    check_cas_mode,
+    enable_cas_default_storage,
+    reset_cas_config,
+)
+
+
+def argparser(parser):
+    argparser_base(parser)
+    add_cas_arguments(
+        parser,
+        cas_help="use content-addressed storage as the default MergeTree disk",
+    )
 
 xfails = {
     "final/force/general/without experimental analyzer/select join clause/*": [
@@ -158,11 +172,33 @@ xfails = {
 
 xflags = {}
 
+ffails = {
+    "/selects/final/force/concurrent/joins": (
+        Skip,
+        "exhausts ephemeral ports and drops the CAS mount lease "
+        "https://github.com/ClickHouse/ClickHouse/issues/122103",
+        check_cas_mode,
+    ),
+    "/selects/final/force/concurrent/SELECT PREWHERE parallel inserts, deletes, updates": (
+        Skip,
+        "exhausts ephemeral ports and drops the CAS mount lease "
+        "https://github.com/ClickHouse/ClickHouse/issues/122103",
+        check_cas_mode,
+    ),
+    "/selects/final/force/concurrent/SELECT WHERE parallel inserts, deletes, updates": (
+        Skip,
+        "exhausts ephemeral ports and drops the CAS mount lease "
+        "https://github.com/ClickHouse/ClickHouse/issues/122103",
+        check_cas_mode,
+    ),
+}
+
 
 @TestModule
 @ArgumentParser(argparser)
 @XFails(xfails)
 @XFlags(xflags)
+@FFails(ffails)
 @Name("selects")
 @Specifications()
 @CaptureClusterArgs
@@ -172,14 +208,29 @@ def regression(
     clickhouse_version,
     stress=None,
     with_analyzer=False,
+    use_cas=False,
+    use_cas_s3_cache=False,
 ):
     """ClickHouse SELECT query regression suite."""
     nodes = {"clickhouse": ("clickhouse1", "clickhouse2", "clickhouse3")}
 
     self.context.clickhouse_version = clickhouse_version
+    self.context.use_cas_storage = False
+    self.context.default_storage_policy = None
 
     if stress is not None:
         self.context.stress = stress
+
+    if use_cas_s3_cache or use_cas:
+        with Given(
+            "content-addressed storage with an S3 cache disk as the default MergeTree disk"
+            if use_cas_s3_cache
+            else "content-addressed storage as the default MergeTree disk"
+        ):
+            enable_cas_default_storage(s3_cache=use_cas_s3_cache)
+    else:
+        with Given("no content-addressed storage configuration"):
+            reset_cas_config()
 
     with Given("I have a clickhouse cluster"):
         cluster = create_cluster(

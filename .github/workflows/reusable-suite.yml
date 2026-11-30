@@ -94,6 +94,13 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_REPORT_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_REPORT_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: ${{ secrets.AWS_REPORT_REGION }}
+      # Hetzner: used both for hetzner report uploads (artifacts=hetzner, in
+      # setup.sh/create_and_upload_logs.sh) and for the hetzner test storage
+      HETZNER_S3_BUCKET: ${{ vars.HETZNER_S3_BUCKET }}
+      HETZNER_S3_REGION: ${{ vars.HETZNER_S3_REGION }}
+      HETZNER_S3_KEY_ID: ${{ secrets.HETZNER_S3_KEY_ID }}
+      HETZNER_S3_ACCESS_KEY: ${{ secrets.HETZNER_S3_ACCESS_KEY }}
+      HETZNER_S3_URI: "https://${{ vars.HETZNER_S3_REGION }}.your-objectstorage.com/${{ vars.HETZNER_S3_BUCKET }}/"
       # Docker credentials
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
       DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
@@ -101,7 +108,7 @@ jobs:
       CHECKS_DATABASE_HOST: ${{ secrets.CHECKS_DATABASE_HOST }}
       CHECKS_DATABASE_USER: ${{ secrets.CHECKS_DATABASE_USER }}
       CHECKS_DATABASE_PASSWORD: ${{ secrets.CHECKS_DATABASE_PASSWORD }}
-      # LocalStack token 
+      # LocalStack token
       LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
       # Python encoding
       PYTHONIOENCODING: utf-8
@@ -111,6 +118,11 @@ jobs:
       # Artifacts
       artifacts: ${{ inputs.artifacts }}
       # Args
+      # Exposed to setup.sh so the report path can be varied per storage backend
+      # (e.g. --cas → "/cas", --cas-s3-cache → "/cas-s3-cache", so those runs
+      # do not overwrite each other or the non-CAS report). The processed value
+      # is passed on the command line later.
+      regression_args: ${{ inputs.regression_args }}
       args: --test-to-end
         --no-colors
         --local
@@ -133,10 +145,14 @@ jobs:
         ./*/_instances/*/logs/*.log
         ./*/*/_instances/*/logs/*.log
         ./*/*/_instances/*.log
+        ./lts/_instances/*/*.xml
+        ./lts/_instances/*/reports/*.xml
+        ./lts/_instances/*/reports/*/*.xml
+        ./lts/_instances/*/screenshots/*.png
 
     steps:
       - name: ⤵️ Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
 
@@ -168,8 +184,8 @@ jobs:
         run: python3
               -u ${{ env.SUITE }}/${{ env.SUITE_EXECUTABLE }}
               ${{ env.REGRESSION_ARGS }}
-              ${{ env.args }} || EXITCODE=$?; 
-              .github/add_link_to_logs.sh; 
+              ${{ env.args }} || EXITCODE=$?;
+              .github/add_link_to_logs.sh;
               exit $EXITCODE
 
       - name: 📝 Create and upload logs
@@ -181,7 +197,7 @@ jobs:
         timeout-minutes: 20
         run: .github/upload_results_to_database.sh ${{ vars.UPLOAD_LOGS }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ${{ format('{0}{1}-artifacts-{2}{3}', inputs.job_name != '' && inputs.job_name || inputs.suite_name, inputs.part != '' && format('_{0}', inputs.part) || '', inputs.runner_arch, contains(inputs.extra_args, '--use-keeper') && '_keeper' || '_zookeeper') }}
@@ -189,4 +205,4 @@ jobs:
 
       - name: ♻️ Cache sync
         if: always()
-        uses: ./.github/actions/cache-sync 
+        uses: ./.github/actions/cache-sync

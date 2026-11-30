@@ -1,5 +1,3 @@
-version: '2.3'
-
 volumes:
   data1-1:
 
@@ -96,7 +94,7 @@ services:
 
   minio:
     extends:
-      file: minio-service.yml
+      file: rustfs-service.yml
       service: minio
 
   minio-client:

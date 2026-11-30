@@ -748,12 +748,11 @@ def measure_file_size(self):
         size_after = get_stable_bucket_size(prefix=bucket_path, delay=20)
 
     with Then("I compare the size that clickhouse reports"):
-        r = node.query(
-            f"SELECT sum(_size) FROM s3(s3_credentials, url='{uri}**', format='One') FORMAT TSV"
-        )
-
         for retry in retries(timeout=30, delay=5):
             with retry:
+                r = node.query(
+                    f"SELECT sum(_size) FROM s3(s3_credentials, url='{uri}**', format='One') FORMAT TSV"
+                )
                 size_clickhouse = int(r.output.strip())
                 assert size_after - size_before == size_clickhouse, error()
 
@@ -826,6 +825,9 @@ def outline(self):
 @TestFeature
 def ssec_encryption_check(self):
     """Check that S3 encrypts files when SSEC option is enabled."""
+    if self.context.storage == "hetzner":
+        skip("SSE-C (customer-provided keys) not supported on Hetzner S3")
+
     node = current().context.node
     name = f"table_{getuid()}"
 
@@ -911,6 +913,8 @@ def ssec_encryption_check(self):
 @Name("ssec")
 def ssec(self):
     """Check S3 table function with SSEC option enabled."""
+    if self.context.storage == "hetzner":
+        skip("SSE-C (customer-provided keys) not supported on Hetzner S3")
 
     with Given("I define S3 SSEC option"):
         add_ssec_s3_option()

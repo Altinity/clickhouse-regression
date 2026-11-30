@@ -12,6 +12,17 @@ from testflows.asserts import error
 from helpers.common import getuid, check_clickhouse_version
 
 
+def counted_rows(output):
+    """Sum the count column of a ``SELECT count(), hostName()`` result."""
+    total = 0
+    for line in output.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        total += int(line.split()[0])
+    return total
+
+
 @TestStep(Given)
 def setup_iceberg_table(
     self,
@@ -67,14 +78,29 @@ def run_long_query(
     sleep_each_row=1,
     exitcode=None,
     message=None,
+    expected_exitcodes=None,
+    expected_messages=None,
     delay_before_execution=None,
     expected_result=None,
+    expected_row_count=None,
     max_threads=1,
     lock_object_storage_task_distribution_ms=None,
 ):
-    """Run a long select from an iceberg table."""
+    """Run a long select from an iceberg table.
+
+    When ``expected_exitcodes`` is provided the query is run without the single
+    exit code / message assertions and the result is instead checked against an
+    allow-list of acceptable outcomes. This is used when the failure is
+    inherently racy: stopping a swarm node mid-query can surface either a
+    graceful cancellation or an abrupt connection drop, and both are valid.
+    Exit code 0 is also valid when the remaining node finishes the query. Pass
+    ``expected_row_count`` to check that a successful result still has every row.
+    The hostname is not checked, because the restarted node is chosen at random.
+    """
     if delay_before_execution:
         time.sleep(delay_before_execution)
+
+    use_allow_list = expected_exitcodes is not None
 
     result = node.query(
         f"""
@@ -87,10 +113,25 @@ def run_long_query(
                 max_threads={max_threads}
                 {f", lock_object_storage_task_distribution_ms={lock_object_storage_task_distribution_ms}" if lock_object_storage_task_distribution_ms is not None else ""}
         """,
-        exitcode=exitcode,
-        message=message,
+        exitcode=None if use_allow_list else exitcode,
+        message=None if use_allow_list else message,
+        no_checks=use_allow_list,
     )
     note(f"RESULT: \n{result.output}\n")
+
+    if use_allow_list:
+        assert result.exitcode in expected_exitcodes, error(
+            f"Expected exit code in {expected_exitcodes}, but got: {result.exitcode}"
+        )
+        if result.exitcode == 0 and expected_row_count is not None:
+            total = counted_rows(result.output)
+            assert total == expected_row_count, error(
+                f"Expected {expected_row_count} rows, but got: {result.output}"
+            )
+        elif expected_messages:
+            assert any(m in result.output for m in expected_messages), error(
+                f"Expected one of {expected_messages} in output, but got: {result.output}"
+            )
 
     if expected_result:
         assert result.output == expected_result, error(
@@ -110,7 +151,11 @@ def check_restart_swarm_node(
     cluster_name="static_swarm_cluster",
     node=None,
 ):
-    """Check that swarm query fails if one of the swarm nodes is down during the query execution."""
+    """Restart one swarm node during a query.
+
+    Before 26.1 the query fails. From 26.1 on it may instead finish on the
+    node that stayed up. A successful result must still contain every row.
+    """
     if node is None:
         node = self.context.node
 
@@ -123,12 +168,28 @@ def check_restart_swarm_node(
         )
 
     with Then("run long select from iceberg table and restart random swarm node"):
+        # Stopping the container mid-query is racy. The initiator can cancel
+        # the query (exit 138) or see the connection drop (exit 32, before 26.1).
+        # From 26.1 on the surviving node can also finish the query (exit 0).
+        expected_row_count = None
+        if check_clickhouse_version("<26.1")(self):
+            expected_exitcodes = [138, 32]
+            expected_messages = [
+                "DB::Exception: Query was cancelled.",
+                "DB::Exception: Attempt to read after eof",
+            ]
+        else:
+            expected_exitcodes = [0, 138]
+            expected_messages = ["DB::Exception: Query was cancelled."]
+            expected_row_count = row_count
+
         with Pool() as pool:
             Step("run long query", test=run_long_query, parallel=True, executor=pool)(
                 node=node,
                 clickhouse_iceberg_table_name=clickhouse_iceberg_table_name,
-                exitcode=138,
-                message="DB::Exception: Query was cancelled.",
+                expected_exitcodes=expected_exitcodes,
+                expected_messages=expected_messages,
+                expected_row_count=expected_row_count,
                 cluster_name=cluster_name,
             )
             Step(

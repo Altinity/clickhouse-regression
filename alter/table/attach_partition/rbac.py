@@ -10,6 +10,7 @@ from helpers.common import (
     detach_partition,
     attach_part,
     detach_part,
+    check_clickhouse_version,
 )
 from helpers.rbac import *
 from helpers.tables import create_table_partitioned_by_column
@@ -58,21 +59,26 @@ def check_if_partition_values_on_destination_changed(
             )
 
     with And("checking if the data on the specific partition was attached or not"):
-        partition_values_source = node.query(
-            f"SELECT * FROM {source_table} WHERE p == 1 ORDER BY tuple(*) FORMAT TabSeparated"
-        )
-        partition_values_destination = node.query(
-            f"SELECT * FROM {destination_table} WHERE p == 1 ORDER BY tuple(*) FORMAT TabSeparated"
-        )
-
         if changed:
             for retry in retries(count=5, delay=1):
                 with retry:
+                    partition_values_source = node.query(
+                        f"SELECT * FROM {source_table} WHERE p == 1 ORDER BY tuple(*) FORMAT TabSeparated"
+                    )
+                    partition_values_destination = node.query(
+                        f"SELECT * FROM {destination_table} WHERE p == 1 ORDER BY tuple(*) FORMAT TabSeparated"
+                    )
                     assert (
                         partition_values_source.output.strip()
                         == partition_values_destination.output.strip()
                     ), error()
         else:
+            partition_values_source = node.query(
+                f"SELECT * FROM {source_table} WHERE p == 1 ORDER BY tuple(*) FORMAT TabSeparated"
+            )
+            partition_values_destination = node.query(
+                f"SELECT * FROM {destination_table} WHERE p == 1 ORDER BY tuple(*) FORMAT TabSeparated"
+            )
             assert (
                 partition_values_source.output.strip()
                 != partition_values_destination.output.strip()
@@ -137,15 +143,17 @@ def user_attach_partition_from_with_privileges(
             privileges=source_table_privileges
         )
 
-        if ("select_privileges" in source_privileges) and (
-            (
-                "alter_privileges" in destination_privileges
-                and "insert_privileges" in destination_privileges
-            )
-            or (
-                "alter_table_privileges" in destination_privileges
-                and "insert_privileges" in destination_privileges
-            )
+        # Since 26.10.1.1518 (ClickHouse#117936), INSERT on the destination is
+        # enough. Older servers also need ALTER or ALTER TABLE.
+        destination_can_alter = (
+            "alter_privileges" in destination_privileges
+            or "alter_table_privileges" in destination_privileges
+        )
+        insert_is_enough = check_clickhouse_version(">=26.10.1.1518")(self)
+        if (
+            "select_privileges" in source_privileges
+            and "insert_privileges" in destination_privileges
+            and (destination_can_alter or insert_is_enough)
         ):
             with Then(
                 f"I check that attaching partition is possible to the destination table when the user has enough privileges"
@@ -216,11 +224,11 @@ def user_attach_partition_with_privileges(
                 attach_partition(table=table, user_name=user_name)
 
             with Then("I check that data was attached"):
-                data_after_attach = node.query(
-                    f"SELECT * FROM {table} ORDER BY p,i,extra FORMAT TabSeparated"
-                )
                 for retry in retries(timeout=10, delay=2):
                     with retry:
+                        data_after_attach = node.query(
+                            f"SELECT * FROM {table} ORDER BY p,i,extra FORMAT TabSeparated"
+                        )
                         assert data_after_attach.output == data_before_attach.output
         else:
             with Then(
@@ -283,11 +291,11 @@ def user_attach_part_with_privileges(
                 attach_part(table=table, part="1_1_1_0", user_name=user_name)
 
             with Then("I check that data was attached"):
-                data_after_attach = node.query(
-                    f"SELECT * FROM {table} ORDER BY p,i,extra FORMAT TabSeparated"
-                )
                 for retry in retries(timeout=10, delay=2):
                     with retry:
+                        data_after_attach = node.query(
+                            f"SELECT * FROM {table} ORDER BY p,i,extra FORMAT TabSeparated"
+                        )
                         assert data_after_attach.output == data_before_attach.output
         else:
             with Then(

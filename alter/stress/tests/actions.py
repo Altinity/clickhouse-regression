@@ -7,12 +7,13 @@ from itertools import chain
 
 from testflows.core import *
 from testflows.combinatorics import combinations
+from testflows.uexpect.uexpect import ExpectTimeoutError
 
 from helpers.alter import *
 from helpers.common import *
+from helpers.cluster import MESSAGES_TO_RETRY
 from alter.stress.tests.tc_netem import *
 from alter.stress.tests.steps import *
-from ssl_server.tests.zookeeper.steps import add_zookeeper_config_file
 
 table_schema_lock = RLock()
 
@@ -23,12 +24,69 @@ table_schema_lock = RLock()
 step_retry_timeout = 900
 step_retry_delay = 30
 
-alter_query_args = {"retry_delay": 60, "retry_count": 5}
+# MinIO merges of these tables routinely run past the default 300s shell timeout.
+# If the client gives up, @Retry starts another OPTIMIZE while the first is still
+# holding part locks, which then fails MOVE PARTITION with Code 384.
+query_timeout = 900
+
+alter_query_args = {
+    "retry_delay": 60,
+    "retry_count": 5,
+    "timeout": query_timeout,
+    "messages_to_retry": MESSAGES_TO_RETRY
+    + [
+        "PART_IS_TEMPORARILY_LOCKED",
+        "participating in background process",
+        # DROP COLUMN is rejected while any mutation on the table is still
+        # running. The mutation finishes and the ALTER can be retried.
+        "not finished yet",
+        # A replica that has not applied earlier alters refuses the next one
+        # (Code 517). Sleeping and resending does not apply those alters.
+        # replica_alter_args waits for them, then the step retries the ALTER.
+        # Callers that still pass this dict directly keep the sleep-and-retry.
+        "CANNOT_ASSIGN_ALTER",
+        "not up to date with common metadata",
+    ],
+}
+
+
+def replica_alter_args(node, table_name, timeout=None, **overrides):
+    """Wait until this replica can take another ALTER, then return query args.
+
+    Code 517 means earlier alters are still unapplied. Wait for the mutations
+    on this table, then sync the replica. The returned args do not sleep and
+    resend that error. The step's own 900s retry calls this again, and the
+    ALTER fails if the replica is still behind when that budget ends.
+    """
+    budget = step_retry_timeout if timeout is None else timeout
+    started = time.time()
+    wait_for_mutations_to_finish(
+        node=node,
+        table_name=table_name,
+        timeout=budget,
+        raise_on_timeout=False,
+    )
+    remaining = budget - (time.time() - started)
+    if remaining > 0:
+        sync_replica(
+            node=node,
+            table_name=table_name,
+            timeout=remaining,
+            raise_on_timeout=False,
+            no_checks=True,
+        )
+    args = dict(alter_query_args)
+    args["messages_to_retry"] = [
+        message
+        for message in args["messages_to_retry"]
+        if message not in ("CANNOT_ASSIGN_ALTER", "not up to date with common metadata")
+    ]
+    args.update(overrides)
+    return args
 
 
 @TestStep
 @Name("optimize")
-@Retry(timeout=step_retry_timeout, delay=step_retry_delay)
 def optimize_random(self, node=None, table_name=None, repeat_limit=3):
     """Apply OPTIMIZE on the given table and node, choosing at random if not specified."""
     if table_name is None:
@@ -37,7 +95,20 @@ def optimize_random(self, node=None, table_name=None, repeat_limit=3):
         node = get_random_node_for_table(table_name=table_name)
 
     for _ in range(random.randint(1, repeat_limit)):
-        optimize(node=node, table_name=table_name)
+        try:
+            node.query(
+                f"OPTIMIZE TABLE {table_name}",
+                exitcode=0,
+                timeout=query_timeout,
+            )
+        except ExpectTimeoutError:
+            # Server-side OPTIMIZE continues. Retrying would pile up merges
+            # that hold part locks (Code 384) for the rest of the combination.
+            note(
+                f"OPTIMIZE {table_name} on {node.name} still running after "
+                f"{query_timeout}s; not retrying"
+            )
+            break
 
 
 @TestStep
@@ -100,92 +171,133 @@ def select_max_min_random(self, repeat_limit=5):
 
 
 @TestStep
-@Retry(timeout=step_retry_timeout, delay=step_retry_delay)
 @Name("add column")
 def add_random_column(self):
-    """Add a column with a random name."""
+    """Add a column with a random name to every table.
+
+    The name is chosen once. Retrying the whole step with a new name
+    leaves earlier ADD COLUMN IF NOT EXISTS results on a subset of tables
+    and fails the later cross-table schema check.
+    """
     column_name = f"c{random.randint(0, 99999)}"
     with table_schema_lock:
-        for table_name in self.context.table_names:
-            node = get_random_node_for_table(table_name=table_name)
-            wait_for_mutations_to_finish(node=node)
-            By(
-                name=f"add column to {table_name} with {node.name}",
-                test=alter_table_add_column,
-            )(
-                table_name=table_name,
-                column_name=column_name,
-                column_type="UInt16",
-                node=node,
-                exitcode=0,
-                timeout=120,
-                if_not_exists=True,
-                **alter_query_args,
-            )
+        for attempt in retries(timeout=step_retry_timeout, delay=step_retry_delay):
+            with attempt:
+                for table_name in self.context.table_names:
+                    node = get_random_node_for_table(table_name=table_name)
+                    wait_for_mutations_to_finish(
+                        node=node,
+                        command_like="COLUMN",
+                        timeout=60,
+                        raise_on_timeout=False,
+                    )
+                    By(
+                        name=f"add column to {table_name} with {node.name}",
+                        test=alter_table_add_column,
+                    )(
+                        table_name=table_name,
+                        column_name=column_name,
+                        column_type="UInt16",
+                        node=node,
+                        exitcode=0,
+                        if_not_exists=True,
+                        **alter_query_args,
+                    )
 
         retry(check_tables_have_same_columns, timeout=120, delay=step_retry_delay)(
             tables=self.context.table_names
         )
 
 
+def drop_column_and_dependent_indexes(node, table_name, column_name, **query_kwargs):
+    """DROP COLUMN together with skip indexes that reference it.
+
+    ClickHouse rejects DROP COLUMN (Code 47) if a skip index still uses the
+    column. CLEAR INDEX does not drop the index definition.
+    """
+    r = node.query(
+        f"SELECT name FROM system.data_skipping_indices "
+        f"WHERE table = '{table_name}' "
+        f"AND has(splitByRegexp('\\\\W+', expr), '{column_name}') "
+        f"FORMAT TSV",
+        no_checks=True,
+    )
+    parts = [
+        f"DROP INDEX IF EXISTS {name.strip()}"
+        for name in r.output.splitlines()
+        if name.strip()
+    ]
+    parts.append(f"DROP COLUMN IF EXISTS {column_name}")
+    return node.query(
+        f"ALTER TABLE {table_name} {', '.join(parts)}",
+        **query_kwargs,
+    )
+
+
 @TestStep
-@Retry(timeout=step_retry_timeout, delay=step_retry_delay)
 @Name("delete column")
 def delete_random_column(self):
-    """Delete a random column."""
+    """Delete a random column from every table."""
     table_name = get_random_table_name()
     node = get_random_node_for_table(table_name=table_name)
 
     with table_schema_lock:
         column_name = get_random_column_name(node=node, table_name=table_name)
-        for table_name in self.context.table_names:
-            with By("selecting a random node that knows about the table"):
-                node = get_random_node_for_table(table_name=table_name)
+        for attempt in retries(timeout=step_retry_timeout, delay=step_retry_delay):
+            with attempt:
+                for table_name in self.context.table_names:
+                    with By("selecting a random node that knows about the table"):
+                        node = get_random_node_for_table(table_name=table_name)
 
-            with And("waiting for any other mutations on that column to finish"):
-                wait_for_mutations_to_finish(node=node, command_like=column_name)
+                    with And("waiting for mutations on the table to finish"):
+                        # A DELETE does not mention the column, and ClickHouse
+                        # still refuses DROP COLUMN until that mutation ends.
+                        wait_for_mutations_to_finish(
+                            node=node,
+                            table_name=table_name,
+                            timeout=120,
+                            raise_on_timeout=False,
+                        )
 
-            And(
-                name=f"delete column from {table_name} with {node.name}",
-                test=alter_table_drop_column,
-            )(
-                node=node,
-                table_name=table_name,
-                column_name=column_name,
-                exitcode=0,
-                timeout=120,
-                **alter_query_args,
-            )
+                    with And(
+                        f"delete column from {table_name} with {node.name}"
+                    ):
+                        drop_column_and_dependent_indexes(
+                            node=node,
+                            table_name=table_name,
+                            column_name=column_name,
+                            exitcode=0,
+                            **alter_query_args,
+                        )
 
         check_tables_have_same_columns(tables=self.context.table_names)
 
 
 @TestStep
-@Retry(timeout=step_retry_timeout, delay=step_retry_delay)
 @Name("rename column")
 def rename_random_column(self):
-    """Rename a random column to a random value."""
+    """Rename a random column to a random value on every table."""
     table_name = get_random_table_name()
     node = get_random_node_for_table(table_name=table_name)
     new_name = f"c{random.randint(0, 99999)}"
 
     with table_schema_lock:
         column_name = get_random_column_name(node=node, table_name=table_name)
-        for table_name in self.context.table_names:
-            node = get_random_node_for_table(table_name=table_name)
-            # wait_for_mutations_to_finish(node=node)
-            By(
-                name=f"rename column from {table_name} with {node.name}",
-                test=alter_table_rename_column,
-            )(
-                node=node,
-                table_name=table_name,
-                column_name_old=column_name,
-                column_name_new=new_name,
-                exitcode=0,
-                timeout=120,
-                **alter_query_args,
-            )
+        for attempt in retries(timeout=step_retry_timeout, delay=step_retry_delay):
+            with attempt:
+                for table_name in self.context.table_names:
+                    node = get_random_node_for_table(table_name=table_name)
+                    By(
+                        name=f"rename column from {table_name} with {node.name}",
+                        test=alter_table_rename_column,
+                    )(
+                        node=node,
+                        table_name=table_name,
+                        column_name_old=column_name,
+                        column_name_new=new_name,
+                        exitcode=0,
+                        **alter_query_args,
+                    )
 
         retry(
             check_tables_have_same_columns,
@@ -201,7 +313,12 @@ def update_random_column(self):
     """Replace some values on a random column."""
     table_name = get_random_table_name()
     node = get_random_node_for_table(table_name=table_name)
-    wait_for_mutations_to_finish(node=node, command_like="COLUMN")
+    wait_for_mutations_to_finish(
+        node=node,
+        command_like="COLUMN",
+        timeout=60,
+        raise_on_timeout=False,
+    )
     column_name = get_random_column_name(node=node, table_name=table_name)
     By(
         name=f"update column from {table_name} with {node.name}",
@@ -213,7 +330,6 @@ def update_random_column(self):
         condition=f"({column_name} < 10000)",
         node=node,
         exitcode=0,
-        timeout=120,
         **alter_query_args,
     )
 
@@ -337,7 +453,7 @@ def replace_random_part(self):
                 node=node,
                 table_name=destination_table_name,
                 partition_name=partition,
-                path_to_backup=source_table_name,
+                source_table=source_table_name,
                 exitcode=0,
                 no_checks=self.context.ignore_failed_part_moves,
                 **alter_query_args,
@@ -378,10 +494,9 @@ def move_random_partition_to_random_table(self):
                 node=node,
                 table_name=source_table_name,
                 partition_name=partition,
-                path_to_backup=destination_table_name,
+                destination_table=destination_table_name,
                 exitcode=0,
                 no_checks=self.context.ignore_failed_part_moves,
-                timeout=30,
                 **alter_query_args,
             )
 
@@ -409,6 +524,8 @@ def move_random_partition_to_random_disk(self):
             exitcode=0,
         )
         disks = json.loads(r.output)["arrayJoin(disks)"]
+        if len(disks) < 2:
+            skip("storage policy has only one disk")
         disks.remove(src_disk)
         dest_disk = random.choice(disks)
 
@@ -421,7 +538,6 @@ def move_random_partition_to_random_disk(self):
             disk="DISK",
             exitcode=0,
             no_checks=self.context.ignore_failed_part_moves,
-            timeout=30,
             **alter_query_args,
         )
 
@@ -550,10 +666,13 @@ def delete_random_rows_lightweight(self):
 
 
 @TestStep
-@Retry(timeout=step_retry_timeout, delay=step_retry_delay)
 @Name("add projection")
 def add_random_projection(self, safe=True):
-    """Add a random projection to all tables."""
+    """Add a random projection to all tables.
+
+    The projection name is chosen once so a retry cannot leave
+    different projections on a subset of tables.
+    """
 
     with table_schema_lock:
         table_name = get_random_table_name()
@@ -561,22 +680,21 @@ def add_random_projection(self, safe=True):
         column_name = get_random_column_name(node=node, table_name=table_name)
         projection_name = f"projection_{getuid()[:8]}_{column_name}"
 
-        for table_name in self.context.table_names:
-            node = get_random_node_for_table(table_name=table_name)
+        for attempt in retries(timeout=step_retry_timeout, delay=step_retry_delay):
+            with attempt:
+                for table_name in self.context.table_names:
+                    node = get_random_node_for_table(table_name=table_name)
 
-            if safe:
-                wait_for_mutations_to_finish(node=node)
-
-            node.query(
-                f"ALTER TABLE {table_name} ADD PROJECTION IF NOT EXISTS {projection_name} (SELECT {column_name}, key ORDER BY {column_name})",
-                exitcode=0,
-                **alter_query_args,
-            )
-            node.query(
-                f"ALTER TABLE {table_name} MATERIALIZE PROJECTION {projection_name}",
-                exitcode=0,
-                **alter_query_args,
-            )
+                    node.query(
+                        f"ALTER TABLE {table_name} ADD PROJECTION IF NOT EXISTS {projection_name} (SELECT {column_name}, key ORDER BY {column_name})",
+                        exitcode=0,
+                        **replica_alter_args(node, table_name),
+                    )
+                    node.query(
+                        f"ALTER TABLE {table_name} MATERIALIZE PROJECTION {projection_name}",
+                        exitcode=0,
+                        **replica_alter_args(node, table_name),
+                    )
 
         if safe:
             retry(
@@ -606,7 +724,7 @@ def clear_random_projection(self):
             node.query(
                 f"ALTER TABLE {table_name} CLEAR PROJECTION {projection_name} IN PARTITION {partition_name}",
                 exitcode=0,
-                **alter_query_args,
+                **replica_alter_args(node, table_name),
             )
             return
 
@@ -631,14 +749,48 @@ def drop_random_projection(self):
                 with When(f"I drop {projection_name} on all tables"):
                     exit_codes = {}
                     exit_messages = {}
+                    # One attempt must not consume the whole retry budget. A
+                    # replica that is still applying earlier alters holds this
+                    # statement until the client times out (Code 517). The
+                    # wait above is the retry. Do not also sleep and resend.
+                    drop_args = dict(alter_query_args)
+                    drop_args["timeout"] = 120
+                    drop_args["messages_to_retry"] = [
+                        message
+                        for message in drop_args["messages_to_retry"]
+                        if message
+                        not in (
+                            "CANNOT_ASSIGN_ALTER",
+                            "not up to date with common metadata",
+                        )
+                    ]
                     for table_name in tables:
                         node = get_random_node_for_table(table_name=table_name)
-                        # wait_for_mutations_to_finish(node=node)
-                        r = node.query(
-                            f"ALTER TABLE {table_name} DROP PROJECTION IF EXISTS {projection_name}",
-                            no_checks=True,
-                            **alter_query_args,
+                        wait_for_mutations_to_finish(
+                            node=node,
+                            table_name=table_name,
+                            timeout=120,
+                            raise_on_timeout=False,
                         )
+                        sync_replica(
+                            node=node,
+                            table_name=table_name,
+                            timeout=120,
+                            raise_on_timeout=False,
+                            no_checks=True,
+                        )
+                        try:
+                            r = node.query(
+                                f"ALTER TABLE {table_name} DROP PROJECTION IF EXISTS {projection_name}",
+                                no_checks=True,
+                                **drop_args,
+                            )
+                        except ExpectTimeoutError:
+                            exit_codes[table_name] = 1
+                            exit_messages[table_name] = (
+                                f"DROP PROJECTION still running after {drop_args['timeout']}s"
+                            )
+                            continue
                         exit_codes[table_name] = r.exitcode
                         exit_messages[table_name] = r.output
 
@@ -648,7 +800,15 @@ def drop_random_projection(self):
                             table_name + ": " + exit_messages[table_name]
                         )
 
-        wait_for_mutations_to_finish(node=node, command_like="DROP PROJECTION")
+        for table_name in tables:
+            node = get_random_node_for_table(table_name=table_name)
+            wait_for_mutations_to_finish(
+                node=node,
+                table_name=table_name,
+                command_like="DROP PROJECTION",
+                timeout=step_retry_timeout,
+                raise_on_timeout=False,
+            )
         retry(
             check_tables_have_same_projections,
             timeout=step_retry_timeout,
@@ -671,13 +831,10 @@ def add_random_index(self, safe=True):
                 for table_name in self.context.table_names:
                     node = get_random_node_for_table(table_name=table_name)
 
-                    if safe:
-                        wait_for_mutations_to_finish(node=node)
-
                     node.query(
                         f"ALTER TABLE {table_name} ADD INDEX IF NOT EXISTS {index_name} {column_name} TYPE bloom_filter",
                         exitcode=0,
-                        **alter_query_args,
+                        **replica_alter_args(node, table_name),
                     )
 
         if safe:
@@ -690,7 +847,7 @@ def add_random_index(self, safe=True):
         node.query(
             f"ALTER TABLE {table_name} MATERIALIZE INDEX {index_name}",
             exitcode=0,
-            **alter_query_args,
+            **replica_alter_args(node, table_name),
         )
 
 
@@ -711,12 +868,10 @@ def clear_random_index(self):
         index_name = random.choice(indexes)
         partition_name = get_random_partition_id(node=node, table_name=table_name)
 
-        wait_for_mutations_to_finish(node=node, command_like=index_name)
-
         node.query(
             f"ALTER TABLE {table_name} CLEAR INDEX {index_name} IN PARTITION {partition_name}",
             exitcode=0,
-            **alter_query_args,
+            **replica_alter_args(node, table_name),
         )
         return
 
@@ -733,7 +888,7 @@ def drop_random_index(self):
 
     index_name = random.choice(indexes)
 
-    for attempt in retries(timeout=step_retry_timeout * 2, delay=step_retry_delay):
+    for attempt in retries(timeout=step_retry_timeout, delay=step_retry_delay):
         with attempt:
             exit_codes = {}
             with When(f"I drop {index_name} on all tables"):
@@ -741,15 +896,10 @@ def drop_random_index(self):
                     with By("selecting a random node that knows about the table"):
                         node = get_random_node_for_table(table_name=table_name)
 
-                    with And("waiting for any other mutations on that index to finish"):
-                        wait_for_mutations_to_finish(
-                            node=node, command_like=index_name, timeout=300
-                        )
-
                     with And("dropping the index"):
                         r = node.query(
                             f"ALTER TABLE {table_name} DROP INDEX IF EXISTS {index_name}",
-                            **alter_query_args,
+                            **replica_alter_args(node, table_name),
                         )
                         exit_codes[table_name] = r.exitcode
 
@@ -770,8 +920,16 @@ def modify_random_ttl(self):
     node = get_random_node_for_table(table_name=table_name)
 
     ttl_expression = f"key + INTERVAL {random.randint(1, 10)} YEAR"
+    # CAS (and any single-volume policy) has no destination volume.
+    # Non-CAS tiered/local keep a volume named `external`.
     if random.randint(0, 1):
-        ttl_expression += " to volume 'external'"
+        r = node.query(
+            f"SELECT volume_name FROM system.storage_policies "
+            f"WHERE policy_name='{self.context.storage_policy}' "
+            f"AND volume_name='external' FORMAT TSV"
+        )
+        if r.output.strip():
+            ttl_expression += " to volume 'external'"
 
     node.query(
         f"ALTER TABLE {table_name} MODIFY TTL {ttl_expression}",
@@ -848,7 +1006,12 @@ def check_tables_have_same_projections(
             table_projections = {}
             for table_name in tables:
                 node = get_random_node_for_table(table_name=table_name)
-                wait_for_mutations_to_finish(node=node, command_like="PROJECTION")
+                wait_for_mutations_to_finish(
+                    node=node,
+                    table_name=table_name,
+                    timeout=step_retry_timeout,
+                    raise_on_timeout=False,
+                )
                 table_projections[table_name] = set(
                     get_projections(node=node, table_name=table_name)
                 )
@@ -858,7 +1021,10 @@ def check_tables_have_same_projections(
                 with By(f"checking {table1} and {table2}", flags=TE):
                     assert (
                         table_projections[table1] == table_projections[table2]
-                    ), error()
+                    ), error(
+                        f"projections {table1}={table_projections[table1]} "
+                        f"{table2}={table_projections[table2]}"
+                    )
 
         if check_present is not None:
             with And(f"I check that {check_present} exist"):
@@ -974,10 +1140,18 @@ def check_consistency(
                             with By(f"checking {n1.name} and {n2.name}"):
                                 assert (
                                     row_counts[n1.name] == row_counts[n2.name]
-                                ), error()
+                                ), error(
+                                    f"{table_name} row count "
+                                    f"{n1.name}={row_counts[n1.name]} "
+                                    f"{n2.name}={row_counts[n2.name]}"
+                                )
                                 assert (
                                     column_names[n1.name] == column_names[n2.name]
-                                ), error()
+                                ), error(
+                                    f"{table_name} columns differ "
+                                    f"{n1.name}={column_names[n1.name]} "
+                                    f"{n2.name}={column_names[n2.name]}"
+                                )
 
     # The above check only checks that nodes agree on what should be in each table
     # The below check also asserts that all tables have the same structure
@@ -1004,15 +1178,20 @@ def check_consistency(
 
                     for projection in outlier_projections:
                         node.query(
-                            f"ALTER TABLE {table_name} DROP PROJECTION IF EXISTS {projection}"
+                            f"ALTER TABLE {table_name} DROP PROJECTION IF EXISTS {projection}",
+                            **replica_alter_args(node, table_name),
                         )
                     for index in outlier_indexes:
                         node.query(
-                            f"ALTER TABLE {table_name} DROP INDEX IF EXISTS {index}"
+                            f"ALTER TABLE {table_name} DROP INDEX IF EXISTS {index}",
+                            **replica_alter_args(node, table_name),
                         )
                     for column in outlier_columns:
-                        node.query(
-                            f"ALTER TABLE {table_name} DROP COLUMN IF EXISTS {column}"
+                        drop_column_and_dependent_indexes(
+                            node=node,
+                            table_name=table_name,
+                            column_name=column,
+                            **replica_alter_args(node, table_name),
                         )
 
 
@@ -1192,25 +1371,32 @@ def fill_clickhouse_disks(self):
     """Force clickhouse to run on a full disk."""
 
     node = random.choice(self.context.ch_nodes)
+    # Never fill the log tmpfs: TRACE logs plus a 100% full log volume make
+    # docker exec return OSError EIO and the rest of the scenario Errors.
     clickhouse_disk_mounts = [
-        "/var/log/clickhouse-server-limited",
         "/var/lib/clickhouse-limited",
     ]
     delay = random.random() * 10 + 5
     file_name = "file.dat"
+    keep_free_k = 102400  # 100 MiB so ClickHouse and docker exec can still write
 
     try:
         for disk_mount in clickhouse_disk_mounts:
             with When(f"I get the size of {disk_mount} on {node.name}"):
                 r = node.command(f"df -k --output=size {disk_mount}")
                 disk_size_k = r.output.splitlines()[1].strip()
-                assert int(disk_size_k) < 100e6, error(
+                assert int(disk_size_k) < 10e6, error(
                     "Disk does not appear to be restricted!"
                 )
 
-            with And(f"I create a file to fill {disk_mount} on {node.name}"):
+            with And(f"I fill {disk_mount} on {node.name}, leaving {keep_free_k}K free"):
+                r = node.command(f"df -k --output=avail {disk_mount}")
+                avail_k = int(r.output.splitlines()[1].strip())
+                fill_k = max(0, avail_k - keep_free_k)
+                if fill_k == 0:
+                    continue
                 node.command(
-                    f"dd if=/dev/zero of={disk_mount}/{file_name} bs=1K count={disk_size_k}",
+                    f"dd if=/dev/zero of={disk_mount}/{file_name} bs=1K count={fill_k}",
                     no_checks=True,
                 )
 
@@ -1228,7 +1414,7 @@ def fill_clickhouse_disks(self):
 
 @TestStep(Given)
 def clickhouse_limited_disk_config(self, node):
-    """Install a config file overriding clickhouse storage locations"""
+    """Build a config file overriding clickhouse storage locations."""
 
     config_override = {
         "logger": {
@@ -1238,7 +1424,15 @@ def clickhouse_limited_disk_config(self, node):
             KeyWithAttributes(
                 "errorlog", {"replace": "replace"}
             ): "/var/log/clickhouse-server-limited/clickhouse-server.err.log",
+            # Default suite log level is trace; limited log tmpfs is 256M.
+            KeyWithAttributes("level", {"replace": "replace"}): "warning",
         },
+        # Query profiler / metric_log / cas_log write to the data tmpfs (RAM).
+        KeyWithAttributes("metric_log", {"remove": "1"}): "",
+        KeyWithAttributes("asynchronous_metric_log", {"remove": "1"}): "",
+        KeyWithAttributes("cas_log", {"remove": "1"}): "",
+        KeyWithAttributes("cas_gc_log", {"remove": "1"}): "",
+        KeyWithAttributes("trace_log", {"remove": "1"}): "",
         KeyWithAttributes(
             "path", {"replace": "replace"}
         ): "/var/lib/clickhouse-limited/",
@@ -1265,37 +1459,88 @@ def clickhouse_limited_disk_config(self, node):
         config_file="override_data_dir.xml",
     )
 
-    return add_config(
-        config=config,
-        restart=False,
-        node=node,
-        check_preprocessed=False,
-    )
+    return config
+
+
+def _copy_tree(node, src, dst):
+    """Copy src/ into dst/. Prefer rsync; never apt-install it (needs outbound HTTP)."""
+    has_rsync = node.command("command -v rsync", no_checks=True).exitcode == 0
+    if has_rsync:
+        node.command(f"rsync -a -H --delete {src}/ {dst}")
+        return
+    node.command(f"mkdir -p {dst}")
+    node.command(f"rm -rf {dst}/lost+found")
+    node.command(f"cp -a {src}/. {dst}/")
+
+
+def _prepare_empty_dir(node, path):
+    """Leave path as an empty mount.
+
+    The limited log volume is 256MB. Copying the server log from the
+    scenarios that already ran fills it, and the full-disk test stops
+    before it fills the data volume.
+    """
+    node.command(f"mkdir -p {path}", exitcode=0)
+    node.command(f"find {path} -mindepth 1 -delete", no_checks=True)
 
 
 @TestStep(Given)
 def limit_clickhouse_disks(self, node):
-    """
-    Restart clickhouse using small disks.
+    """Restart clickhouse using small disks.
+
+    Own override_data_dir.xml write/restore here. Nested add_config removes the
+    path override after this step has already started ClickHouse, so the server
+    keeps path=/var/lib/clickhouse-limited. Combinations cleanup then greps the
+    stale /var/lib/clickhouse preprocessed copy for s3_storage.xml and Fails.
     """
 
-    migrate_dirs = {
+    data_dirs = {
         "/var/lib/clickhouse": "/var/lib/clickhouse-limited",
+    }
+    log_dirs = {
         "/var/log/clickhouse-server": "/var/log/clickhouse-server-limited",
     }
+    config = clickhouse_limited_disk_config(node=node)
+    users_path = "/etc/clickhouse-server/users.d/limited_disk_no_profiler.xml"
+    users_xml = """\
+<clickhouse>
+    <profiles>
+        <default>
+            <log_queries replace="replace">0</log_queries>
+            <log_query_threads replace="replace">0</log_query_threads>
+            <query_profiler_real_time_period_ns replace="replace">0</query_profiler_real_time_period_ns>
+            <query_profiler_cpu_time_period_ns replace="replace">0</query_profiler_cpu_time_period_ns>
+        </default>
+    </profiles>
+</clickhouse>
+"""
 
     try:
         with Given("I stop clickhouse"):
             node.stop_clickhouse()
 
         with And("I move clickhouse files to small disks"):
-            node.command("apt update && apt install rsync -y")
-
-            for normal_dir, limited_dir in migrate_dirs.items():
-                node.command(f"rsync -a -H --delete {normal_dir}/ {limited_dir}")
+            for normal_dir, limited_dir in data_dirs.items():
+                _copy_tree(node, normal_dir, limited_dir)
+            for _normal_dir, limited_dir in log_dirs.items():
+                _prepare_empty_dir(node, limited_dir)
 
         with And("I write an override config for clickhouse"):
-            clickhouse_limited_disk_config(node=node)
+            node.command(
+                f"cat <<HEREDOC > {config.path}\n{config.content}\nHEREDOC",
+                steps=False,
+                exitcode=0,
+            )
+
+        with And("I disable query profiler and query_log on limited disks"):
+            # The static package does not ship users.d. config.d is present
+            # only because compose bind-mounts files into it.
+            node.command("mkdir -p /etc/clickhouse-server/users.d", exitcode=0)
+            node.command(
+                f"cat <<HEREDOC > {users_path}\n{users_xml}\nHEREDOC",
+                steps=False,
+                exitcode=0,
+            )
 
         with And("I restart clickhouse on those disks"):
             node.start_clickhouse(log_dir="/var/log/clickhouse-server-limited")
@@ -1307,37 +1552,89 @@ def limit_clickhouse_disks(self, node):
             node.stop_clickhouse()
 
         with And("I move clickhouse files from the small disks"):
-            for normal_dir, limited_dir in migrate_dirs.items():
-                node.command(f"rsync -a -H --delete {limited_dir}/ {normal_dir}")
+            for normal_dir, limited_dir in data_dirs.items():
+                _copy_tree(node, limited_dir, normal_dir)
+            for normal_dir, limited_dir in log_dirs.items():
+                node.command(f"mkdir -p {normal_dir}", exitcode=0)
+                node.command(
+                    f"cp -a {limited_dir}/. {normal_dir}/",
+                    no_checks=True,
+                )
+
+        with And("I restore the original data directory config"):
+            node.command(f"rm -rf {config.path}", exitcode=0)
+
+        with And("I restore query profiler settings"):
+            node.command(f"rm -rf {users_path}", exitcode=0)
 
         with And("I restart clickhouse on those disks"):
             node.start_clickhouse()
 
 
+def _zoo_cfg_with_dirs(content, data_dir, log_dir):
+    """Return zoo.cfg text with dataDir and dataLogDir replaced."""
+    lines = []
+    seen_data = seen_log = False
+    for line in content.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("dataDir="):
+            lines.append(f"dataDir={data_dir}")
+            seen_data = True
+        elif stripped.startswith("dataLogDir="):
+            lines.append(f"dataLogDir={log_dir}")
+            seen_log = True
+        else:
+            lines.append(line)
+    if not seen_data:
+        lines.append(f"dataDir={data_dir}")
+    if not seen_log:
+        lines.append(f"dataLogDir={log_dir}")
+    return "\n".join(lines) + "\n"
+
+
+def _write_zoo_cfg(node, content):
+    node.command(
+        f"cat <<HEREDOC > /conf/zoo.cfg\n{content}\nHEREDOC",
+        steps=False,
+        exitcode=0,
+    )
+
+
 @TestStep(Given)
 def limit_zookeeper_disks(self, node):
-    """
-    Restart zookeeper using small disks.
+    """Restart zookeeper using small disks.
+
+    Own zoo.cfg write/restore here. Nested add_zookeeper_config_file(restart=True)
+    restores dataDir=/data after this step has already started ZK, so zkServer.sh
+    looks for /data/zookeeper_server.pid while the process still lives under
+    /data-limited and restart fails.
     """
 
     migrate_dirs = {
         "/data": "/data-limited",
         "/datalog": "/datalog-limited",
     }
-    zk_config = {"dataDir": "/data-limited", "dataLogDir": "/datalog-limited"}
+
+    with Given("I read the original zoo.cfg"):
+        original_cfg = node.command("cat /conf/zoo.cfg", exitcode=0).output.strip() + "\n"
+
+    limited_cfg = _zoo_cfg_with_dirs(
+        original_cfg, data_dir="/data-limited", log_dir="/datalog-limited"
+    )
 
     try:
         with Given("I stop zookeeper"):
             node.stop_zookeeper()
 
         with And("I move zookeeper files to small disks"):
-            node.command("apt update && apt install rsync -y")
-
             for normal_dir, limited_dir in migrate_dirs.items():
-                node.command(f"rsync -a -H --delete {normal_dir}/ {limited_dir}")
+                _copy_tree(node, normal_dir, limited_dir)
 
         with And("I write an override config for zookeeper"):
-            add_zookeeper_config_file(entries=zk_config, restart=True, node=node)
+            _write_zoo_cfg(node, limited_cfg)
+
+        with And("I start zookeeper on the small disks"):
+            node.start_zookeeper()
 
         yield
 
@@ -1347,9 +1644,12 @@ def limit_zookeeper_disks(self, node):
 
         with And("I move zookeeper files from the small disks"):
             for normal_dir, limited_dir in migrate_dirs.items():
-                node.command(f"rsync -a -H --delete {limited_dir}/ {normal_dir}")
+                _copy_tree(node, limited_dir, normal_dir)
 
-        with Finally("I start zookeeper"):
+        with And("I restore the original zoo.cfg"):
+            _write_zoo_cfg(node, original_cfg)
+
+        with And("I start zookeeper"):
             node.start_zookeeper()
 
 
@@ -1367,14 +1667,18 @@ def fill_zookeeper_disks(self):
             with When(f"I get the size of {disk_mount} on {node.name}"):
                 r = node.command(f"df -k --output=size {disk_mount}")
                 disk_size_k = r.output.splitlines()[1].strip()
-                assert int(disk_size_k) < 100e6, error(
+                assert int(disk_size_k) < 10e6, error(
                     "Disk does not appear to be restricted!"
                 )
 
-            with And(f"I create a file to fill {disk_mount} on {node.name}"):
-
+            with And(f"I fill {disk_mount} on {node.name}, leaving 100MiB free"):
+                r = node.command(f"df -k --output=avail {disk_mount}")
+                avail_k = int(r.output.splitlines()[1].strip())
+                fill_k = max(0, avail_k - 102400)
+                if fill_k == 0:
+                    continue
                 node.command(
-                    f"dd if=/dev/zero of={disk_mount}/{file_name} bs=1K count={disk_size_k}",
+                    f"dd if=/dev/zero of={disk_mount}/{file_name} bs=1K count={fill_k}",
                     no_checks=True,
                 )
 

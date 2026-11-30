@@ -2,7 +2,12 @@ from testflows.core import *
 
 from helpers.datatypes import Float64
 from helpers.tables import is_numeric, common_columns, unwrap
-from helpers.common import check_clickhouse_version, check_current_cpu, check_with_tsan
+from helpers.common import (
+    check_clickhouse_version,
+    check_current_cpu,
+    check_is_binary_build,
+    check_with_tsan,
+)
 from aggregate_functions.tests.steps import (
     execute_query,
     permutations_with_replacement,
@@ -68,14 +73,14 @@ def scenario(self, func="rankCorr({params})", table=None, snapshot_id=None):
 
     with Check("with group by"):
         snapshot_name_override = None
-        # TSAN produces same FP rounding as the binary build for rankCorrState.
-        if "State" in self.name and (
-            "_binary" in getattr(self.context, "clickhouse_path", "")
-            or check_with_tsan(self)
+        # binary builds and TSAN builds produce the same sub-ULP FP rounding
+        if (
+            "State" in self.name
+            and check_clickhouse_version("<26.6")(current())
+            and (check_is_binary_build(self) or check_with_tsan(self))
         ):
-            snapshot_name_override = (
-                current().name.replace("/part 3", "") + "_binary"
-            )
+            # binary and release builds compute exp() 1 ULP apart
+            snapshot_name_override = current().name.replace("/part 3", "") + "_binary"
         execute_query(
             f"SELECT {func.format(params='sin(number),exp(number)')}, any(toTypeName(number)), any(toTypeName(number)) FROM numbers(10) GROUP BY number % 2",
             snapshot_name=snapshot_name_override,

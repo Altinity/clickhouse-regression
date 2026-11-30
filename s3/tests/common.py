@@ -1,7 +1,12 @@
 import os
 import base64
+import hashlib
+import hmac
+import platform
 import tempfile
 from contextlib import contextmanager
+from urllib.parse import urlparse
+from xml.etree import ElementTree
 
 from minio import Minio
 from testflows.connect import Shell
@@ -11,6 +16,28 @@ from helpers.common import *
 from helpers.queries import sync_replica, get_row_count
 
 Config = namedtuple("Config", "content path name uid preprocessed_name")
+
+
+def parse_s3_uri(uri):
+    """Return endpoint URL, bucket, and prefix from a path-style S3 URI."""
+    parsed = urlparse(uri)
+    path = parsed.path.strip("/")
+    bucket, _, prefix = path.partition("/")
+
+    if not bucket:
+        raise ValueError(f"Could not parse bucket from S3 URI: {uri}")
+
+    endpoint_url = f"{parsed.scheme}://{parsed.netloc}"
+    return endpoint_url, bucket, prefix
+
+
+def join_s3_key(*parts):
+    """Join S3 key segments without introducing duplicate slashes."""
+    return "/".join(
+        str(part).strip("/")
+        for part in parts
+        if part is not None and str(part).strip("/") != ""
+    )
 
 
 def add_config(
@@ -72,10 +99,13 @@ def add_config(
                 node.stop_clickhouse(safe=False)
 
             with And("I get the current log size"):
-                cmd = node.cluster.command(
-                    None,
-                    f"stat -c %s {cluster.environ['CLICKHOUSE_TESTS_DIR']}/_instances/{node.name}/logs/clickhouse-server.log",
-                )
+                logfile = f"{cluster.environ['CLICKHOUSE_TESTS_DIR']}/_instances/{node.name}/logs/clickhouse-server.log"
+                # `stat` uses different flags on GNU/Linux (-c %s) and BSD/macOS (-f %z)
+                if platform.system() == "Darwin":
+                    stat_cmd = f"stat -f %z {logfile}"
+                else:
+                    stat_cmd = f"stat -c %s {logfile}"
+                cmd = node.cluster.command(None, stat_cmd)
                 logsize = cmd.output.split(" ")[0].strip()
 
             with And("I start ClickHouse back up"):
@@ -159,65 +189,6 @@ def add_config(
 
                         with And("I wait for config to be reloaded"):
                             wait_for_config_to_be_loaded()
-
-
-def _export_partition_setting_name():
-    """Return the right ``EXPORT PARTITION`` server-config flag name for the
-    running ClickHouse build.
-
-    The flag was renamed in https://github.com/Altinity/ClickHouse/pull/1618
-    commit ``be182397``. Antalya 25.8 ships the legacy
-    ``enable_experimental_export_merge_tree_partition_feature``; 26.1+ uses
-    the renamed ``allow_experimental_export_merge_tree_partition``. Anything
-    that does not advertise a clickhouse_version (or is otherwise ``<26.1``)
-    falls back to the legacy name so a 25.8-line run still wires up correctly.
-    """
-    if check_clickhouse_version("<26.1")(current()):
-        return "enable_experimental_export_merge_tree_partition_feature"
-    return "allow_experimental_export_merge_tree_partition"
-
-
-def create_export_partition_config(
-    config_d_dir="/etc/clickhouse-server/config.d",
-    config_file=None,
-):
-    """Create export partition config content.
-
-    Picks the right experimental setting name based on the running ClickHouse
-    version (see :func:`_export_partition_setting_name`). Pass ``config_file``
-    explicitly to override the default ``<setting_name>.xml`` filename.
-    """
-    setting_name = _export_partition_setting_name()
-    if config_file is None:
-        config_file = f"{setting_name}.xml"
-    entries = {setting_name: "1"}
-
-    return create_xml_config_content(
-        entries, config_file=config_file, config_d_dir=config_d_dir
-    )
-
-
-@TestStep(Given)
-def enable_export_partition(
-    self,
-    config_d_dir="/etc/clickhouse-server/config.d",
-    config_file=None,
-    timeout=300,
-    restart=True,
-    config=None,
-    nodes=None,
-):
-    """Add configuration which enables export partition.
-
-    The XML setting key (and default filename) is selected from the running
-    ClickHouse version: 25.8 builds use the legacy
-    ``enable_experimental_export_merge_tree_partition_feature`` name; 26.1+
-    uses the renamed ``allow_experimental_export_merge_tree_partition``.
-    """
-    if config is None:
-        config = create_export_partition_config(config_d_dir, config_file)
-
-    return add_config(config, restart=restart, nodes=nodes, timeout=timeout)
 
 
 def create_s3_storage_config_content(
@@ -835,6 +806,73 @@ def run_query(instance, query, stdin=None, settings=None):
     return result
 
 
+def azure_shared_key(account_name, account_key, method, canonical_resource, headers):
+    """Return a Shared Key Authorization header for an Azure Blob request."""
+    canonical_headers = "".join(
+        f"{name}:{value}\n" for name, value in sorted(headers.items())
+    )
+    string_to_sign = (
+        f"{method}\n\n\n\n\n\n\n\n\n\n\n\n{canonical_headers}{canonical_resource}"
+    )
+    signature = base64.b64encode(
+        hmac.new(
+            base64.b64decode(account_key),
+            string_to_sign.encode(),
+            hashlib.sha256,
+        ).digest()
+    ).decode()
+    return f"SharedKey {account_name}:{signature}"
+
+
+def azure_container_size(account_url, container_name, account_name, account_key):
+    """Sum blob content lengths in an azurite container."""
+    from datetime import datetime, timezone
+
+    total = 0
+    marker = None
+    while True:
+        query = "comp:list\nrestype:container"
+        path = f"/{account_name}/{container_name}?restype=container&comp=list"
+        if marker:
+            query = f"comp:list\nmarker:{marker}\nrestype:container"
+            path += f"&marker={marker}"
+        stamp = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S GMT")
+        headers = {
+            "x-ms-date": stamp,
+            "x-ms-version": "2020-10-02",
+        }
+        authorization = azure_shared_key(
+            account_name,
+            account_key,
+            "GET",
+            # azurite-rs path-style URLs include the account in the path, and
+            # Shared Key canonicalization prefixes the account again.
+            f"/{account_name}/{account_name}/{container_name}\n{query}",
+            headers,
+        )
+        header_args = " ".join(f"-H '{name}: {value}'" for name, value in headers.items())
+        cmd = (
+            f"curl -sf {header_args} -H 'Authorization: {authorization}' "
+            f"'{account_url.rstrip('/')}{path[len('/' + account_name):]}'"
+        )
+        result = current().context.cluster.command(
+            "bash-tools", cmd, steps=False, no_checks=True
+        )
+        if result.exitcode != 0:
+            raise AssertionError(result.output)
+        root = ElementTree.fromstring(result.output)
+        for node in root.iter():
+            if node.tag.endswith("Content-Length") and node.text:
+                total += int(node.text)
+        next_marker = next(
+            (node.text for node in root.iter() if node.tag.endswith("NextMarker") and node.text),
+            None,
+        )
+        if not next_marker:
+            return total
+        marker = next_marker
+
+
 @TestStep(Given)
 def get_bucket_size(
     self, name=None, prefix=None, key_id=None, access_key=None, minio_enabled=None
@@ -845,19 +883,15 @@ def get_bucket_size(
         account_name = self.context.azure_account_name
         container_name = self.context.azure_container_name
         with By(
-            "querying with az cli",
+            "listing blobs on azurite",
             description=f"account: {account_name}, container: {container_name}",
         ):
-            cmd = (
-                f"AZURE_STORAGE_KEY={self.context.azure_account_key} "
-                f'az storage blob list --container-name {container_name} --account-name {account_name} --num-results "*" --query "[].properties.contentLength" --output json '
-                "| jq -M '. | add'"
+            return azure_container_size(
+                account_url=self.context.azure_storage_account_url,
+                container_name=container_name,
+                account_name=account_name,
+                account_key=self.context.azure_account_key,
             )
-            result = self.context.cluster.command(
-                "azure-client", cmd, steps=False, no_checks=True
-            )
-
-            return int(result.output)
 
     if name is None:
         name = self.context.bucket_name
@@ -876,12 +910,14 @@ def get_bucket_size(
             self.context, "minio_enabled", False
         )
 
+    normalized_prefix = join_s3_key(prefix)
+
     if minio_enabled:
         with By("querying with minio client"):
             minio_client = self.context.cluster.minio_client
 
             objects = minio_client.list_objects(
-                bucket_name=name, prefix=prefix, recursive=True
+                bucket_name=name, prefix=normalized_prefix, recursive=True
             )
             return sum(obj._size for obj in objects)
 
@@ -890,9 +926,17 @@ def get_bucket_size(
 
         if self.context.storage == "gcs":
             aws = f"AWS_ACCESS_KEY_ID={self.context.access_key_id} AWS_SECRET_ACCESS_KEY={self.context.secret_access_key} aws --endpoint-url=https://storage.googleapis.com/"
+        elif self.context.storage == "hetzner":
+            # Creds come from aws container env; do not inline into logged commands.
+            s3_endpoint_url = getattr(self.context, "s3_endpoint_url", None)
+            if s3_endpoint_url:
+                aws = f"aws --endpoint-url={s3_endpoint_url}"
 
+        s3_path = (
+            f"s3://{name}/{normalized_prefix}" if normalized_prefix else f"s3://{name}"
+        )
         cmd = (
-            f"{aws} s3 ls s3://{name}/{prefix} --recursive --summarize | "
+            f"{aws} s3 ls {s3_path} --recursive --summarize | "
             "grep -Po --color=never '(?<=Total Size: )(.+)'"
         )
         result = self.context.cluster.command("aws", cmd, steps=False, no_checks=True)
@@ -1164,6 +1208,17 @@ def cleanup(self, storage="minio", disk="external", s3_path=None):
             f"aws s3 rm s3://{self.context.bucket_name}/data/{s3_path} --recursive",
         )
 
+    if storage == "hetzner" and s3_path is not None:
+        # Creds come from the aws container env (cluster.environ / aws-client.yml).
+        # Do not inline secrets into the command — they are logged into raw.log.
+        s3_endpoint_url = getattr(self.context, "s3_endpoint_url", None)
+        bucket_prefix = getattr(self.context, "bucket_prefix", None)
+        s3_key = join_s3_key(bucket_prefix, s3_path)
+        cmd = f"aws s3 rm s3://{self.context.bucket_name}/{s3_key} --recursive"
+        if s3_endpoint_url:
+            cmd += f" --endpoint-url {s3_endpoint_url}"
+        current().context.cluster.command("aws", cmd)
+
 
 @TestStep(Given)
 def aws_s3_setup_second_bucket(self, region, bucket):
@@ -1195,6 +1250,7 @@ def temporary_bucket_path(
     secret_access_key=None,
     storage=None,
     aws_region=None,
+    s3_endpoint_url=None,
 ):
     """
     Return a temporary bucket sub-path which will be cleaned up.
@@ -1221,6 +1277,7 @@ def temporary_bucket_path(
         "minio",
         "aws_s3",
         "gcs",
+        "hetzner",
     ], f"Unsupported storage: {storage}"
 
     if bucket_name is None:
@@ -1228,11 +1285,17 @@ def temporary_bucket_path(
 
     if bucket_prefix is None:
         bucket_prefix = self.context.bucket_prefix
+    bucket_prefix = (bucket_prefix or "").strip("/")
 
     if access_key_id is None:
         access_key_id = self.context.access_key_id
     if secret_access_key is None:
         secret_access_key = self.context.secret_access_key
+
+    if storage == "hetzner" and s3_endpoint_url is None:
+        s3_endpoint_url = getattr(self.context, "s3_endpoint_url", None)
+    if storage == "hetzner" and aws_region is None:
+        aws_region = getattr(self.context, "region", None)
 
     try:
         with When("I create a temporary bucket path"):
@@ -1241,24 +1304,30 @@ def temporary_bucket_path(
 
     finally:
         with Finally("remove the temporary bucket path"):
+            temp_key_prefix = join_s3_key(bucket_prefix, temp_path)
             if storage == "minio":
                 minio_client = self.context.cluster.minio_client
                 for obj in list(minio_client.list_objects(bucket_name, recursive=True)):
                     if str(obj.object_name).find(".SCHEMA_VERSION") != -1:
                         continue
-                    if obj.object_name.startswith(f"{bucket_prefix}/{temp_path}"):
+                    if obj.object_name.startswith(temp_key_prefix):
                         minio_client.remove_object(bucket_name, obj.object_name)
 
-            elif storage == "aws_s3":
+            elif storage in ("aws_s3", "hetzner"):
                 cluster = current().context.cluster
 
-                cmd = f"aws s3 rm s3://{bucket_name}/{bucket_prefix}/{temp_path} --recursive"
+                cmd = f"aws s3 rm s3://{bucket_name}/{temp_key_prefix} --recursive"
                 if aws_region:
                     cmd += f" --region {aws_region}"
-                if secret_access_key:
-                    cmd = f"AWS_SECRET_ACCESS_KEY={secret_access_key} {cmd}"
-                if access_key_id:
-                    cmd = f"AWS_ACCESS_KEY_ID={access_key_id} {cmd}"
+                if s3_endpoint_url:
+                    cmd += f" --endpoint-url {s3_endpoint_url}"
+                # Hetzner: prefer aws container env (avoids secrets in raw.log).
+                # aws_s3 keeps explicit env prefix for backward compatibility.
+                if storage == "aws_s3":
+                    if secret_access_key:
+                        cmd = f"AWS_SECRET_ACCESS_KEY={secret_access_key} {cmd}"
+                    if access_key_id:
+                        cmd = f"AWS_ACCESS_KEY_ID={access_key_id} {cmd}"
 
                 cluster.command("aws", cmd)
 
@@ -1837,6 +1906,29 @@ def assert_row_count(self, node, table_name: str, rows: int = 1000000):
 
     actual_count = get_row_count(node=node, table_name=table_name)
     assert rows == actual_count, error()
+
+
+@TestStep(When)
+def wait_for_all_mutations_to_complete(
+    self, node=None, table_name=None, timeout=30, delay=1
+):
+    """Wait for all mutations to complete on a given node."""
+    if node is None:
+        node = self.context.node
+
+    if table_name is None:
+        query = "SELECT count() FROM system.mutations WHERE is_done = 0"
+    else:
+        query = f"SELECT count() FROM system.mutations WHERE table = '{table_name}' AND is_done = 0"
+
+    for attempt in retries(timeout=timeout, delay=delay):
+        with attempt:
+            pending_mutations = node.query(
+                query,
+                exitcode=0,
+                steps=True,
+            ).output.strip()
+            assert int(pending_mutations) == 0, error()
 
 
 @TestStep(Then)

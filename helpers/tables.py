@@ -5,6 +5,29 @@ from testflows.core import current, Given, Finally, TestStep, By
 from helpers.common import getuid, check_clickhouse_version
 from helpers.datatypes import *
 from testflows.core import *
+import re
+
+
+def apply_default_storage_policy(query_settings):
+    """If context.default_storage_policy is set, apply it when unset or 'default'."""
+    policy = getattr(current().context, "default_storage_policy", None)
+    if not policy:
+        return query_settings
+
+    setting = f"storage_policy = '{policy}'"
+    if query_settings is None or str(query_settings).strip() == "":
+        return setting
+
+    query_settings = str(query_settings)
+    if re.search(r"storage_policy\s*=\s*'default'", query_settings):
+        return re.sub(
+            r"storage_policy\s*=\s*'default'",
+            setting,
+            query_settings,
+        )
+    if re.search(r"storage_policy\s*=", query_settings):
+        return query_settings
+    return f"{query_settings}, {setting}"
 
 
 class Column:
@@ -370,6 +393,7 @@ class Table:
         random=None,
         get_values=False,
         shuffle_values=False,
+        timeout=None,
     ):
         """Insert data that is necessary for Parquet testing into the specified table.
 
@@ -380,6 +404,7 @@ class Table:
         :param random: an optional random number generator object to control the data generation, default: `None`
         :param get_values: if True, returns the generated values in addition to the query execution result, default: `False`
         :param shuffle_values: if True, shuffles the values before inserting them into the table, default: `False`
+        :param timeout: seconds to wait for the next line of client output, default: the cluster shell timeout
         """
         if node is None:
             node = current().context.node
@@ -409,6 +434,7 @@ class Table:
         result = node.query(
             f"INSERT INTO {name} VALUES {','.join(values)}",
             settings=query_settings,
+            timeout=timeout,
         )
 
         if get_values:
@@ -498,6 +524,9 @@ def create_table(
 
             if as_select is not None:
                 query += f"\nAS SELECT {as_select}"
+
+            if "MergeTree" in engine:
+                query_settings = apply_default_storage_policy(query_settings)
             if query_settings is not None:
                 query += f"\nSETTINGS {query_settings}"
 

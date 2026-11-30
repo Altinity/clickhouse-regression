@@ -1,5 +1,3 @@
-version: '2.3'
-
 volumes:
   data1-1:
 
@@ -170,6 +168,20 @@ services:
       minio1:
         condition: service_healthy
 
+  azurite:
+    profiles: ["azure"]
+    image: altinity/azurite-rs:v0.1.0-1bc0ba9
+    init: true
+    ulimits:
+      nofile:
+        soft: 1048576
+        hard: 1048576
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:10000/ | grep -qE '400|200'"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
   zookeeper1:
     extends:
       file: ../../docker-compose/zookeeper-service.yml
@@ -179,6 +191,8 @@ services:
     extends:
       file: ../../docker-compose/keeper-service.yml
       service: keeper1
+    volumes:
+      - "${CLICKHOUSE_TESTS_DIR}/_instances/keeper1/logs/:/var/log/clickhouse-keeper/"
 
   clickhouse1:
     extends:
@@ -206,12 +220,12 @@ services:
       service: clickhouse
     hostname: clickhouse2
     volumes:
-      - clickhouse1_jbod1:/jbod1
-      - clickhouse1_jbod2:/jbod2
-      - clickhouse1_jbod3:/jbod3
-      - clickhouse1_jbod4:/jbod4
-      - clickhouse1_external:/external
-      - clickhouse1_external2:/external2
+      - clickhouse2_jbod1:/jbod1
+      - clickhouse2_jbod2:/jbod2
+      - clickhouse2_jbod3:/jbod3
+      - clickhouse2_jbod4:/jbod4
+      - clickhouse2_external:/external
+      - clickhouse2_external2:/external2
       - "${CLICKHOUSE_TESTS_DIR}/_instances/clickhouse2/database/:/var/lib/clickhouse/"
       - "${CLICKHOUSE_TESTS_DIR}/_instances/clickhouse2/logs/:/var/log/clickhouse-server/"
       - "${CLICKHOUSE_TESTS_DIR}/configs/clickhouse2/config.d/macros.xml:/etc/clickhouse-server/config.d/macros.xml"
@@ -225,12 +239,12 @@ services:
       service: clickhouse
     hostname: clickhouse3
     volumes:
-      - clickhouse1_jbod1:/jbod1
-      - clickhouse1_jbod2:/jbod2
-      - clickhouse1_jbod3:/jbod3
-      - clickhouse1_jbod4:/jbod4
-      - clickhouse1_external:/external
-      - clickhouse1_external2:/external2
+      - clickhouse3_jbod1:/jbod1
+      - clickhouse3_jbod2:/jbod2
+      - clickhouse3_jbod3:/jbod3
+      - clickhouse3_jbod4:/jbod4
+      - clickhouse3_external:/external
+      - clickhouse3_external2:/external2
       - "${CLICKHOUSE_TESTS_DIR}/_instances/clickhouse3/database/:/var/lib/clickhouse/"
       - "${CLICKHOUSE_TESTS_DIR}/_instances/clickhouse3/logs/:/var/log/clickhouse-server/"
       - "${CLICKHOUSE_TESTS_DIR}/configs/clickhouse3/config.d/macros.xml:/etc/clickhouse-server/config.d/macros.xml"

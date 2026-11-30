@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from testflows.core import *
 from testflows.asserts import error
 
-from helpers.common import getuid
+from helpers.common import getuid, check_clickhouse_version
 
 from iceberg.tests.export_partition.steps.common import (
     count_rows,
@@ -23,9 +23,6 @@ from iceberg.tests.export_partition.steps.common import (
 from iceberg.tests.export_partition.steps.export_operations import (
     export_partition,
 )
-
-BAD_ARGUMENTS = 36
-LOSSY_CAST_REJECTION_MESSAGE = "lossy cast"
 from iceberg.tests.export_partition.steps.casting_iceberg_destination import (
     create_casting_iceberg_destination,
 )
@@ -40,6 +37,22 @@ from iceberg.tests.export_partition.steps.verification import (
     assert_destination_row_count,
     select_from_destination,
 )
+
+BAD_ARGUMENTS = 36
+INCOMPATIBLE_COLUMNS = 122
+LOSSY_CAST_REJECTION_MESSAGE = "lossy cast"
+
+
+def _lossy_cast_rejection_expectation(test):
+    """Client exit code / message for lossy-cast rejection without the setting.
+
+    Builds ``< 26.3.13.20001``: reject with ``BAD_ARGUMENTS`` (36) / ``lossy cast``.
+    Builds ``>= 26.3.13.20001`` use ``INCOMPATIBLE_COLUMNS`` (122), matching
+    ``schema_evolution.source_only_schema_drift_rejected``.
+    """
+    if check_clickhouse_version(">=26.3.13.20001")(test):
+        return INCOMPATIBLE_COLUMNS, "INCOMPATIBLE_COLUMNS"
+    return BAD_ARGUMENTS, LOSSY_CAST_REJECTION_MESSAGE
 
 
 @dataclass(frozen=True)
@@ -154,11 +167,22 @@ LOSSY_CAST_CASES = (
         values="(4294967296, 2020)",
         allow_lossy_cast=True,
     ),
+    # From 26.8 (Altinity/ClickHouse#2878): no setting, EXPORT casts like INSERT SELECT.
+    CastCase(
+        name="UInt64 narrows to Int32 by default",
+        source_columns="id UInt64, year UInt32",
+        dest_columns="id Int32, year Int32",
+        partition_by="year",
+        values="(4294967296, 2020)",
+    ),
 )
 
 # Values outside the destination signed range must follow the same INSERT SELECT
-# and EXPORT PARTITION lossy-cast rules (reject by default, truncate in lockstep
-# when ``export_merge_tree_part_allow_lossy_cast = 1``).
+# and EXPORT PARTITION lossy-cast rules. Before 26.8: reject by default, truncate
+# in lockstep when ``export_merge_tree_part_allow_lossy_cast = 1``. From 26.8
+# (Altinity/ClickHouse#2878) the setting is obsolete and EXPORT always truncates
+# like INSERT SELECT: the ``without allow_lossy_cast`` cases are skipped and the
+# ``by default`` cases run instead (gated in ``iceberg/regression.py``).
 OUT_OF_BOUNDS_CAST_CASES = (
     CastCase(
         name="Int64 above INT32_MAX rejected without allow_lossy_cast",
@@ -227,6 +251,28 @@ OUT_OF_BOUNDS_CAST_CASES = (
         ),
         allow_lossy_cast=True,
         order_by="id",
+    ),
+    # From 26.8 (Altinity/ClickHouse#2878): no setting, EXPORT casts like INSERT SELECT.
+    CastCase(
+        name="Int64 above INT32_MAX by default",
+        source_columns="id Int64, year Int32",
+        dest_columns="id Int32, year Int32",
+        partition_by="year",
+        values=f"({_INT32_MAX + 1}, 2020)",
+    ),
+    CastCase(
+        name="Int64 below INT32_MIN by default",
+        source_columns="id Int64, year Int32",
+        dest_columns="id Int32, year Int32",
+        partition_by="year",
+        values=f"({_INT32_MIN - 1}, 2020)",
+    ),
+    CastCase(
+        name="UInt64 above INT64_MAX by default",
+        source_columns="id UInt64, year Int32",
+        dest_columns="id Int64, year Int32",
+        partition_by="year",
+        values=f"({_INT64_MAX + 1}, 2020)",
     ),
 )
 
@@ -361,14 +407,15 @@ def run_cast_parity_case(
     )
 
     if case.expect_rejection:
+        rejection_exitcode, rejection_message = _lossy_cast_rejection_expectation(self)
         with When("EXPORT PARTITION is rejected for lossy cast without setting"):
             export_partition(
                 source_table=source_table,
                 destination=dest_export,
                 partition_id=partition_id,
                 settings=export_settings,
-                exitcode=BAD_ARGUMENTS,
-                message=LOSSY_CAST_REJECTION_MESSAGE,
+                exitcode=rejection_exitcode,
+                message=rejection_message,
                 wait_for_completion=False,
                 node=node,
             )

@@ -5,7 +5,7 @@ from testflows.core import *
 
 from helpers.tables import *
 
-version_when_attach_partition_with_different_keys_merged = "26.8"
+version_when_attach_partition_with_different_keys_merged = "27.8"
 
 
 def clean_name(name):
@@ -15,9 +15,15 @@ def clean_name(name):
 
 
 def current_cpu():
-    """Return current cpu architecture."""
-    arch = platform.processor()
-    if arch not in ("x86_64", "aarch64", "arm"):
+    """Return current cpu architecture.
+
+    macOS reports ``arm`` / ``arm64``; normalize those to ``aarch64`` so snapshot
+    ids and arch checks match Linux ARM hosts.
+    """
+    arch = platform.processor() or platform.machine()
+    if arch in ("arm", "arm64"):
+        return "aarch64"
+    if arch not in ("x86_64", "aarch64"):
         raise TypeError(f"unsupported CPU architecture {arch}")
     return arch
 
@@ -1268,6 +1274,29 @@ def execute_query(
     if node is None:
         node = current().context.node
 
+    if message is None and expected is None and not no_checks:
+        with Then("I check output against snapshot"):
+            with values() as that:
+                for attempt in retries(timeout=30, delay=5):
+                    with attempt:
+                        r = node.query(
+                            sql + " FORMAT " + format,
+                            exitcode=exitcode,
+                            message=message,
+                            no_checks=no_checks,
+                        )
+                        assert that(
+                            snapshot(
+                                "\n" + r.output.strip() + "\n",
+                                "tests." + current_cpu(),
+                                name=snapshot_name,
+                                path=path,
+                                encoder=str,
+                                mode=snapshot.CHECK,
+                            )
+                        ), error()
+        return
+
     with When("I execute query", description=sql):
         r = node.query(
             sql + " FORMAT " + format,
@@ -1278,25 +1307,9 @@ def execute_query(
         if no_checks:
             return r
 
-    if message is None:
-        if expected is not None:
-            with Then("I check output against expected"):
-                assert r.output.strip() == expected, error()
-        else:
-            with Then("I check output against snapshot"):
-                with values() as that:
-                    for attempt in retries(timeout=30, delay=5):
-                        with attempt:
-                            assert that(
-                                snapshot(
-                                    "\n" + r.output.strip() + "\n",
-                                    "tests." + current_cpu(),
-                                    name=snapshot_name,
-                                    path=path,
-                                    encoder=str,
-                                    mode=snapshot.CHECK,
-                                )
-                            ), error()
+    if message is None and expected is not None:
+        with Then("I check output against expected"):
+            assert r.output.strip() == expected, error()
 
 
 # MergeTree

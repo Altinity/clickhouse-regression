@@ -9,22 +9,23 @@ that involves several ClickHouse instances, custom configs, ZooKeeper, etc.
 
 ##  🗓 Scheduled Regression Runs
 
-Results for **the latest** scheduled workflow runs. Most scheduled runs are **x86 only**. **arm64** runs on ClickHouse **head**, **Altinity stable 25.8**, and **Antalya 26.3**.
+Results for **the latest** scheduled workflow runs. Most scheduled runs are **x86 only**. **arm64** runs on ClickHouse **head**, ClickHouse **26.8**, **Altinity stable 26.3**, and **Antalya 26.6**.
 
 | ClickHouse Version                  | Status                                                                                                                                                                                                                                                                                |
 |-------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **`head`** (x86 + arm64)            | [![Scheduled ClickHouse head](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-head.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-head.yml)                  |
+| **`26.8`** (x86 + arm64)            | [![🗓 Scheduled ClickHouse 26.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-8.yml) |
 | **`26.3`**                          | [![🗓 Scheduled ClickHouse 26.3](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-3.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-3.yml) |
 | **`25.8`**                          | [![🗓 Scheduled ClickHouse 25.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-25-8.yml.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-25-8.yml.yml) |
-| **`26.3.10.20001.altinityantalya`** (x86 + arm64) | [![🗓 Scheduled Altinity 26.3 Antalya](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-26-3.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-26-3.yml)      |
-| **`26.1.11.20001.altinityantalya`** | [![🗓 Scheduled Altinity 26.1 Antalya](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-26-1.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-26-1.yml)      |
-| **`25.8.22.20001.altinityantalya`** | [![🗓 Scheduled Altinity 25.8 Antalya](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-25-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-25-8.yml)      |
-| **`25.8.16.10002.altinitystable`** (x86 + arm64) | [![🗓 Scheduled Altinity 25.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-25-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-25-8.yml)      |
-| **`25.3.8.10042.altinitystable`**  | [![Scheduled Altinity 25.3](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-25-3.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-25-3.yml)                        |
-| **`24.8.14.10545.altinitystable`**  | [![Scheduled Altinity 24.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-24-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-24-8.yml)                        |
-| **`24.3.18.10426.altinitystable`**     | [![🗓 Scheduled Altinity 24.3](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-24-3.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-24-3.yml)                        |
-| **`23.8.16.43.altinitystable`**     | [![🗓 Scheduled Altinity 23.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-23-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-23-8.yml)                        |
-| **`23.3.19.33.altinitystable`**     | [![🗓 Scheduled Altinity 23.3](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-23-3.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-23-3.yml)                        |
+| **`26.6.8.20004.altinityantalya`** (x86 + arm64) | [![🗓 Scheduled Altinity 26.6 Antalya](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-26-6.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-26-6.yml)      |
+| **`26.3.60.20002.altinityantalya`** | [![🗓 Scheduled Altinity 26.3 Antalya](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-26-3.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-26-3.yml)      |
+| **`25.8.33.20004.altinityantalya`** | [![🗓 Scheduled Altinity 25.8 Antalya](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-25-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-25-8.yml)
+| **`26.3.60.10002.altinitystable`** (x86 + arm64) | [![🗓 Scheduled Altinity 26.3](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-26-3.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-26-3.yml)      |
+| **`25.8.33.10003.altinitystable`**  | [![🗓 Scheduled Altinity 25.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-25-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-25-8.yml)      |
+| **`25.3.14.10003.altinitystable`**  | [![Scheduled Altinity 25.3](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-25-3.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-25-3.yml)                        |
+| **`24.8.14.10551.altinitystable`**  | [![Scheduled Altinity 24.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-24-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-24-8.yml)                        |
+| **`24.3.18.10428.altinitystable`**     | [![🗓 Scheduled Altinity 24.3](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-24-3.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-24-3.yml)                        |
+| **`23.8.16.10044.altinitystable`**     | [![🗓 Scheduled Altinity 23.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-23-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-23-8.yml)                        |
 ## 📅 Timetable of Scheduled Regression Runs
 
 All times UTC.
@@ -40,7 +41,7 @@ All times UTC.
 | **Saturday**  | ❌   | ✅             |
 
 - **head** runs at 00:00 UTC on Tuesday and Thursday (x86 + arm64).
-- **All other versions** run once a week at 22:00 UTC on Saturday (x86 only, except **Altinity stable 25.8** and **Antalya 26.3** which also run arm64).
+- **All other versions** run once a week at 22:00 UTC on Saturday (x86 only, except **Altinity stable 25.8** and **Antalya 26.6** which also run arm64).
 
 ## 🔍 Table of Contents
 
@@ -163,11 +164,12 @@ Specify `suite` variable to select running only specific suites
 | `suite`  | `selects`                       | Selects suite                                           |
 | `suite`  | `session_timezone`              | Session Timezone suite                                  |
 | `suite`  | `ssl_server`                    | SSL Server suite                                        |
-| `suite`  | `tiered_storage_all`            | All Tiered Storage (Local Disk, MinIO, AWS, GCS) suites |
+| `suite`  | `tiered_storage_all`            | All Tiered Storage (Local Disk, MinIO, AWS, GCS, CAS) suites |
 | `suite`  | `tiered_storage_aws`            | Tiered Storage AWS suite                                |
 | `suite`  | `tiered_storage_gcs`            | Tiered Storage GCS suite                                |
 | `suite`  | `tiered_storage_local`          | Tiered Storage Local suite                              |
 | `suite`  | `tiered_storage_minio`          | Tiered Storage MinIO suite                              |
+| `suite`  | `tiered_storage_cas`            | Tiered Storage CAS (content-addressed) suite            |
 | `suite`  | `vfs_all`                       | Full VFS (MinIO, AWS, GCS) suite                        |
 | `suite`  | `vfs_aws`                       | VFS AWS suite                                           |
 | `suite`  | `vfs_gcs`                       | VFS GCS suite                                           |
