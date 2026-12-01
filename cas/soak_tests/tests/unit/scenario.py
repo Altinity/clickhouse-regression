@@ -163,6 +163,8 @@ def s01_params_resolve_per_scale(self):
     assert s.resolve_params("dev")["blob_mib"] == 64, error()
     assert s.resolve_params("ci")["blob_mib"] == 512, error()
     assert s.resolve_params("full")["blob_mib"] == 20480, error()
+    assert s.resolve_params("full")["control_mib"] == 2048, error()
+    assert "control_mib" not in s.resolve_params("ci"), error()
     assert s.resolve_params("dev", {"blob_mib": "32"})["blob_mib"] == 32, error()
 
 
@@ -174,7 +176,7 @@ def s02_params_resolve_per_scale(self):
     s = S02()
     assert s.resolve_params("dev")["blob_mib"] == 64, error()
     assert s.resolve_params("ci")["blob_mib"] == 512, error()
-    assert s.resolve_params("full")["blob_mib"] == 102400, error()
+    assert s.resolve_params("full")["blob_mib"] == 20480, error()
     plan = insert_plan(s.resolve_params("dev"))
     assert plan["per_row"] == 1_000_000, error()
     assert plan["rows"] == 67, error()

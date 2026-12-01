@@ -24,3 +24,4 @@ def feature(self):
     Feature(run=load("cas.soak_tests.tests.unit.pool", "feature"))
     Feature(run=load("cas.soak_tests.tests.unit.scenario", "feature"))
     Feature(run=load("cas.soak_tests.tests.unit.disk_io", "feature"))
+    Feature(run=load("cas.soak_tests.tests.unit.live_upload", "feature"))

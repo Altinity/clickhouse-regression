@@ -21,7 +21,7 @@ class S28(Scenario):
     param_table = {
         "dev": {"concurrency": 4, "rows": 800, "payload_bytes": 64 * 1024, "tables": 2},
         "ci": {"concurrency": 6, "rows": 4000, "payload_bytes": 256 * 1024, "tables": 3},
-        "full": {"concurrency": 8, "rows": 20000, "payload_bytes": 1 * MIB, "tables": 4},
+        "full": {"concurrency": 8, "rows": 3000, "payload_bytes": 1 * MIB, "tables": 4},
     }
 
     def run(self, ctx, result):

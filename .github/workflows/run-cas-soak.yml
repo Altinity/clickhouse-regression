@@ -158,12 +158,26 @@ jobs:
       - name: 🛠️ Setup
         run: .github/setup.sh
 
+      - name: 🪣 Cap dirty page cache
+        run: |
+          # Large buffered writes pile up dirty pages that the kernel flushes in bursts. Small
+          # synchronous writes (RustFS commit renames) wait behind those bursts, hit RustFS's
+          # 30 s timeout, and RustFS marks its drive faulty. A low cap keeps write-back steady.
+          echo "before: $(sysctl -n vm.dirty_background_bytes vm.dirty_bytes | tr '\n' ' ')"
+          sudo sysctl -w vm.dirty_background_bytes=268435456 vm.dirty_bytes=1073741824 \
+            || echo "::warning::could not set the dirty page limits"
+          echo "after:  $(sysctl -n vm.dirty_background_bytes vm.dirty_bytes | tr '\n' ' ')"
+          free -m
+          df -h /
+
       - name: 🧪 Run ${{ env.SUITE }} suite
         run: python3
               -u ${{ env.SUITE }}/regression.py
               --clickhouse-binary-path ${{ env.clickhouse_path }}
               --clickhouse-version ${{ env.version }}
               ${{ env.args }}
+        env:
+          UPLOAD_LOGS: ${{ vars.UPLOAD_LOGS }}
 
       - name: 📝 Create and upload logs
         if: always()
@@ -196,12 +210,26 @@ jobs:
       - name: 🛠️ Setup
         run: .github/setup.sh
 
+      - name: 🪣 Cap dirty page cache
+        run: |
+          # Large buffered writes pile up dirty pages that the kernel flushes in bursts. Small
+          # synchronous writes (RustFS commit renames) wait behind those bursts, hit RustFS's
+          # 30 s timeout, and RustFS marks its drive faulty. A low cap keeps write-back steady.
+          echo "before: $(sysctl -n vm.dirty_background_bytes vm.dirty_bytes | tr '\n' ' ')"
+          sudo sysctl -w vm.dirty_background_bytes=268435456 vm.dirty_bytes=1073741824 \
+            || echo "::warning::could not set the dirty page limits"
+          echo "after:  $(sysctl -n vm.dirty_background_bytes vm.dirty_bytes | tr '\n' ' ')"
+          free -m
+          df -h /
+
       - name: 🧪 Run ${{ env.SUITE }} suite
         run: python3
               -u ${{ env.SUITE }}/regression.py
               --clickhouse-binary-path ${{ env.clickhouse_path }}
               --clickhouse-version ${{ env.version }}
               ${{ env.args }}
+        env:
+          UPLOAD_LOGS: ${{ vars.UPLOAD_LOGS }}
 
       - name: 📝 Create and upload logs
         if: always()

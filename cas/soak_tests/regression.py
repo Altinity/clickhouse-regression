@@ -31,6 +31,7 @@ from cas.soak_tests.features import IMPLEMENTED_SUITES, LIVE_SUITES
 from cas.soak_tests.steps.cas_log import dump_cas_logs
 from cas.soak_tests.steps.disk_capture import start_disk_sampler
 from cas.soak_tests.steps.io_limit import apply_write_limit
+from cas.soak_tests.steps.live_upload import start_live_upload
 from cas.soak_tests.steps.store_capture import dump_store_logs, start_store_sampler
 
 _SUITE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -219,10 +220,13 @@ def regression(
 
     store_sampler = None
     disk_sampler = None
+    live_upload = None
     if getattr(self.context, "cluster", None) is not None:
         capture_dir = os.path.join(_SUITE_DIR, "store_capture")
         store_sampler = start_store_sampler(capture_dir)
         disk_sampler = start_disk_sampler(capture_dir)
+        live_upload = start_live_upload(capture_dir)
+        note(f"live upload of store_capture: {live_upload.last_status}")
         for status in apply_write_limit(
             ch_write_limit_mbps,
             ("clickhouse1", "clickhouse2"),
@@ -259,6 +263,8 @@ def regression(
                     note(f"store_capture {status}")
             except Exception as e:
                 note(f"store_capture dump failed: {e}")
+        if live_upload is not None and live_upload.enabled:
+            note(f"live upload of store_capture, final sync: {live_upload.stop()}")
         if getattr(self.context, "cluster", None) is not None:
             try:
                 for node, status in dump_cas_logs(os.path.join(_SUITE_DIR, "cas_log")):

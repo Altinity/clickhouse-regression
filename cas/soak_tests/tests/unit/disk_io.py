@@ -65,7 +65,7 @@ def sampler_writes(self):
             " 259 0 nvme0n1 100 0 2000 50 300 0 24000 900 2 1500 1450 0 0 0 0 0 0\n",
         ],
         "/proc/pressure/io": "some avg10=2.00 avg60=0 avg300=0 total=1\nfull avg10=1.00 avg60=0 avg300=0 total=1\n",
-        "/proc/meminfo": "Dirty: 10240 kB\nWriteback: 0 kB\n",
+        "/proc/meminfo": "Dirty: 10240 kB\nWriteback: 0 kB\nMemAvailable: 2097152 kB\nSwapFree: 1024 kB\n",
     }
     calls = {"n": 0}
 
@@ -80,6 +80,7 @@ def sampler_writes(self):
     s = DiskSampler(
         "/unused", read=read, is_whole_device=lambda n: True,
         clock=lambda: next(ticks), now=lambda: (2026, 12, 1, 12, 0, 0, 0, 0, 0),
+        root_free=lambda: 123.4,
     )
     text, state, t = s.sample(None, 0.0)
     assert text == "", error()
@@ -89,7 +90,7 @@ def sampler_writes(self):
     assert f[3] == "10", error()
     assert f[6] == "5.0", error()
     assert f[7] == "10", error()
-    assert f[9:] == ["2.00", "1.00", "10", "0"], error()
+    assert f[9:] == ["2.00", "1.00", "10", "0", "2048", "1", "123.4"], error()
 
 
 def _fake_run(responses, log):

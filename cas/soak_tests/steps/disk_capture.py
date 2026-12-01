@@ -24,6 +24,10 @@ start with ``#`` are comments. Columns:
   psi_full     host-wide: percent of time all tasks waited on I/O (avg10)
   dirty_mb     host-wide: dirty page cache not yet written (/proc/meminfo)
   writeback_mb host-wide: page cache being written back right now
+  mem_avail_mb host-wide: MemAvailable. A value near zero is what an out-of-memory kill
+               looks like from outside.
+  swap_free_mb host-wide: SwapFree
+  root_free_gb free space on / (a full disk is the other way a runner dies)
 
 Nothing here raises. A source that cannot be read gives ``-``.
 """
@@ -35,6 +39,7 @@ import time
 COLUMNS = (
     "ts", "dev", "r_iops", "w_iops", "r_mb_s", "w_mb_s", "w_await_ms",
     "util_pct", "inflight", "psi_some", "psi_full", "dirty_mb", "writeback_mb",
+    "mem_avail_mb", "swap_free_mb", "root_free_gb",
 )
 SECTOR = 512
 _SKIP_PREFIXES = ("loop", "ram", "zram", "fd", "sr")
@@ -84,7 +89,7 @@ def parse_psi(text):
     return vals.get("some"), vals.get("full")
 
 
-def parse_meminfo_mb(text, keys=("Dirty", "Writeback")):
+def parse_meminfo_mb(text, keys=("Dirty", "Writeback", "MemAvailable", "SwapFree")):
     out = {}
     for line in text.splitlines():
         f = line.split()
@@ -118,7 +123,7 @@ def _fmt(value, spec):
     return "-" if value is None else format(value, spec)
 
 
-def format_rows(stamp, rows, psi, mem):
+def format_rows(stamp, rows, psi, mem, root_free_gb=None):
     some, full = psi
     dirty, wb = mem.get("Dirty"), mem.get("Writeback")
     lines = []
@@ -134,6 +139,8 @@ def format_rows(stamp, rows, psi, mem):
                     str(r["inflight"]),
                     _fmt(some, ".2f"), _fmt(full, ".2f"),
                     _fmt(dirty, ".0f"), _fmt(wb, ".0f"),
+                    _fmt(mem.get("MemAvailable"), ".0f"), _fmt(mem.get("SwapFree"), ".0f"),
+                    _fmt(root_free_gb, ".1f"),
                 ]
             )
             + "\n"
@@ -145,12 +152,20 @@ def _is_whole_device(name):
     return os.path.isdir(f"/sys/block/{name}")
 
 
+def _root_free_gb():
+    try:
+        st = os.statvfs("/")
+        return st.f_bavail * st.f_frsize / 1e9
+    except OSError:
+        return None
+
+
 class DiskSampler(threading.Thread):
     """Append one line per device per interval to ``path`` until stopped."""
 
     def __init__(
         self, path, interval_s=5.0, read=read_text, is_whole_device=_is_whole_device,
-        clock=time.monotonic, now=time.gmtime,
+        clock=time.monotonic, now=time.gmtime, root_free=_root_free_gb,
     ):
         super().__init__(daemon=True, name="disk-sampler")
         self.path = path
@@ -159,6 +174,7 @@ class DiskSampler(threading.Thread):
         self._whole = is_whole_device
         self._clock = clock
         self._now = now
+        self._root_free = root_free
         self._stop_evt = threading.Event()
 
     def sample(self, prev, prev_t):
@@ -178,6 +194,7 @@ class DiskSampler(threading.Thread):
                 stamp, rows,
                 parse_psi(self._read("/proc/pressure/io")),
                 parse_meminfo_mb(self._read("/proc/meminfo")),
+                self._root_free(),
             )
         return text, cur, t
 
