@@ -116,7 +116,7 @@ def run_card(self, card_cls):
     seed = int(getattr(self.context, "soak_seed", 1))
     scale = str(getattr(self.context, "scenario_scale", "dev"))
     card = card_cls()
-    params = card.resolve_params(scale)
+    params = card.resolve_params(scale, getattr(self.context, "scenario_params", None) or None)
     result = ScenarioResult(
         scenario=card.name,
         title=card.title,

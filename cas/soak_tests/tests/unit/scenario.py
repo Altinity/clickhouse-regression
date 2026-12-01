@@ -314,6 +314,27 @@ def replica_agree_error_is_not_agreement(self):
     assert r2.verdicts[-1].status == INCONCLUSIVE, error()
 
 
+@TestScenario
+@Name("scenario param overrides parse and apply")
+def scenario_param_overrides(self):
+    from cas.soak_tests.cards.s01 import S01
+    from cas.soak_tests.oracle.scenario import parse_param_overrides
+
+    ov = parse_param_overrides(["blob_mib=5120", " control_mib = 1024 "])
+    assert ov == {"blob_mib": "5120", "control_mib": "1024"}, error()
+    assert parse_param_overrides(None) == {} and parse_param_overrides([]) == {}, error()
+    got = S01().resolve_params("full", ov)
+    assert got["blob_mib"] == 5120 and got["control_mib"] == 1024, error()
+    assert got["payload_mib"] == 8, error()
+    assert S01().resolve_params("full", {}) == S01().resolve_params("full"), error()
+    for bad in ("blob_mib", "=5", ""):
+        try:
+            parse_param_overrides([bad])
+        except ValueError:
+            continue
+        assert False, error(f"{bad!r} should be rejected")
+
+
 @TestFeature
 @Name("scenario")
 def feature(self):
