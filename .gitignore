@@ -11,3 +11,4 @@ aggregate_functions/configs/clickhouse/config.d/cas.xml
 
 # LTS suites: generated UI screenshots
 lts/*/screenshots/
+cas/soak_tests/store_capture/

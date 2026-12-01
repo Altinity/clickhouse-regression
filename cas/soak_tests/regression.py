@@ -29,6 +29,9 @@ from helpers.common import experimental_analyzer
 
 from cas.soak_tests.features import IMPLEMENTED_SUITES, LIVE_SUITES
 from cas.soak_tests.steps.cas_log import dump_cas_logs
+from cas.soak_tests.steps.disk_capture import start_disk_sampler
+from cas.soak_tests.steps.io_limit import apply_write_limit
+from cas.soak_tests.steps.store_capture import dump_store_logs, start_store_sampler
 
 _SUITE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -111,6 +114,16 @@ def argparser(parser):
         help="Scenario filter: name, P0/P1/P2, comma list, or all (default S01)",
     )
     parser.add_argument(
+        "--ch-write-limit-mbps",
+        type=int,
+        default=0,
+        dest="ch_write_limit_mbps",
+        help=(
+            "Cap each ClickHouse node's disk writes at this many MB/s (cgroup v2 io.max). "
+            "0 disables it (default). See steps/io_limit.py for the caveat."
+        ),
+    )
+    parser.add_argument(
         "--scenario-scale",
         type=str,
         default="dev",
@@ -157,6 +170,7 @@ def regression(
     no_chaos=False,
     scenario="S01",
     scenario_scale="dev",
+    ch_write_limit_mbps=0,
 ):
     """Independent TestFlows rewrite of CAS soak. See features.py for port stages."""
     suites = _parse_suites(suite)
@@ -203,6 +217,19 @@ def regression(
             for node in self.context.nodes:
                 experimental_analyzer(node=node, with_analyzer=with_analyzer)
 
+    store_sampler = None
+    disk_sampler = None
+    if getattr(self.context, "cluster", None) is not None:
+        capture_dir = os.path.join(_SUITE_DIR, "store_capture")
+        store_sampler = start_store_sampler(capture_dir)
+        disk_sampler = start_disk_sampler(capture_dir)
+        for status in apply_write_limit(
+            ch_write_limit_mbps,
+            ("clickhouse1", "clickhouse2"),
+            os.path.join(_SUITE_DIR, "_instances"),
+        ):
+            note(status)
+
     dispatch = {
         "smoke": "feature_smoke",
         "unit": "feature_unit",
@@ -223,6 +250,15 @@ def regression(
     finally:
         # The cluster step drops the data volume when this module returns.
         # cas_log is on that volume, so the dump has to happen here.
+        if disk_sampler is not None:
+            disk_sampler.stop()
+        if store_sampler is not None:
+            store_sampler.stop()
+            try:
+                for status in dump_store_logs(os.path.join(_SUITE_DIR, "store_capture")):
+                    note(f"store_capture {status}")
+            except Exception as e:
+                note(f"store_capture dump failed: {e}")
         if getattr(self.context, "cluster", None) is not None:
             try:
                 for node, status in dump_cas_logs(os.path.join(_SUITE_DIR, "cas_log")):

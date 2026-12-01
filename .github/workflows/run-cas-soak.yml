@@ -135,6 +135,7 @@ env:
     ./*/*/_instances/*.log
     ./cas/soak_tests/_instances/**/*.log
     ./cas/soak_tests/cas_log/*.log
+    ./cas/soak_tests/store_capture/*.log
 
 jobs:
   cas_soak_x86:

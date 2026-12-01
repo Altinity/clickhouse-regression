@@ -162,7 +162,7 @@ def s01_params_resolve_per_scale(self):
     s = S01()
     assert s.resolve_params("dev")["blob_mib"] == 64, error()
     assert s.resolve_params("ci")["blob_mib"] == 512, error()
-    assert s.resolve_params("full")["blob_mib"] == 102400, error()
+    assert s.resolve_params("full")["blob_mib"] == 20480, error()
     assert s.resolve_params("dev", {"blob_mib": "32"})["blob_mib"] == 32, error()
 
 
