@@ -1,7 +1,6 @@
 """TestFlows runner for registered scenario cards."""
 
 import os
-import sys
 import time
 
 from testflows.core import *
@@ -16,7 +15,30 @@ from cas.soak_tests.steps.card import (
     drop_table_both,
     drop_tables_like,
 )
+from cas.soak_tests.steps.chaos import ensure_clickhouse_daemon
 from cas.soak_tests.steps.variants import activate, restore, ten_nodes
+
+
+def drop_error_should_fail_card(card_raised, drop_errors):
+    """A cleanup drop fails the card only when the card itself did not already raise.
+
+    The card exception is caught before ``finally``. ``sys.exc_info()`` is
+    empty there, so a later drop error must not be raised over that result.
+    """
+    return bool(drop_errors) and not card_raised
+
+
+def _ensure_cleanup_daemons():
+    """Bring a killed replica's server back before DROP ON CLUSTER SYNC."""
+    for index in (1, 2):
+        name = os.environ.get(
+            f"CA_SOAK_TESTS_NODE{index}_CONTAINER",
+            f"soak_tests_env-clickhouse{index}-1",
+        )
+        try:
+            ensure_clickhouse_daemon(name)
+        except Exception as e:
+            note(f"cleanup: {name} not started: {e}")
 
 
 def _log(msg):
@@ -116,6 +138,7 @@ def run_card(self, card_cls):
     except Exception:
         ctx.extra["since_event_time"] = None
     note(f"{card.name}: {card.title} scale={scale} params={params}")
+    card_raised = False
     try:
         activate(self.context, card.compose_variant)
         if card.compose_variant == "tenreplicas":
@@ -131,6 +154,7 @@ def run_card(self, card_cls):
             else:
                 card.run(ctx, result)
         except Exception as e:
+            card_raised = True
             note(f"{card.name} raised {type(e).__name__}: {e}")
             result.note_anomaly(f"raised {type(e).__name__}: {e}")
             result.add(
@@ -145,6 +169,7 @@ def run_card(self, card_cls):
         # activate() and the cluster swap live in this try. A FAIL verdict is
         # applied below, outside it: apply_card_result raises, and catching that
         # here recorded the card's own failure as "variant switch raised Fail".
+        card_raised = True
         note(f"{card.name} variant switch raised {type(e).__name__}: {e}")
         result.note_anomaly(f"variant switch raised {type(e).__name__}: {e}")
         result.add(
@@ -157,7 +182,9 @@ def run_card(self, card_cls):
         )
     finally:
         # Try every name. One refused drop must not leave the rest of the
-        # oversized tables behind.
+        # oversized tables behind. A replica left stopped (S45 kills its
+        # victim) makes ON CLUSTER SYNC sit until the HTTP timeout.
+        _ensure_cleanup_daemons()
         drop_errors = []
         for name in list(result.observations.get("tables", []) or []):
             try:
@@ -169,9 +196,9 @@ def run_card(self, card_cls):
                 drop_tables_like(cluster, like)
             except Exception as e:
                 drop_errors.append(e)
-        # A drop that did not happen fails the card. An exception already
-        # in flight stays the result; the drops above still ran.
-        if drop_errors and sys.exc_info()[0] is None:
+        # A drop that did not happen fails the card. A card exception
+        # already recorded stays the result; the drops above still ran.
+        if drop_error_should_fail_card(card_raised, drop_errors):
             raise drop_errors[0]
     result.finalize()
     if result.status == FAIL:

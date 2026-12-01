@@ -187,10 +187,27 @@ class HttpNode:
     def query(self, sql, timeout=None, settings=None):
         # One wait lives here, not in retry_on_transport. Code 210 is also a
         # node-down signal, and stacking the two would multiply the lease TTL
-        # by the caller's attempt count.
-        return retry_lease_admission(
-            lambda: self._query_once(sql, timeout=timeout, settings=settings)
-        )
+        # by the caller's attempt count. A cut-off body is not that pause:
+        # re-issue it a few times, and do not re-issue INSERT (the server may
+        # already have committed the block).
+        def once():
+            return self._query_once(sql, timeout=timeout, settings=settings)
+
+        def with_cutoff_retry():
+            if sql.lstrip().upper().startswith("INSERT"):
+                return once()
+            last = None
+            for attempt in range(1, 5):
+                try:
+                    return once()
+                except (IncompleteRead, BadStatusLine) as e:
+                    last = e
+                    if attempt == 4:
+                        raise
+                    time.sleep(min(8.0, 0.5 * (2 ** (attempt - 1))))
+            raise last
+
+        return retry_lease_admission(with_cutoff_retry)
 
     def _query_once(self, sql, timeout=None, settings=None):
         params = {"database": self.database}
