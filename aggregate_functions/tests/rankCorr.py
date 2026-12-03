@@ -6,6 +6,7 @@ from helpers.common import (
     check_clickhouse_version,
     check_current_cpu,
     check_is_binary_build,
+    check_with_tsan,
 )
 from aggregate_functions.tests.steps import (
     execute_query,
@@ -72,10 +73,11 @@ def scenario(self, func="rankCorr({params})", table=None, snapshot_id=None):
 
     with Check("with group by"):
         snapshot_name_override = None
+        # binary builds and TSAN builds produce the same sub-ULP FP rounding
         if (
             "State" in self.name
             and check_clickhouse_version("<26.6")(current())
-            and check_is_binary_build(self)
+            and (check_is_binary_build(self) or check_with_tsan(self))
         ):
             # binary and release builds compute exp() 1 ULP apart
             snapshot_name_override = current().name.replace("/part 3", "") + "_binary"
