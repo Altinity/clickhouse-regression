@@ -121,6 +121,36 @@ def _run_drop_member_after_fence(container, srid, gc_node, log, bound_s):
     return last
 
 
+_REJOIN_TIMEOUT_S = 900.0
+
+
+def _rejoin_victim(ctx, gc_node, timeout_s=_REJOIN_TIMEOUT_S):
+    """Bring the decommissioned victim back, waiting for GC to clear its old life.
+
+    A retired server-root refuses to start while catalog rows of its previous life are
+    still `removing` (Code 236). GC removes them over several rounds, so drive GC on
+    the survivor and retry the start until the victim stays up and the cluster is healthy.
+    """
+    deadline = time.monotonic() + timeout_s
+    last = "not attempted"
+    while True:
+        try:
+            C.gc_round(gc_node, timeout=120)
+        except Exception as e:
+            ctx.log(f"S45 GC while waiting to rejoin the victim: {e}")
+        try:
+            ensure_clickhouse_daemon(_CH2)
+            if O.wait_cluster_healthy(ctx.cluster, timeout_s=60, log_fn=ctx.log):
+                return True, ""
+            last = "victim started but cluster not healthy"
+        except Exception as e:
+            last = str(e)[:300]
+            ctx.log(f"S45 victim not up yet: {last}")
+        if time.monotonic() >= deadline:
+            return False, f"not healthy within {timeout_s:.0f}s: {last}"
+        time.sleep(_LEASE_POLL_INTERVAL_S)
+
+
 @register
 class S45(Scenario):
     name = "S45"
@@ -222,5 +252,13 @@ class S45(Scenario):
         finally:
             ctx.log(f"S45: restarting victim {_CH2} so later cards have a 2-replica cluster")
             subprocess.run(["docker", "start", _CH2], capture_output=True, timeout=120)
-            ensure_clickhouse_daemon(_CH2)
-            O.wait_cluster_healthy(cl, timeout_s=180, log_fn=ctx.log)
+            healthy, detail = _rejoin_victim(ctx, node)
+            result.add(
+                Verdict.check(
+                    "victim rejoins and the cluster is healthy for later cards",
+                    "2-replica cluster healthy",
+                    "healthy" if healthy else detail,
+                    healthy,
+                    "later cards run ON CLUSTER DDL against a dead replica",
+                )
+            )
