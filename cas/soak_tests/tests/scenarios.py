@@ -16,6 +16,7 @@ from cas.soak_tests.steps.card import (
     drop_tables_like,
 )
 from cas.soak_tests.steps.chaos import ensure_clickhouse_daemon
+from cas.soak_tests.steps.reset import cleanup
 from cas.soak_tests.steps.variants import activate, restore, ten_nodes
 
 
@@ -43,6 +44,15 @@ def _ensure_cleanup_daemons():
 
 def _log(msg):
     print(msg, flush=True)
+
+
+def cleanup_between(context, label):
+    """Reset the cluster and its data after a card. Off with ``--no-cleanup-between``."""
+    if not getattr(context, "cleanup_between", True):
+        return []
+    line, problems = cleanup(context, label)
+    note(line)
+    return problems
 
 
 class _Ctx:
@@ -199,6 +209,7 @@ def run_card(self, card_cls):
         # A drop that did not happen fails the card. A card exception
         # already recorded stays the result; the drops above still ran.
         if drop_error_should_fail_card(card_raised, drop_errors):
+            cleanup_between(self.context, card.name)
             raise drop_errors[0]
     result.finalize()
     if result.status == FAIL:
@@ -206,6 +217,7 @@ def run_card(self, card_cls):
             attach_server_err_tails(result, cluster)
         except Exception as e:
             result.note_anomaly(f"server err log tail: {e}")
+    cleanup_between(self.context, card.name)
     apply_card_result(result)
 
 

@@ -34,6 +34,7 @@ from cas.soak_tests.steps.disk_capture import start_disk_sampler
 from cas.soak_tests.steps.host_capture import start_host_sampler
 from cas.soak_tests.steps.io_limit import apply_write_limit
 from cas.soak_tests.steps.live_upload import start_live_upload
+from cas.soak_tests.steps.reset import cleanup
 from cas.soak_tests.steps.store_capture import dump_store_logs, start_store_sampler
 
 _SUITE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -139,6 +140,17 @@ def argparser(parser):
         ),
     )
     parser.add_argument(
+        "--no-cleanup-between",
+        action="store_true",
+        default=False,
+        dest="no_cleanup_between",
+        help=(
+            "Skip the cluster and data reset after every phase and scenario "
+            "(steps/reset.py). On by default so one scenario cannot fill the disk "
+            "for the next. Turn it off for a quick local run."
+        ),
+    )
+    parser.add_argument(
         "--scenario-scale",
         type=str,
         default="dev",
@@ -187,6 +199,7 @@ def regression(
     scenario_scale="dev",
     ch_write_limit_mbps=0,
     scenario_params=None,
+    no_cleanup_between=False,
 ):
     """Independent TestFlows rewrite of CAS soak. See features.py for port stages."""
     suites = _parse_suites(suite)
@@ -203,6 +216,7 @@ def regression(
     self.context.no_chaos = no_chaos
     self.context.scenario = scenario
     self.context.scenario_scale = scenario_scale
+    self.context.cleanup_between = not no_cleanup_between
     self.context.scenario_params = parse_param_overrides(scenario_params)
     if self.context.scenario_params:
         note(f"scenario parameter overrides: {self.context.scenario_params}")
@@ -269,6 +283,16 @@ def regression(
             if feature is None:
                 fail(f"unknown suite {name!r}; expected one of {', '.join(dispatch)}")
             Feature(run=load("cas.soak_tests.features", feature))
+            # Scenario cards clean up after themselves. Every other live phase
+            # leaves tables, pool data and local scratch behind.
+            if (
+                name in LIVE_SUITES
+                and name != "scenarios"
+                and self.context.cleanup_between
+                and getattr(self.context, "cluster", None) is not None
+            ):
+                line, _problems = cleanup(self.context, f"after {name}")
+                note(line)
 
         note(f"implemented suites: {', '.join(IMPLEMENTED_SUITES)}")
     finally:
