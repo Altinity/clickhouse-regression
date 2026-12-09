@@ -162,7 +162,9 @@ def s01_params_resolve_per_scale(self):
     s = S01()
     assert s.resolve_params("dev")["blob_mib"] == 64, error()
     assert s.resolve_params("ci")["blob_mib"] == 512, error()
-    assert s.resolve_params("full")["blob_mib"] == 102400, error()
+    assert s.resolve_params("full")["blob_mib"] == 20480, error()
+    assert s.resolve_params("full")["control_mib"] == 2048, error()
+    assert "control_mib" not in s.resolve_params("ci"), error()
     assert s.resolve_params("dev", {"blob_mib": "32"})["blob_mib"] == 32, error()
 
 
@@ -174,7 +176,7 @@ def s02_params_resolve_per_scale(self):
     s = S02()
     assert s.resolve_params("dev")["blob_mib"] == 64, error()
     assert s.resolve_params("ci")["blob_mib"] == 512, error()
-    assert s.resolve_params("full")["blob_mib"] == 102400, error()
+    assert s.resolve_params("full")["blob_mib"] == 20480, error()
     plan = insert_plan(s.resolve_params("dev"))
     assert plan["per_row"] == 1_000_000, error()
     assert plan["rows"] == 67, error()
@@ -310,6 +312,27 @@ def replica_agree_error_is_not_agreement(self):
     agree2 = assert_replicas_agree(r2, cl2, "q", attempts=2, sleep_fn=lambda s: None)
     assert agree2 is False, error()
     assert r2.verdicts[-1].status == INCONCLUSIVE, error()
+
+
+@TestScenario
+@Name("scenario param overrides parse and apply")
+def scenario_param_overrides(self):
+    from cas.soak_tests.cards.s01 import S01
+    from cas.soak_tests.oracle.scenario import parse_param_overrides
+
+    ov = parse_param_overrides(["blob_mib=5120", " control_mib = 1024 "])
+    assert ov == {"blob_mib": "5120", "control_mib": "1024"}, error()
+    assert parse_param_overrides(None) == {} and parse_param_overrides([]) == {}, error()
+    got = S01().resolve_params("full", ov)
+    assert got["blob_mib"] == 5120 and got["control_mib"] == 1024, error()
+    assert got["payload_mib"] == 8, error()
+    assert S01().resolve_params("full", {}) == S01().resolve_params("full"), error()
+    for bad in ("blob_mib", "=5", ""):
+        try:
+            parse_param_overrides([bad])
+        except ValueError:
+            continue
+        assert False, error(f"{bad!r} should be rejected")
 
 
 @TestFeature

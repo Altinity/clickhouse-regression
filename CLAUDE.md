@@ -15,6 +15,7 @@ not for every question about CI.
 | What you are looking at | Skill |
 |---|---|
 | A pull request's CI, before approving it | `pr-ci-failure-triage` |
+| `/settings/default values/<setting>` failures - a setting is new or changed its default | `settings-changes-review` |
 | A failure whose name starts with `/` (`/benchmark/minio/queries`) - a TestFlows regression scenario | `regression-test-database-investigation` |
 | Any other single failure - `03340_projections_formatting`, `test_x/test.py::test_y`, or a job-level name with no test (`Server died`, `Timeout`) | `upstream-test-investigation` |
 | A release branch across its last N MasterCI runs | `release-branch-monitor` |

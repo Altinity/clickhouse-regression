@@ -15,7 +15,7 @@ import urllib.request
 
 from testflows.core import note
 
-from cas.soak_tests.steps.card import ClusterView, cluster_from_context
+from cas.soak_tests.steps.card import ClusterView, cluster_from_context, drop_table_sql
 from cas.soak_tests.steps.http import HttpNode
 
 _SUITE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -157,7 +157,7 @@ def _drop_user_tables(context):
             if "\t" not in line:
                 continue
             db, name = line.split("\t", 1)
-            node.command(f"DROP TABLE IF EXISTS `{db}`.`{name}` SYNC")
+            node.command(drop_table_sql(f"`{db}`.`{name}`", sync=True), timeout=600)
 
 
 def _wipe_pools():

@@ -118,14 +118,15 @@ def affected_by_108038(test):
 wrong_client_timezone = r"AssertionError: '\d+\\n\d+\\n' != '\d+\\n\d+\\n'"
 naive_column_not_converted = r"AssertionError: np\.False_ is not true"
 
-# Through iusql, the Unicode isql, the ODBC driver sends the 50-byte UTF-8 string
-# 'абвгдеёжзийклмнопрстуфхцч' as more than 100 bytes, so inserting it into a
-# FixedString(100) fails with TOO_LARGE_STRING_SIZE. Through isql it is stored
-# as 50 bytes. Seen on 26.3 and 26.8. The xfail applies only while it is the
-# only failed query.
+# iusql, unixODBC's Unicode test client, copies each byte of its input into one
+# SQLWCHAR without decoding UTF-8, so the 50-byte string
+# 'абвгдеёжзийклмнопрстуфхцч' reaches the server as 150 bytes and does not fit
+# FixedString(100). The driver stores correctly encoded text as 50 bytes
+# (ClickHouse/clickhouse-odbc#673). The xfail applies only while it is the only
+# failed query.
 iusql_cyrillic_fixedstring = (
-    "iusql: Cyrillic string too long for FixedString(100), "
-    "see lts/clickhouse_odbc/AGENTS.md"
+    "iusql does not decode UTF-8 input: "
+    "https://github.com/lurcher/unixODBC/issues/114"
 )
 only_fixedstring_insert_failed = (
     r".*FAILED QUERIES: 1\n\[INSERT INTO test\.fixedstring VALUES \('a'\), "

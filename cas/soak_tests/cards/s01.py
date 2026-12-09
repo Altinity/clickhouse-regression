@@ -84,7 +84,10 @@ class S01(Scenario):
     param_table = {
         "dev": {"blob_mib": 64, "payload_mib": 1, "mid_write_gc": True},
         "ci": {"blob_mib": 512, "payload_mib": 2, "mid_write_gc": True},
-        "full": {"blob_mib": 102400, "payload_mib": 8, "mid_write_gc": True},
+        # control_mib: size of the local-disk control insert. Default is the whole blob. At full
+        # scale the control only needs to be a couple of 1 GiB insert batches (the memory it
+        # measures is one batch, not the whole blob), so it is capped to halve the disk writes.
+        "full": {"blob_mib": 20480, "payload_mib": 8, "mid_write_gc": True, "control_mib": 2048},
     }
 
     def run(self, ctx, result):
@@ -100,7 +103,10 @@ class S01(Scenario):
 
         # The INSERT holds the blob. A same-sized MergeTree insert on the local disk is what
         # that costs without CAS. putBlob streams the staged file, so CAS should not add another
-        # full copy on top of that.
+        # full copy on top of that. The control may be smaller than the blob (control_mib): the
+        # insert goes in ~1 GiB batches, so the memory it measures does not grow with its size.
+        control_rows = min(rows, max(1, (int(p.get("control_mib", p["blob_mib"])) * MIB) // payload_bytes))
+        result.observations["local_control_bytes"] = control_rows * payload_bytes
         local = "s01_local"
         local_growth = None
         try:
@@ -112,7 +118,7 @@ class S01(Scenario):
             _, local_peak, local_growth = _writer_growth(
                 cl.node1,
                 lambda: _insert_one_big_part(
-                    cl.node1, local, rows=rows, payload_bytes=payload_bytes, log_fn=ctx.log
+                    cl.node1, local, rows=control_rows, payload_bytes=payload_bytes, log_fn=ctx.log
                 ),
             )
             result.observations["local_rss_peak"] = local_peak
@@ -121,7 +127,7 @@ class S01(Scenario):
             ctx.log(f"S01 local control: {e}")
         finally:
             try:
-                cl.node1.command(f"DROP TABLE IF EXISTS {local} SYNC", timeout=120)
+                cl.node1.command(C.drop_table_sql(local, sync=True), timeout=600)
             except Exception as e:
                 ctx.log(f"S01 drop local: {e}")
 

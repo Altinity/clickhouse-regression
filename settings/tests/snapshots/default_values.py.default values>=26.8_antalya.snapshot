@@ -42,6 +42,8 @@ ai_function_throw_on_error = r"""'{"default":"1"}'"""
 
 ai_function_throw_on_quota_exceeded = r"""'{"default":"1"}'"""
 
+allow_aggregate_function_states_in_open_formats = r"""'{"default":"0"}'"""
+
 allow_aggregate_partitions_independently = r"""'{"default":"1"}'"""
 
 allow_archive_path_syntax = r"""'{"default":"1"}'"""

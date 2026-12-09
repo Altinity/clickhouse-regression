@@ -73,7 +73,7 @@ class S44(Scenario):
                 C.create_ca_table(node, _TABLE)
                 C.insert_random(node, _TABLE, rows=int(p["rows_per_cycle"]), payload_bytes=64, op_id=cycle)
                 time.sleep(float(p["cycle_pause_s"]))
-                node.command(f"DROP TABLE IF EXISTS {_TABLE} SYNC", timeout=120)
+                node.command(C.drop_table_sql(_TABLE, sync=True), timeout=600)
                 latencies.append(time.monotonic() - t0)
         finally:
             stop_flag["stop"] = True

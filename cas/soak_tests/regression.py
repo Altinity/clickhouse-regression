@@ -28,7 +28,14 @@ from helpers.argparser import (
 from helpers.common import experimental_analyzer
 
 from cas.soak_tests.features import IMPLEMENTED_SUITES, LIVE_SUITES
+from cas.soak_tests.oracle.scenario import parse_param_overrides
 from cas.soak_tests.steps.cas_log import dump_cas_logs
+from cas.soak_tests.steps.disk_capture import start_disk_sampler
+from cas.soak_tests.steps.host_capture import start_host_sampler
+from cas.soak_tests.steps.io_limit import apply_write_limit
+from cas.soak_tests.steps.live_upload import start_live_upload
+from cas.soak_tests.steps.reset import cleanup
+from cas.soak_tests.steps.store_capture import dump_store_logs, start_store_sampler
 
 _SUITE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -111,6 +118,39 @@ def argparser(parser):
         help="Scenario filter: name, P0/P1/P2, comma list, or all (default S01)",
     )
     parser.add_argument(
+        "--ch-write-limit-mbps",
+        type=int,
+        default=0,
+        dest="ch_write_limit_mbps",
+        help=(
+            "Cap each ClickHouse node's disk writes at this many MB/s (cgroup v2 io.max). "
+            "0 disables it (default). See steps/io_limit.py for the caveat."
+        ),
+    )
+    parser.add_argument(
+        "--scenario-param",
+        action="append",
+        default=None,
+        dest="scenario_params",
+        metavar="KEY=VALUE",
+        help=(
+            "Override one scenario parameter, repeatable, e.g. --scenario-param blob_mib=5120. "
+            "Applies to every selected card that has the key. Lets a CI dispatch change a "
+            "size without a code change."
+        ),
+    )
+    parser.add_argument(
+        "--no-cleanup-between",
+        action="store_true",
+        default=False,
+        dest="no_cleanup_between",
+        help=(
+            "Skip the cluster and data reset after every phase and scenario "
+            "(steps/reset.py). On by default so one scenario cannot fill the disk "
+            "for the next. Turn it off for a quick local run."
+        ),
+    )
+    parser.add_argument(
         "--scenario-scale",
         type=str,
         default="dev",
@@ -157,6 +197,9 @@ def regression(
     no_chaos=False,
     scenario="S01",
     scenario_scale="dev",
+    ch_write_limit_mbps=0,
+    scenario_params=None,
+    no_cleanup_between=False,
 ):
     """Independent TestFlows rewrite of CAS soak. See features.py for port stages."""
     suites = _parse_suites(suite)
@@ -173,6 +216,10 @@ def regression(
     self.context.no_chaos = no_chaos
     self.context.scenario = scenario
     self.context.scenario_scale = scenario_scale
+    self.context.cleanup_between = not no_cleanup_between
+    self.context.scenario_params = parse_param_overrides(scenario_params)
+    if self.context.scenario_params:
+        note(f"scenario parameter overrides: {self.context.scenario_params}")
     if stress is not None:
         self.context.stress = stress
 
@@ -203,6 +250,24 @@ def regression(
             for node in self.context.nodes:
                 experimental_analyzer(node=node, with_analyzer=with_analyzer)
 
+    store_sampler = None
+    disk_sampler = None
+    host_sampler = None
+    live_upload = None
+    if getattr(self.context, "cluster", None) is not None:
+        capture_dir = os.path.join(_SUITE_DIR, "store_capture")
+        store_sampler = start_store_sampler(capture_dir)
+        disk_sampler = start_disk_sampler(capture_dir)
+        host_sampler = start_host_sampler(capture_dir)
+        live_upload = start_live_upload(capture_dir)
+        note(f"live upload of store_capture: {live_upload.last_status}")
+        for status in apply_write_limit(
+            ch_write_limit_mbps,
+            ("clickhouse1", "clickhouse2"),
+            os.path.join(_SUITE_DIR, "_instances"),
+        ):
+            note(status)
+
     dispatch = {
         "smoke": "feature_smoke",
         "unit": "feature_unit",
@@ -218,11 +283,34 @@ def regression(
             if feature is None:
                 fail(f"unknown suite {name!r}; expected one of {', '.join(dispatch)}")
             Feature(run=load("cas.soak_tests.features", feature))
+            # Scenario cards clean up after themselves. Every other live phase
+            # leaves tables, pool data and local scratch behind.
+            if (
+                name in LIVE_SUITES
+                and name != "scenarios"
+                and self.context.cleanup_between
+                and getattr(self.context, "cluster", None) is not None
+            ):
+                line, _problems = cleanup(self.context, f"after {name}")
+                note(line)
 
         note(f"implemented suites: {', '.join(IMPLEMENTED_SUITES)}")
     finally:
         # The cluster step drops the data volume when this module returns.
         # cas_log is on that volume, so the dump has to happen here.
+        if host_sampler is not None:
+            host_sampler.stop()
+        if disk_sampler is not None:
+            disk_sampler.stop()
+        if store_sampler is not None:
+            store_sampler.stop()
+            try:
+                for status in dump_store_logs(os.path.join(_SUITE_DIR, "store_capture")):
+                    note(f"store_capture {status}")
+            except Exception as e:
+                note(f"store_capture dump failed: {e}")
+        if live_upload is not None and live_upload.enabled:
+            note(f"live upload of store_capture, final sync: {live_upload.stop()}")
         if getattr(self.context, "cluster", None) is not None:
             try:
                 for node, status in dump_cas_logs(os.path.join(_SUITE_DIR, "cas_log")):
