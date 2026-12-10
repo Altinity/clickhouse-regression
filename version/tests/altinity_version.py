@@ -164,6 +164,41 @@ def no_clickhouse_cloud_url_in_binary(self):
         )
 
 
+@TestOutline(Scenario)
+@Examples(
+    "forbidden on_antalya",
+    [
+        ("antalya", False, Name("non-antalya build does not mention antalya")),
+        ("altinitystable", True, Name("antalya build does not mention altinitystable")),
+    ],
+)
+def other_product_name_absent(self, forbidden, on_antalya):
+    """A non-Antalya build must not mention antalya, and an Antalya build must not mention altinitystable."""
+
+    with Given("a ClickHouse instance"):
+        node = self.context.cluster.node("clickhouse1")
+
+    with When("reading the server version"):
+        version = node.query("SELECT version()").output.strip().lower()
+
+    if ("antalya" in version) != on_antalya:
+        skip(
+            f"version '{version}' is {'an' if 'antalya' in version else 'not an'} antalya build"
+        )
+
+    with When(f"grepping the binary for '{forbidden}'"):
+        # -m and cut keep a hit from dumping the whole binary into the report.
+        result = node.command(
+            f"grep --color=never -a -i -m 5 -F '{forbidden}' /usr/bin/clickhouse | cut -b -512",
+            no_checks=True,
+        )
+
+    with Then(f"the binary does not mention '{forbidden}'"):
+        assert result.output == "", error(
+            f"version '{version}' mentions '{forbidden}' in the binary:\n{result.output}"
+        )
+
+
 @TestScenario
 def no_clickhouse_cloud_url_in_auth_error(self):
     """Check that the authentication error message does not contain https://clickhouse.cloud."""
