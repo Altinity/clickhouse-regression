@@ -17,7 +17,7 @@
 
 **Build Report:**
 
-* [TODO] https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.3.13.10001.altinitystable/921dcf5c0189e5c731bb6a59316927eb8107d399/28252203140/ci_run_report.html
+* [TODO] https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/4a452fa66dbb7e8062cc6a8b7018073ec1c87197/47588139805/ci_run_report.html
 
 **Summary:**
 
