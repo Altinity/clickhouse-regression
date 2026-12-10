@@ -17,4 +17,9 @@
     <query_log>
         <flush_interval_milliseconds>100</flush_interval_milliseconds>
     </query_log>
+    <cas_log>
+        <database>system</database>
+        <table>cas_log</table>
+        <flush_interval_milliseconds>500</flush_interval_milliseconds>
+    </cas_log>
 </clickhouse>

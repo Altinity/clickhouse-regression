@@ -14,6 +14,7 @@ def feature(self):
     Feature(run=load("cas.tests.backup", "feature"))
     Feature(run=load("cas.tests.cancellation", "feature"))
     Feature(run=load("cas.tests.decommission", "feature"))
+    Feature(run=load("cas.tests.observability", "feature"))
     Feature(run=load("cas.tests.partition", "feature"))
     # Feature(run=load("cas.tests.concurrent_attach", "feature"))
     # Feature(run=load("cas.tests.pool_corruption", "feature"))
