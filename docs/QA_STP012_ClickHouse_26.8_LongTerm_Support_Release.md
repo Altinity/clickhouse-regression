@@ -76,14 +76,13 @@
             * 6.1.4.36 [Version](#version)
             * 6.1.4.37 [Window Functions](#window-functions)
     * 6.2 [Regression Tests with Sanitizers](#regression-tests-with-sanitizers)
-        * 6.2.1 [ASAN](#asan)
+        * 6.2.1 [ASAN + UBSAN](#asan--ubsan)
         * 6.2.2 [MSAN](#msan)
-        * 6.2.3 [UBSAN](#ubsan)
-        * 6.2.4 [TSAN](#tsan)
-        * 6.2.5 [Sanitizer Test Results Summary](#sanitizer-test-results-summary)
-        * 6.2.6 [Identified Issues](#identified-issues)
-        * 6.2.7 [Failure Justification](#failure-justification)
-        * 6.2.8 [Conclusion](#conclusion)
+        * 6.2.3 [TSAN](#tsan)
+        * 6.2.4 [Sanitizer Test Results Summary](#sanitizer-test-results-summary)
+        * 6.2.5 [Identified Issues](#identified-issues)
+        * 6.2.6 [Failure Justification](#failure-justification)
+        * 6.2.7 [Conclusion](#conclusion)
     * 6.3 [Compatibility with Client Drivers](#compatibility-with-client-drivers)
         * 6.3.1 [Python `clickhouse_driver`](#python-clickhouse_driver)
         * 6.3.2 [ODBC `clickhouse-odbc`](#odbc-clickhouse-odbc)
@@ -140,6 +139,11 @@ The following team members SHALL be dedicated to the release:
 ### Open Issues
 
 * [clickhouse-driver] [`use_client_time_zone` ignored for string datetime literals in INSERT when `async_insert` is enabled](https://github.com/ClickHouse/ClickHouse/issues/108038) — 2 failing timezone tests on 26.3; passes on 25.8; workaround: `SETTINGS async_insert=0`
+* [sanitizers] [`ATTACH PARTITION` of a detached part with level `4294967295` aborts debug/sanitizer builds with `Logical error: 'level == MAX_LEVEL'`](https://github.com/Altinity/ClickHouse/issues/3109) — MSAN and TSAN (`alter_attach_partition_3`); release builds give the part a wrong name and later merges fail. Upstream bug, also in stable-26.3 and antalya-26.6, so not a regression in 26.8; not fixed upstream
+* [sanitizers] [Second read of a Parquet file with an empty column name aborts debug/sanitizer builds with `Logical error: '!part.empty()'`](https://github.com/Altinity/ClickHouse/issues/3115) — TSAN (`parquet`, test `nameswithemoji`); release builds return `AMBIGUOUS_COLUMN_NAME`. Also in stable-26.3 and antalya-26.6, so not a regression in 26.8; fixed upstream in [#125134](https://github.com/ClickHouse/ClickHouse/pull/125134) (26.11), not backported; workaround: `SETTINGS schema_inference_use_cache_for_file=0`
+* [sanitizers] [`atomic_insert`: `Logical error: 'Got unexpected tail_ptr'` when nodes share one transaction log](https://github.com/Altinity/ClickHouse/issues/2989) — ASAN and MSAN; experimental transactions only; also found in Antalya 26.8, pre-existing since at least 25.8
+* [sanitizers] [`MEMORY_LIMIT_EXCEEDED` with RSS at the server limit](https://github.com/Altinity/ClickHouse/issues/2992) — ASAN (`aggregate_functions_1/3`, `rbac_1`); also found in Antalya 26.8
+* [sanitizers] [LeakSanitizer: 137 bytes leaked in the LDAP client at shutdown](https://github.com/Altinity/ClickHouse/issues/2993) — ASAN (`ldap_role_mapping`; the test passes); minor; also found in Antalya 26.8
 
 ### Summary
 Build report: https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.3.13.10001.altinitystable/921dcf5c0189e5c731bb6a59316927eb8107d399/28252203140/ci_run_report.html
@@ -748,58 +752,56 @@ Altinity Window Functions integration tests.
 
 ### Regression Tests with Sanitizers
 
-#### ASAN
+All sanitizer suites ran in the high-performance workflow (`run-regression-high-performance.yml`) on `26.8.54.10001.altinitytest`. ASAN and UBSAN are built together (`build_amd_asan_ubsan`), so one run covers both. Each run was executed twice: a full run, then one "Re-run failed jobs". The tables show the status after the re-run.
+
+#### ASAN + UBSAN
 Results:
-* https://github.com/Altinity/clickhouse-regression/actions/runs/28267902981
+* https://github.com/Altinity/clickhouse-regression/actions/runs/48364728579
 
 #### MSAN
 Results:
-* https://github.com/Altinity/clickhouse-regression/actions/runs/28268653376
-
-#### UBSAN
-Results:
-* https://github.com/Altinity/clickhouse-regression/actions/runs/28267981863
+* https://github.com/Altinity/clickhouse-regression/actions/runs/48364736550
 
 #### TSAN
 Results:
-* https://github.com/Altinity/clickhouse-regression/actions/runs/28268148630
+* https://github.com/Altinity/clickhouse-regression/actions/runs/48364744003
 
 #### Sanitizer Test Results Summary
 | Sanitizer | Total Jobs | Failed | Timeouts | Primary Failure Mode |
 |-----------|------------|--------|----------|---------------------|
-| **UBSAN** | 69 | 1 | 0 | Single known bug (Iceberg `prewhere_info`); all other suites pass |
-| **ASAN** | 69 | 12 | 0 | OOM kills (exit 137) on high-memory suites; ASAN memory overhead (2–5x) exceeds the 32 GB runner RAM even after moving these jobs to dedicated-CPU `type-ccx33` |
-| **TSAN** | 69 | 4 | 4 | Job timeouts (3h limit) on long suites due to 5–15x TSAN slowdown |
-| **MSAN** | 69 | 6 | 5 | Job timeouts (3h limit) on long suites; query/`async_insert` timeouts under MSAN overhead |
+| **UBSAN** | 76 | 15 (same jobs as ASAN) | 5 | No UBSAN report (`runtime error:`) in any log |
+| **ASAN** | 76 | 15 | 5 | OOM kills (exit 137) on `parquet*`, `s3_minio_3`, `s3_hetzner_2`; `MEMORY_LIMIT_EXCEEDED` on `aggregate_functions_1/3`, `rbac_1` ([#2992](https://github.com/Altinity/ClickHouse/issues/2992)); 3h–6h job limits on long suites |
+| **TSAN** | 76 | 12 | 7 | Job limits on long suites; two server aborts on assertions (`parquet`, `alter_attach_partition_3`); no ThreadSanitizer report |
+| **MSAN** | 76 | 15 | 11 | Job limits on long suites; server aborts on assertions (`atomic_insert`, `alter_attach_partition_3`); no MemorySanitizer report |
 
 #### Identified Issues
 | Issue | UBSAN | ASAN | TSAN | MSAN | Type | GitHub Issue |
 |-------|:-----:|:----:|:----:|:----:|------|--------------|
-| Iceberg `Logical error: 'prewhere_info'` — server crash (`abortOnFailedAssertion`) when a row policy is defined on an Iceberg/Parquet table queried without an explicit `PREWHERE`. Sanitizer-only: the trigger is a `chassert(prewhere_info)`, which is a no-op in release builds. | ✓ | ✓ | ✓ | ✓ | **Bug** | Fixed upstream in [#100361](https://github.com/ClickHouse/ClickHouse/pull/100361); **not backported to `stable-26.3`**. Row-policy scenarios are `xfail`ed under sanitizers, but the server crash still cascades, so `iceberg_2` remains red. |
-| OOM kills (exit 137) on high-memory suites (`functions`, `selects`, `parquet`, `memory`, `lightweight_delete`, `clickhouse_keeper*`, `alter_attach_partition*`, `s3_minio_3`) | - | Severe | Minor | Minor | Infra | Expected — ASAN memory overhead (2–5x) exceeds the 32 GB runner RAM. A 64 GB runner tier would be required to fully eliminate these OOMs. |
-| Job timeouts (180–245 min — GitHub Actions per-job limit) on long suites (`s3_*`, `disk_level_encryption`, `aggregate_functions_3`, `ldap_role_mapping`, `tiered_storage_gcs`, `alter_replace_partition`, `memory`) | 0 | 0 | 4 | 5 | Infra | Expected — TSAN/MSAN add 5–15x runtime overhead, exceeding the 3h wall-clock per-job limit. |
+| `ATTACH PARTITION` of a detached part with level `4294967295` aborts the server: `Logical error: 'level == MAX_LEVEL'` (`alter_attach_partition_3`). Release builds don't abort, but give the part a wrong name and later merges fail. | - | - | ✓ | ✓ | **Bug** | [#3109](https://github.com/Altinity/ClickHouse/issues/3109) — upstream bug, also in upstream 26.8 and master; not fixed upstream. Also in stable-26.3 and antalya-26.6, so not a regression in 26.8 |
+| Second read of a Parquet file with an empty column name aborts the server: `Logical error: '!part.empty()'` (`parquet`, test `nameswithemoji`). Release builds return `AMBIGUOUS_COLUMN_NAME`; on release, `clickhouse-regression` already marks `/parquet/datatypes/nameswithemoji/*` as xfail with the older message `Expected not empty name`. | - | - | ✓ | - | **Bug** | [#3115](https://github.com/Altinity/ClickHouse/issues/3115) — fixed upstream in [#125134](https://github.com/ClickHouse/ClickHouse/pull/125134) (26.11); **not backported to 26.8**. Also in stable-26.3 and antalya-26.6, so not a regression in 26.8 |
+| `atomic_insert`: `Logical error: 'Got unexpected tail_ptr'` when nodes share one transaction log (experimental transactions) | - | ✓ | - | ✓ | **Bug** | [#2989](https://github.com/Altinity/ClickHouse/issues/2989) |
+| `MEMORY_LIMIT_EXCEEDED` with RSS at the server limit (`aggregate_functions_1/3`, `rbac_1`) | - | ✓ | - | - | Needs investigation | [#2992](https://github.com/Altinity/ClickHouse/issues/2992) |
+| LeakSanitizer: 137 bytes leaked in the LDAP client at shutdown (`ldap_role_mapping`; test passes) | ✓ | ✓ | - | - | Minor | [#2993](https://github.com/Altinity/ClickHouse/issues/2993) |
+| OOM kills (exit 137) on high-memory suites (`parquet*`, `s3_minio_3`, `s3_hetzner_2`) | - | 5 | 1 | 2 | Infra | Expected — ASAN memory overhead; same as 26.3 |
+| Job time limits (3h–6h) on long suites (`s3_*_1`, `tiered_storage_*`, `iceberg_2`, `aggregate_functions_2`, `alter_*_partition*`, `rbac_2/3`, `disk_level_encryption`) | 0 | 5 | 7 | 11 | Infra | Expected — sanitizer runtime overhead |
 
-> Note: the three bugs reported for 25.8 (`UNKNOWN_CODEC` data corruption, `MERGE_OVERFLOW` [#69001](https://github.com/ClickHouse/ClickHouse/issues/69001), and `Iceberg Metadata Not Initialized` [#86024](https://github.com/ClickHouse/ClickHouse/issues/86024)) are no longer reproducing in the 26.3 sanitizer runs.
+Both bugs, `level == MAX_LEVEL` ([#3109](https://github.com/Altinity/ClickHouse/issues/3109)) and `!part.empty()` ([#3115](https://github.com/Altinity/ClickHouse/issues/3115)), also exist in stable-26.3 (`26.3.77.10001.altinitytest`) and antalya-26.6 (`26.6.8.20004.altinityantalya`), so they are not regressions in 26.8. Only the abort on sanitizer builds is new, from 26.6 on, because upstream [ClickHouse/ClickHouse#105256](https://github.com/ClickHouse/ClickHouse/pull/105256) converted these asserts to `chasserts`. They are probably not release blockers.
 
 #### Failure Justification
-The remaining sanitizer test failures fall into two categories:
+**1. Infrastructure (ASAN 10/15, MSAN 11/15, TSAN 7/12).** OOM kills under ASAN and job time limits under TSAN/MSAN. The logs of the jobs that hit a time limit show no failed tests at the cut-off. The jobs that left no artifacts (ASAN `rbac_2`, MSAN and TSAN `s3_*_1`) couldn't be checked. In the first run, 39 jobs lost their runner (MSAN 11, TSAN 28); none did in the re-run.
 
-**1. Infrastructure / Performance issues (~90% of failures)**
-Sanitizers add significant runtime overhead (TSAN/MSAN: 5–15x, ASAN: 2–5x memory). Two predictable failure modes account for almost the entire failure count:
-- **OOM kills (exit 137)** under ASAN — the heaviest suites still exceed 32 GB RAM under the ASAN allocator. Affected: `functions`, `selects`, `parquet`, `memory`, `lightweight_delete`, `clickhouse_keeper`, `clickhouse_keeper_ssl`, `alter_attach_partition_1`, `alter_attach_partition_2`, `alter_replace_partition`, `s3_minio_3`. Resolving these would require a 64 GB runner tier.
-- **Job timeouts (180–245 min)** under TSAN/MSAN — long suites do not finish within the GitHub Actions 3h wall-clock limit. Affected on MSAN: `alter_replace_partition`, `disk_level_encryption`, `ldap_role_mapping`, `memory`, `tiered_storage_gcs`. On TSAN: `aggregate_functions_1`, `alter_replace_partition`, `disk_level_encryption`, `memory`.
-
-These failures are expected behavior for sanitizer builds and do not indicate a regression in ClickHouse 26.3.
-
-**2. Real bugs found (~10% of failures)**
-One real bug was identified by the sanitizer runs and is already fixed upstream:
+**2. Real bugs (MSAN 2/15, TSAN 2/12).** Three server aborts on assertions, which only debug and sanitizer builds check:
 
 | Bug | Description | Status |
 |-----|-------------|--------|
-| **Iceberg `prewhere_info` Logical error** | Server crash on Iceberg/Parquet tables with a row-level policy when the query has no explicit `PREWHERE` clause. The trigger is a `chassert`, only enabled in sanitizer/debug builds — release builds of 26.3 are not affected. | Fixed upstream in [#100361](https://github.com/ClickHouse/ClickHouse/pull/100361) (merged 2026-03-29). **Not present in `stable-26.3` at the release SHA `abfb10aa7da3f2f8212fe01a3facccac9e21163e`** (last commit on that path predates the upstream merge). |
+| **`level == MAX_LEVEL`** (MSAN, TSAN) | `ATTACH PARTITION` keeps a legacy-level flag after it resets the part level. Reproduced manually on debug builds of stable 26.8, upstream 26.8 and upstream master. | Not fixed upstream ([#109686](https://github.com/ClickHouse/ClickHouse/pull/109686) open). Also in stable-26.3 and antalya-26.6; not a regression in 26.8. Issue [#3109](https://github.com/Altinity/ClickHouse/issues/3109) |
+| **`!part.empty()`** (TSAN) | The schema cache returns a column with an empty name on the second read of a file. Reproduced manually on stable 26.8 and upstream 26.8 debug builds; master doesn't abort. | Fixed upstream in [#125134](https://github.com/ClickHouse/ClickHouse/pull/125134), not in 26.8. Also in stable-26.3 and antalya-26.6; not a regression in 26.8. Workaround: `schema_inference_use_cache_for_file=0`. Issue [#3115](https://github.com/Altinity/ClickHouse/issues/3115) |
+| **`Got unexpected tail_ptr`** (MSAN; ASAN in the first run) | Experimental transactions with several nodes. Pre-existing since at least 25.8. | [#2989](https://github.com/Altinity/ClickHouse/issues/2989) |
+
+**3. Other (ASAN 5/15, MSAN 2/15, TSAN 3/12).** Known flaky or sanitizer-timing tests (`alter_attach_partition_3` on ASAN, `disk_level_encryption` and `s3_aws_2` on MSAN, `lightweight_delete` on TSAN), `MEMORY_LIMIT_EXCEEDED` ([#2992](https://github.com/Altinity/ClickHouse/issues/2992)), sanitizer-only `tiered_storage` leaves, and one TSAN job that exited with code 127 (`ldap_role_mapping`, cause unknown).
 
 #### Conclusion
-The 26.3 sanitizer runs are markedly cleaner than the 25.8 runs: the three product bugs that justified failures in 25.8 (`UNKNOWN_CODEC`, merge-part `UINT32_MAX` overflow, `Iceberg Metadata Not Initialized`) no longer reproduce. UBSAN is essentially clean (1 failure, no timeouts). One new product bug was caught — an Iceberg `prewhere_info` `Logical error` when row policies are applied. The crash is gated by `chassert` and therefore only manifests on sanitizer/debug builds; release builds of 26.3 are not affected. The bug is fixed upstream in [#100361](https://github.com/ClickHouse/ClickHouse/pull/100361), but **the fix is not in `stable-26.3`** — the branch this release is built from. The remaining failure count is dominated by expected sanitizer overhead (OOM under ASAN, 3h job-timeout cap under TSAN/MSAN), none of which indicates a quality regression in ClickHouse 26.3.
+No ASAN, TSAN, MSAN or UBSAN error report was found; the only sanitizer report is the minor LDAP leak ([#2993](https://github.com/Altinity/ClickHouse/issues/2993)). The sanitizer runs found two upstream bugs, `level == MAX_LEVEL` ([#3109](https://github.com/Altinity/ClickHouse/issues/3109)) and `!part.empty()` ([#3115](https://github.com/Altinity/ClickHouse/issues/3115)). Both also exist in stable-26.3 and antalya-26.6, so they are not regressions in 26.8; only the abort on sanitizer builds is new (26.6+, upstream [#105256](https://github.com/ClickHouse/ClickHouse/pull/105256)), and they are probably not release blockers. In 26.8, both abort only debug and sanitizer builds. On release builds they cause a merge error after an unusual `ATTACH` and an `AMBIGUOUS_COLUMN_NAME` error on a repeated file read. The `!part.empty()` fix exists upstream (26.11) and can be backported. The remaining failures are expected sanitizer overhead (OOM under ASAN, job time limits under TSAN/MSAN).
 
 ### Compatibility with Client Drivers
 
