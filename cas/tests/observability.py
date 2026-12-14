@@ -13,6 +13,7 @@ from testflows.asserts import error
 
 from helpers.common import getuid
 from cas.requirements.requirements import RQ_SRS_048_CAS_MergeTree_InsertSelect
+from cas.cas_mode import CAS_DISK
 from cas.tests.steps import create_cas_merge_tree_table
 
 COLUMNS = "p UInt8, i UInt64, payload String"
@@ -59,7 +60,7 @@ def new_events(before, after):
 def cas_log_part_lifecycle(self):
     """Check that `system.cas_log` records an insert and a drop, and no error."""
     node = self.context.node
-    disk = self.context.cas_disk_name
+    disk = CAS_DISK  # the pool disk; with --cas-s3-cache the table disk is a cache in front of it
     table = f"cas_log_{getuid()}"
 
     with Given("the events logged so far"):
@@ -122,7 +123,7 @@ def own_mount_renewal(self):
     lease must not be about to expire.
     """
     node = self.context.node
-    disk = self.context.cas_disk_name
+    disk = CAS_DISK  # the pool disk; with --cas-s3-cache the table disk is a cache in front of it
 
     def own_row():
         row = node.query(
