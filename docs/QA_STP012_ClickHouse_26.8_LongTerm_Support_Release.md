@@ -890,10 +890,10 @@ The [clickhouse-jdbc](https://github.com/ClickHouse/clickhouse-jdbc) driver.
 ### Backup `clickhouse-backup`
 
 Results: 
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/clickhouse-backup/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/clickhouse-backup/
 
 Results (ACM):
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/clickhouse-backup-acm/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/clickhouse-backup-acm/
 
 Compatibility with the [clickhouse-backup](https://github.com/altinity/clickhouse-backup) utility.
 
@@ -912,7 +912,7 @@ Compatibility with [clickhouse-operator](https://github.com/altinity/clickhouse-
 #### Altinity.Cloud
 
 Results: 
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/acm-launch-and-upgrade/launch_with_26.3.13.10001.altinitytest/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/acm-launch-and-upgrade/launch_with_26.8.57.10001.altinitytest/
 
 Compatibility with Altinity.Cloud.
 
@@ -925,18 +925,18 @@ Approved by Mikhail Filimonov.
 ### Upgrade and Downgrade
 
 Results: 
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/acm-launch-and-upgrade/upgrade_downgrade_from_25.8.16.10002.altinitystable_to_26.3.13.10001.altinitytest/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/acm-launch-and-upgrade/upgrade_downgrade_from_26.3.13.10001.altinitytest_to_26.8.57.10001.altinitytest/
 
 
 The upgrade and downgrade.
 
 #### Upgrade
 
-* from 25.8 to 26.3
+* from 26.3 to 26.8
 
 #### Downgrade
 
-* From 26.3 to 25.8
+* From 26.8 to 26.3
 
 ### Compatibility With BI Tools
 
