@@ -32,13 +32,14 @@ def flush_logs(node):
     node.query("SYSTEM FLUSH LOGS")
 
 
-def log_event_counts(node, disk, since, table=None):
-    """Return `{event_type: count}` of `cas_log` rows of `disk` at or after `since`."""
-    condition = f"disk_name = '{disk}' AND event_time >= toDateTime('{since}')"
-    if table is not None:
-        condition += f" AND ref_name != '' AND namespace LIKE '%{table}%'"
+def log_event_counts(node, disk):
+    """Return `{event_type: count}` of all `cas_log` rows of `disk`.
+
+    Callers subtract two snapshots instead of filtering on time, because the
+    server and session time zones can differ between configurations.
+    """
     rows = node.query(
-        f"SELECT event_type, count() FROM system.cas_log WHERE {condition} "
+        f"SELECT event_type, count() FROM system.cas_log WHERE disk_name = '{disk}' "
         "GROUP BY event_type ORDER BY event_type FORMAT TSV"
     ).output.strip()
     counts = {}
@@ -46,6 +47,10 @@ def log_event_counts(node, disk, since, table=None):
         name, count = line.split("\t")
         counts[name] = int(count)
     return counts
+
+
+def new_events(before, after):
+    return {n: after[n] - before.get(n, 0) for n in after if after[n] > before.get(n, 0)}
 
 
 @TestScenario
@@ -57,8 +62,9 @@ def cas_log_part_lifecycle(self):
     disk = self.context.cas_disk_name
     table = f"cas_log_{getuid()}"
 
-    with Given("the current server time"):
-        since = node.query("SELECT now()").output.strip()
+    with Given("the events logged so far"):
+        flush_logs(node)
+        before = log_event_counts(node, disk)
 
     with And("a table on the CAS policy"):
         create_cas_merge_tree_table(table_name=table, columns=COLUMNS)
@@ -76,8 +82,8 @@ def cas_log_part_lifecycle(self):
 
     with And("the logs are flushed"):
         flush_logs(node)
-        counts = log_event_counts(node, disk, since)
-        note(f"cas_log events since {since}: {counts}")
+        counts = new_events(before, log_event_counts(node, disk))
+        note(f"new cas_log events: {counts}")
 
     with Then("the insert wrote content"):
         written = counts.get("blob_put", 0) + sum(
@@ -96,10 +102,10 @@ def cas_log_part_lifecycle(self):
         errors = {name: counts[name] for name in ERROR_EVENTS if name in counts}
         assert not errors, error(errors)
 
-    with And("every row names its disk, a time and a decision"):
+    with And("every row has a decision and a time"):
         bad = node.query(
             "SELECT count() FROM system.cas_log "
-            f"WHERE disk_name = '{disk}' AND event_time >= toDateTime('{since}') "
+            f"WHERE disk_name = '{disk}' "
             "AND (event_type = '' OR event_time_microseconds = toDateTime64(0, 6))"
         ).output.strip()
         assert bad == "0", error(bad)
