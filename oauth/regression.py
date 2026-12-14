@@ -159,6 +159,19 @@ xfails = {
             "rejects/sanitises control / metacharacter sub claims.",
         )
     ],
+    "/oauth/settings profiles/no stale profiles on previously visited node": [
+        (
+            Fail,
+            "Altinity/ClickHouse#3048 — before the fix, profiles mapped from "
+            "token groups were written into the shared User entity, so a "
+            "direct login with a mapped group leaked that profile into the "
+            "user's later sessions on the node, including its part of a "
+            "distributed query. The fix is not merged yet and builds without "
+            "it exist at 26.8.57, so the bound is the next antalya-26.8 "
+            "version; lower it to the first build with the fix once known.",
+            check_clickhouse_version("<26.8.58.20001"),
+        )
+    ],
     "/oauth/client login/client oauth login/browser flow security/loopback /start must not leak oauth state in Location": [
         (
             Fail,
