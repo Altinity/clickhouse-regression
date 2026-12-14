@@ -109,7 +109,7 @@
 
 This test plan covers testing of ClickHouse 26.3 LTS (long-term support) Altinity Stable release.
 
-Test results: https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/
+Test results: https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/
 
 ## Timeline
 
@@ -135,6 +135,7 @@ The following team members SHALL be dedicated to the release:
 ## Known Issues
 
 * [FIXED] [distributed_ddl replicas_path mismatch causing ON CLUSTER DDL to hang](https://github.com/Altinity/ClickHouse/issues/1391) - results in 12 scenario failures
+* [FIXED] [DBeaver] [ClickHouse: "invalid version" error on connect to an Altinity server, JSON columns not shown as JSON](https://github.com/dbeaver/dbeaver/issues/43188) - DBeaver can't parse Altinity version strings such as `26.8.54.10001.altinitystable` and shows `JSON` values as `{a=1, b=[1, 2]}` instead of JSON. Fixed by [dbeaver/dbeaver#43197](https://github.com/dbeaver/dbeaver/pull/43197), first released in DBeaver 26.3.1; DBeaver 26.3.0 and earlier are affected, including 26.2.1 used in this testing
 
 ### Open Issues
 
@@ -192,7 +193,7 @@ Build report: https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.3.13.10
 | ODBC `clickhouse-odbc` | [Pass](#odbc-clickhouse-odbc) | |
 | SQLAlchemy | [Pass](#sqlalchemy) | 388 passed, 27 warnings |
 | Java `clickhouse-jdbc` | [Pass](#java-clickhouse-jdbc) | Tests run: 231, Failures: 0, Errors: 0, Skipped: 0 |
-| Java `clickhouse-jdbc` (DBeaver) | [Pass](#java-clickhouse-jdbc) | |
+| Java `clickhouse-jdbc` (DBeaver) | [*Pass](#java-clickhouse-jdbc) | DBeaver 26.2.1. Known fail: `JSON` values not shown as JSON, [dbeaver/dbeaver#43188](https://github.com/dbeaver/dbeaver/issues/43188), fixed in DBeaver 26.3.1 |
 | Backup `clickhouse-backup` | [Pass](#backup-clickhouse-backup) | |
 | Kubernetes `clickhouse-operator` | [Pass](#kubernetes-clickhouse-operator) | Tests run: 111, 6 XFail|
 | Altinity.Cloud | [Pass](#altinitycloud) | |
@@ -810,7 +811,7 @@ clickhouse-driver version:
 * 0.2.10
 
 Results: 
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/clickhouse-driver/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_clickhouse_driver/
 
 **Results:** 371 passed, 113 skipped, 2 failed (on 26.3.13; for comparison, 25.8: 377 passed, 109 skipped, 0 failed).
 
@@ -844,7 +845,7 @@ clickhouse-odbc version:
 * v1.2.1.20220905
 
 Results: 
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/clickhouse-odbc/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_clickhouse_odbc/
 
 The operation of [clickhouse-odbc](https://github.com/ClickHouse/clickhouse-odbc) driver.
 
@@ -854,22 +855,28 @@ clickhouse-sqlalchemy version:
 * 0.3.2
 
 Results: 
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/clickhouse-sqlalchemy/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_clickhouse_sqlalchemy/
 
 The [clickhouse-sqlalchemy](https://github.com/xzkostyan/clickhouse-sqlalchemy) ClickHouse dialect for SQLAlchemy.
 
 #### Java `clickhouse-jdbc`
 
 clickhouse-jdbc version: 
-* 0.9.0
+* v0.11.2
 
 Results: 
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/clickhouse-jdbc/v0.9.0/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_clickhouse_jdbc/
 
 **Results:** Tests run: 231, Failures: 0, Errors: 0, Skipped: 0 (clickhouse-jdbc 0.9.0 against ClickHouse 26.3.13.10001).
 
+DBeaver version: 
+* 26.2.1 (bundled clickhouse-jdbc 0.10.0)
+
 Results (DBeaver): 
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/DBeaver/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_dbeaver/ - bundled driver
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_dbeaver_ui/ - UI
+
+Known issue: [dbeaver/dbeaver#43188](https://github.com/dbeaver/dbeaver/issues/43188). DBeaver can't parse Altinity server versions, logs `Can't determine ClickHouse server version for JSON rendering` on every connection, and shows `JSON` values as `{a=1, b=[1, 2]}` instead of JSON. Fixed by [dbeaver/dbeaver#43197](https://github.com/dbeaver/dbeaver/pull/43197) in DBeaver 26.3.1; DBeaver 26.3.0 and earlier, including 26.2.1 used here, are affected. Users who need `JSON` columns rendered as JSON should use DBeaver 26.3.1 or later.
 
 The [clickhouse-jdbc](https://github.com/ClickHouse/clickhouse-jdbc) driver.
 
@@ -931,7 +938,7 @@ Compatibility with the following BI tools.
 #### Grafana
 
 Results: 
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/grafana/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_grafana/
 
 Compatibility with [Grafana].
 
@@ -968,7 +975,8 @@ All 24 failures are the exact same set across all three builds. They are pre-exi
 #### Superset
 
 Results:
-* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/superset/
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_superset_clickhouse_connect/ - clickhouse-connect
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_superset_clickhouse_sqlalchemy/ - clickhouse-sqlalchemy
 
 Compatibility with [Superset].
 
