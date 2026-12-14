@@ -107,13 +107,13 @@
 
 ## Introduction
 
-This test plan covers testing of ClickHouse 26.3 LTS (long-term support) Altinity Stable release.
+This test plan covers testing of ClickHouse 26.8 LTS (long-term support) Altinity Stable release.
 
 Test results: https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/
 
 ## Timeline
 
-The testing of 26.3.13 binaries SHALL be started on June 17, 2026 and be completed by June 26, 2026.
+The testing of 26.8.54 binaries SHALL be started on Dec 10, 2026 and be completed by Dec 11, 2026.
 
 ## Human Resources And Assignments
 
@@ -189,10 +189,10 @@ Build report: https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.3.13.10
 | Tiered Storage | [Pass](#tiered-storage) | |
 | Version | [Pass](#version) | |
 | Window Functions | [Pass](#window-functions) | |
-| Python `clickhouse_driver` | [*Pass](#python-clickhouse_driver) | 371 passed, 113 skipped, 2 failed (expected). JSON tests skipped; datetime fails tracked in [#108038](https://github.com/ClickHouse/ClickHouse/issues/108038) |
+| Python `clickhouse_driver` | [Pass](#python-clickhouse_driver) | 479 passed, 7 skipped, 0 failed. JSON tests skipped, driver has no native `JSON` support |
 | ODBC `clickhouse-odbc` | [Pass](#odbc-clickhouse-odbc) | |
-| SQLAlchemy | [Pass](#sqlalchemy) | 388 passed, 27 warnings |
-| Java `clickhouse-jdbc` | [Pass](#java-clickhouse-jdbc) | Tests run: 231, Failures: 0, Errors: 0, Skipped: 0 |
+| SQLAlchemy | [Pass](#sqlalchemy) | 406 passed, 4 warnings |
+| Java `clickhouse-jdbc` | [Pass](#java-clickhouse-jdbc) | Tests run: 3164, Failures: 0, Errors: 0, Skipped: 21 |
 | Java `clickhouse-jdbc` (DBeaver) | [*Pass](#java-clickhouse-jdbc) | DBeaver 26.2.1. Known fail: `JSON` values not shown as JSON, [dbeaver/dbeaver#43188](https://github.com/dbeaver/dbeaver/issues/43188), fixed in DBeaver 26.3.1 |
 | Backup `clickhouse-backup` | [Pass](#backup-clickhouse-backup) | |
 | Kubernetes `clickhouse-operator` | [Pass](#kubernetes-clickhouse-operator) | Tests run: 111, 6 XFail|
@@ -813,24 +813,22 @@ clickhouse-driver version:
 Results: 
 * https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_clickhouse_driver/
 
-**Results:** 371 passed, 113 skipped, 2 failed (on 26.3.13; for comparison, 25.8: 377 passed, 109 skipped, 0 failed).
+**Results:** 479 passed, 7 skipped, 0 failed (on 26.8.54; for comparison, 26.3.13: 371 passed, 113 skipped, 2 failed).
 
-Two distinct compatibility problems were found on 26.3.13. They have different root causes and are tracked separately:
+The 7 skipped tests are the 4 JSON tests below, 2 tests that only run when NumPy is not installed, and 1 certificate validation test.
 
-**Problem 1 — JSON type (driver compatibility gap, 4 tests skipped)**
+**JSON type (driver compatibility gap, 4 tests skipped)**
 
 clickhouse-driver 0.2.10 supports `Object('json')`, but ClickHouse removed that type in 25.11 in favor of native `JSON`:
 
 * ClickHouse: [#85718](https://github.com/ClickHouse/ClickHouse/pull/85718) — removed `Object('json')`
 * clickhouse-driver: [#478](https://github.com/mymarilyn/clickhouse-driver/pull/478) — native `JSON` type support (not yet released in 0.2.10)
 
-Without a patch, JSON tests fail on both sides: with the old `Object('json')` syntax the server returns `Unknown data type family: Object`; with native `JSON` syntax the driver returns `Unknown type JSON`. Tests are skipped on 26.3+ via [`diff-26.3.patch`](https://github.com/Altinity/clickhouse-regression/blob/main/container-images/test/clickhouse-driver-runner/diff-26.3.patch) until the driver supports native JSON.
+Without a patch, JSON tests fail on both sides: with the old `Object('json')` syntax the server returns `Unknown data type family: Object`; with native `JSON` syntax the driver returns `Unknown type JSON`. Tests are skipped on 25.11+ via [`diff-26.3.patch`](https://github.com/Altinity/clickhouse-regression/blob/main/lts/clickhouse_driver/configs/patches/diff-26.3.patch) until the driver supports native JSON.
 
-**Problem 2 — DateTime timezone (ClickHouse server bug, 2 tests failed)**
+**DateTime timezone (fixed in ClickHouse 26.7)**
 
-`DateTimeTimezonesTestCase.test_use_client_timezone` and `DateTime64TimezonesTestCase.test_use_client_timezone` fail on 26.3. The driver sends binary timestamps correctly; the failure is in the CLI string-literal insert path when `async_insert` is enabled by default on 26.3+.
-
-* ClickHouse issue filed: [#108038](https://github.com/ClickHouse/ClickHouse/issues/108038) — `use_client_time_zone` ignored for string datetime literals in INSERT when `async_insert` is enabled
+The 2 `test_use_client_timezone` failures seen on 26.3 ([#108038](https://github.com/ClickHouse/ClickHouse/issues/108038), `use_client_time_zone` ignored for string datetime literals in INSERT when `async_insert` is enabled) were fixed by [#109051](https://github.com/ClickHouse/ClickHouse/pull/109051) in 26.7. All `test_use_client_timezone` tests pass on 26.8.54.
 
 
 
@@ -867,7 +865,14 @@ clickhouse-jdbc version:
 Results: 
 * https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/lts_clickhouse_jdbc/
 
-**Results:** Tests run: 231, Failures: 0, Errors: 0, Skipped: 0 (clickhouse-jdbc 0.9.0 against ClickHouse 26.3.13.10001).
+**Results:** Tests run: 3164, Failures: 0, Errors: 0, Skipped: 21 (clickhouse-jdbc v0.11.2 against ClickHouse 26.8.54.10001).
+
+| Module | Tests run | Failures | Errors | Skipped |
+| --- | --- | --- | --- | --- |
+| `jdbc-v2` unit tests | 2002 | 0 | 0 | 0 |
+| `jdbc-v2` integration tests | 801 | 0 | 0 | 21 |
+| `clickhouse-jdbc` unit tests | 126 | 0 | 0 | 0 |
+| `clickhouse-jdbc` integration tests | 235 | 0 | 0 | 0 |
 
 DBeaver version: 
 * 26.2.1 (bundled clickhouse-jdbc 0.10.0)
