@@ -50,7 +50,7 @@
             * 6.2.3.7 [RQ.SRS-042.OAuth.Authentication.UserDirectories.ProfilesMapping.Enforcement](#rqsrs-042oauthauthenticationuserdirectoriesprofilesmappingenforcement)
             * 6.2.3.8 [RQ.SRS-042.OAuth.Authentication.UserDirectories.ProfilesMapping.Validation](#rqsrs-042oauthauthenticationuserdirectoriesprofilesmappingvalidation)
             * 6.2.3.9 [RQ.SRS-042.OAuth.Authentication.UserDirectories.ProfilesMapping.Distributed](#rqsrs-042oauthauthenticationuserdirectoriesprofilesmappingdistributed)
-            * 6.2.3.10 [RQ.SRS-042.OAuth.Authentication.UserDirectories.ProfilesMapping.Distributed.StaleProfiles](#rqsrs-042oauthauthenticationuserdirectoriesprofilesmappingdistributedstaleprofiles)
+            * 6.2.3.10 [RQ.SRS-042.OAuth.Authentication.UserDirectories.ProfilesMapping.Distributed.NoStaleProfiles](#rqsrs-042oauthauthenticationuserdirectoriesprofilesmappingdistributednostaleprofiles)
 * 7 [Azure](#azure)
     * 7.1 [Setting up an Application in Azure](#setting-up-an-application-in-azure)
         * 7.1.1 [RQ.SRS-042.OAuth.Azure.ApplicationSetup](#rqsrs-042oauthazureapplicationsetup)
@@ -683,10 +683,10 @@ version: 1.0
 
 In distributed queries, [ClickHouse] SHALL send the settings resulting from the mapped profiles to the other nodes with the query, so that the profiles only need to exist on the node the user connects to.
 
-##### RQ.SRS-042.OAuth.Authentication.UserDirectories.ProfilesMapping.Distributed.StaleProfiles
+##### RQ.SRS-042.OAuth.Authentication.UserDirectories.ProfilesMapping.Distributed.NoStaleProfiles
 version: 1.0
 
-When the user has previously logged in directly to another node, that node SHALL keep the profiles from that login until the user's next direct login there, and its part of a distributed query SHALL use those profiles' settings.
+[ClickHouse] SHALL apply mapped profiles only to the session authenticated with the token carrying the mapped groups. When the user has previously logged in directly to another node with such a token, that node SHALL NOT keep the profiles from that login for later sessions of the user, and its part of a distributed query SHALL NOT use those profiles' settings.
 
 
 ## Azure

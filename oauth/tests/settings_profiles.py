@@ -419,14 +419,14 @@ def mapped_profile_settings_reach_other_nodes(self):
 
 @TestScenario
 @Requirements(
-    RQ_SRS_042_OAuth_Authentication_UserDirectories_ProfilesMapping_Distributed_StaleProfiles(
+    RQ_SRS_042_OAuth_Authentication_UserDirectories_ProfilesMapping_Distributed_NoStaleProfiles(
         "1.0"
     ),
 )
-def stale_profiles_on_previously_visited_node(self):
-    """A node the user logged into directly SHALL keep the profiles from that
-    login until the user's next direct login there, and its part of a
-    distributed query SHALL use them (documented limitation).
+def no_stale_profiles_on_previously_visited_node(self):
+    """A node the user logged into directly SHALL NOT keep the profiles from
+    that login for the user's later sessions, including its part of a
+    distributed query (Altinity/ClickHouse#3048).
     """
     uid = getuid()[:8]
     cluster = f"oauth_stale_{uid}"
@@ -474,25 +474,19 @@ def stale_profiles_on_previously_visited_node(self):
     with And("the user, no longer in g_stale, runs a cluster() query from clickhouse1"):
         body = access_clickhouse(token=mint_token(user, []), query=query)
 
-    with Then("clickhouse2 still applies the stale profile from the direct login"):
-        assert body.strip().split("\n") == [
-            f"clickhouse1\t{default_block_size}",
-            "clickhouse2\t1007",
-        ], error()
-
-    with When("the user logs in directly to clickhouse2 again without the group"):
-        get_settings(
-            token=mint_token(user, []), names=("max_block_size",), ip="clickhouse2"
-        )
-
-    with And("re-runs the cluster() query from clickhouse1"):
-        body = access_clickhouse(token=mint_token(user, []), query=query)
-
-    with Then("clickhouse2 no longer applies the stale profile"):
+    with Then("clickhouse2 does not apply the profile from the earlier direct login"):
         assert body.strip().split("\n") == [
             f"clickhouse1\t{default_block_size}",
             f"clickhouse2\t{default_block_size}",
         ], error()
+
+    with When("the user logs in directly to clickhouse2 again without the group"):
+        values = get_settings(
+            token=mint_token(user, []), names=("max_block_size",), ip="clickhouse2"
+        )
+
+    with Then("the new session does not inherit the earlier session's profile"):
+        assert values == [default_block_size], error()
 
 
 @TestOutline(Scenario)
@@ -658,6 +652,6 @@ def feature(self):
     Scenario(run=mapped_profile_constraints_enforced)
     Scenario(run=mapped_profile_applied_under_load)
     Scenario(run=mapped_profile_settings_reach_other_nodes)
-    Scenario(run=stale_profiles_on_previously_visited_node)
+    Scenario(run=no_stale_profiles_on_previously_visited_node)
     Scenario(run=invalid_mapping_rejected)
     Scenario(run=provider_group_membership_drives_profile)
