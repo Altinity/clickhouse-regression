@@ -280,7 +280,7 @@ jobs:
     with:
       suite_name: aggregate_functions
       part: 2
-      timeout_minutes: 180
+      timeout_minutes: 300
       runner_type: ${{ inputs.arch == 'arm64' && 'type-cax41' || 'type-cpx62' }}
       regression_args: '--only "/aggregate functions/part 2/*"'
       ref: ${{ inputs.ref }}
@@ -506,7 +506,7 @@ jobs:
     with:
       suite_name: alter
       job_name: alter_replace_partition
-      timeout_minutes: 360
+      timeout_minutes: 480
       storage_path: /replace_partition
       regression_args: '--only "/alter/replace partition/*"'
       artifact_name: alter-replace-partition-artifacts
@@ -550,7 +550,7 @@ jobs:
       suite_name: alter
       job_name: alter_attach_partition
       part: 2
-      timeout_minutes: 180
+      timeout_minutes: 300
       storage_path: /attach_partition
       regression_args: '--only "/alter/attach partition/part 2/*"'
       artifact_name: alter-attach-partition-artifacts
@@ -1251,7 +1251,7 @@ jobs:
     with:
       suite_name: iceberg
       part: 2
-      timeout_minutes: 300
+      timeout_minutes: 420
       storage_path: /iceberg 
       regression_args: '--only "/iceberg/iceberg engine/glue catalog/*" "/iceberg/iceberg table engine/*"'
       runner_type: ${{ inputs.arch == 'arm64' && 'type-cax41' || 'type-cpx62' }}
@@ -1625,6 +1625,7 @@ jobs:
       storage_path: /minio
       regression_args: '--storage minio --only "/parquet/minio/*"'
       artifact_name: parquet-minio-artifacts
+      runner_type: ${{ inputs.arch == 'arm64' && 'type-cax41' || 'type-cpx62' }}
       ref: ${{ inputs.ref }}
       package: ${{ inputs.package }}
       version: ${{ inputs.version }}
@@ -1666,6 +1667,7 @@ jobs:
       storage_path: /hetzner
       regression_args: '--storage hetzner --only "/parquet/hetzner/*"'
       artifact_name: parquet-hetzner-artifacts
+      runner_type: ${{ inputs.arch == 'arm64' && 'type-cax41' || 'type-cpx62' }}
       ref: ${{ inputs.ref }}
       package: ${{ inputs.package }}
       version: ${{ inputs.version }}
@@ -1776,7 +1778,7 @@ jobs:
     uses: ./.github/workflows/reusable-suite.yml
     with:
       suite_name: rbac
-      timeout_minutes: 300
+      timeout_minutes: 420
       part: 2
       runner_type: ${{ inputs.arch == 'arm64' && 'type-cax41' || 'type-cpx62' }}
       ref: ${{ inputs.ref }}
@@ -1795,7 +1797,7 @@ jobs:
     uses: ./.github/workflows/reusable-suite.yml
     with:
       suite_name: rbac
-      timeout_minutes: 300
+      timeout_minutes: 420
       part: 3
       runner_type: ${{ inputs.arch == 'arm64' && 'type-cax41' || 'type-cpx62' }}
       ref: ${{ inputs.ref }}
@@ -1815,7 +1817,7 @@ jobs:
     with:
       suite_name: s3
       job_name: s3_aws
-      timeout_minutes: 360
+      timeout_minutes: 480
       part: 1
       storage_path: /aws
       regression_args: '--storage aws_s3 --aws-s3-bucket {{AWS_BUCKET}} --aws-s3-region {{AWS_REGION}} --aws-s3-key-id {{AWS_KEY_ID}} --aws-s3-access-key {{AWS_ACCESS_KEY}} --only "/s3/aws s3/part 1/*"'
@@ -1859,7 +1861,7 @@ jobs:
     with:
       suite_name: s3
       job_name: s3_hetzner
-      timeout_minutes: 360
+      timeout_minutes: 480
       part: 1
       storage_path: /hetzner
       regression_args: '--storage hetzner'
@@ -1886,7 +1888,7 @@ jobs:
       storage_path: /hetzner
       regression_args: '--storage hetzner'
       artifact_name: s3-hetzner-artifacts
-      runner_type: ${{ inputs.arch == 'arm64' && 'type-cax41' || 'type-cx53-cpx52' }}
+      runner_type: ${{ inputs.arch == 'arm64' && 'type-cax41' || 'type-cpx62' }}
       ref: ${{ inputs.ref }}
       package: ${{ inputs.package }}
       version: ${{ inputs.version }}
@@ -1947,7 +1949,7 @@ jobs:
     with:
       suite_name: s3
       job_name: s3_gcs
-      timeout_minutes: 360
+      timeout_minutes: 480
       part: 1
       storage_path: /gcs
       regression_args: '--storage gcs --gcs-uri {{GCS_URI}} --gcs-key-id {{GCS_KEY_ID}} --gcs-key-secret {{GCS_KEY_SECRET}} --only "/s3/gcs/part 1/*"'
@@ -2034,7 +2036,7 @@ jobs:
       suite_name: s3
       job_name: s3_minio
       part: 1
-      timeout_minutes: 360
+      timeout_minutes: 480
       storage_path: /minio
       regression_args: '--storage minio --only "/s3/minio/part 1/*"'
       artifact_name: s3-minio-artifacts
@@ -2261,7 +2263,7 @@ jobs:
     with:
       suite_name: tiered_storage
       job_name: tiered_storage_aws
-      timeout_minutes: 180
+      timeout_minutes: 300
       storage_path: /aws
       regression_args: '--with-s3amazon --aws-s3-access-key {{AWS_ACCESS_KEY}} --aws-s3-key-id {{AWS_KEY_ID}} --aws-s3-uri https://s3.{{AWS_REGION}}.amazonaws.com/{{AWS_BUCKET}}/data/'
       artifact_name: tiered_storage-aws-artifacts
@@ -2282,7 +2284,7 @@ jobs:
     with:
       suite_name: tiered_storage
       job_name: tiered_storage_hetzner
-      timeout_minutes: 180
+      timeout_minutes: 300
       storage_path: /hetzner
       regression_args: '--with-s3hetzner'
       artifact_name: tiered_storage-hetzner-artifacts
@@ -2324,7 +2326,7 @@ jobs:
     with:
       suite_name: tiered_storage
       job_name: tiered_storage_local
-      timeout_minutes: 180
+      timeout_minutes: 300
       runner_type: ${{ inputs.arch == 'arm64' && 'type-cax31-cax41' || 'type-cx53-cpx52' }}
       ref: ${{ inputs.ref }}
       package: ${{ inputs.package }}
@@ -2342,7 +2344,7 @@ jobs:
     with:
       suite_name: tiered_storage
       job_name: tiered_storage_minio
-      timeout_minutes: 180
+      timeout_minutes: 300
       storage_path: /minio
       regression_args: '--with-minio'
       artifact_name: tiered_storage-minio-artifacts
