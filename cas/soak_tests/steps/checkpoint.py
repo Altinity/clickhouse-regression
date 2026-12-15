@@ -149,16 +149,122 @@ def _errored_queue(self, table):
     return total
 
 
+def _node_rows(node, sql):
+    """Run a diagnostic query; never raise, a dead replica must not hide the stall."""
+    try:
+        res = node.query(sql + " FORMAT TSVRaw", no_checks=True)
+        out = (res.output or "").strip()
+        if getattr(res, "exitcode", 0) not in (0, None) or "Exception:" in out:
+            return [f"query failed: {out[:200]}"]
+        return out.splitlines()
+    except Exception as e:
+        return [f"query failed: {type(e).__name__}: {str(e)[:160]}"]
+
+
+def _parts_to_do(self, table):
+    """Total parts still waiting on unfinished mutations, summed over replicas."""
+    where = _table_filter(table)
+    total = 0
+    for node in _nodes(self):
+        for line in _node_rows(
+            node,
+            f"SELECT sum(parts_to_do) FROM system.mutations WHERE {where} AND NOT is_done",
+        ):
+            try:
+                total += int(line.strip() or 0)
+            except ValueError:
+                pass
+    return total
+
+
+def _stall_snapshot(self, table):
+    """Per replica: why mutations are not finishing.
+
+    ``_backlog`` counts a mutation as one item however many parts it still has to
+    rewrite, so a slow drain and a stall both look like a flat backlog. The
+    ``parts_to_do`` and ``latest_fail_reason`` columns tell them apart.
+    """
+    where = _table_filter(table)
+    out = {}
+    for node in _nodes(self):
+        name = getattr(node, "name", str(node))
+        out[name] = {
+            "replica": _node_rows(
+                node,
+                "SELECT is_readonly, is_leader, is_session_expired, queue_size, "
+                "inserts_in_queue, merges_in_queue, log_max_index, log_pointer, "
+                f"absolute_delay, active_replicas, total_replicas FROM system.replicas WHERE {where}",
+            ),
+            "mutations": _node_rows(
+                node,
+                "SELECT mutation_id, create_time, command, parts_to_do, is_killed, "
+                "latest_failed_part, latest_fail_time, latest_fail_reason, "
+                "arrayStringConcat(arraySlice(parts_to_do_names, 1, 5), ',') "
+                f"FROM system.mutations WHERE {where} AND NOT is_done ORDER BY create_time",
+            ),
+            "queue": _node_rows(
+                node,
+                "SELECT type, create_time, num_tries, num_postponed, postpone_reason, "
+                "last_exception FROM system.replication_queue "
+                f"WHERE {where} ORDER BY create_time LIMIT 10",
+            ),
+            "merges": _node_rows(
+                node,
+                f"SELECT count(), max(elapsed) FROM system.merges WHERE {where}",
+            ),
+            "parts": _node_rows(
+                node,
+                "SELECT countIf(active), countIf(NOT active) "
+                f"FROM system.parts WHERE {where}",
+            ),
+        }
+    return out
+
+
+def _stall_summary(history, snapshot):
+    """One line saying slow drain or stall, then the evidence."""
+    ptd = [h[2] for h in history]
+    first, last = (ptd[0], ptd[-1]) if ptd else (None, None)
+    if first is None or last is None:
+        verdict = "unknown (no parts_to_do samples)"
+    elif last < first:
+        verdict = f"SLOW DRAIN: parts_to_do {first} -> {last}"
+    elif last == 0:
+        verdict = "no parts_to_do but mutations not done (mutation not finalised)"
+    else:
+        verdict = f"STALL: parts_to_do flat at {last}"
+    return verdict
+
+
+def _report_stall(self, table, stage_label, history):
+    snapshot = _stall_snapshot(self, table)
+    verdict = _stall_summary(history, snapshot)
+    note(f"STALL DIAGNOSTICS {stage_label}: {verdict}")
+    trail = history[:: max(1, len(history) // 12)] + history[-1:]
+    note(
+        "STALL DIAGNOSTICS drain trail (seconds, backlog, parts_to_do): "
+        + "; ".join(f"{t:.0f}s,{b},{p}" for t, b, p in trail)
+    )
+    for name, sections in snapshot.items():
+        for section, rows in sections.items():
+            for row in rows or ["(none)"]:
+                note(f"STALL DIAGNOSTICS {name} {section}: {row}")
+    return verdict
+
+
 def _drain(self, table, stage_label, timeout_s, no_progress_grace_s, absolute_cap_s):
     deadline = time.time() + timeout_s
     absolute_deadline = time.time() + absolute_cap_s
     last_backlog = None
     last_progress_t = time.time()
+    started_t = time.time()
+    history = []
     while True:
         b = _backlog(self, table)
         if b == 0:
             return
         now = time.time()
+        history.append((now - started_t, b, _parts_to_do(self, table)))
         backlog_flat = True
         if last_backlog is None or b < last_backlog:
             last_backlog = b
@@ -173,8 +279,9 @@ def _drain(self, table, stage_label, timeout_s, no_progress_grace_s, absolute_ca
             absolute_cap_exceeded=now > absolute_deadline,
         )
         if hang:
+            verdict = _report_stall(self, table, stage_label, history)
             raise CheckpointFailure(
-                f"quiescence {stage_label}: backlog={b} reason={reason}"
+                f"quiescence {stage_label}: backlog={b} reason={reason} [{verdict}]"
             )
         time.sleep(1)
 

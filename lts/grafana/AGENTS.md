@@ -129,7 +129,8 @@ Some changes to this suite need matching changes outside `lts/grafana/`:
 ## Evidence
 
 `lts/_instances/grafana/`: `screenshots/*.png` (one per UI step),
-`logs/clickhouse.log`, `logs/grafana.log`, `logs/selenium.log`,
+`logs/clickhouse.log` (the entrypoint's output), `logs/clickhouse-server.log`,
+`logs/clickhouse-server.err.log`, `logs/grafana.log`, `logs/selenium.log`,
 `logs/compose-ps.log`, `logs/compose-down.log`. The folder is emptied at the
 start of each run.
 

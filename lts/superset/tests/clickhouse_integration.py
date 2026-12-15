@@ -144,15 +144,14 @@ def sql_lab_query(self):
 
     with When("I open the Databases admin page"):
         navigate_to_databases(driver=driver)
-        take_screenshot(driver=driver, name="03_databases_list")
 
     with Then("the 'clickhouse' connection is visible in the Databases list"):
         verify_clickhouse_database_listed(driver=driver, database_name="clickhouse")
-        take_screenshot(driver=driver, name="04_clickhouse_connection_visible")
+        take_screenshot(driver=driver, name="03_databases_list")
 
     with When("I open SQL Lab"):
         navigate_to_sql_lab(driver=driver)
-        take_screenshot(driver=driver, name="05_sql_lab_open")
+        take_screenshot(driver=driver, name="04_sql_lab_open")
 
     with And("I run a query against the pre-created lts.events dataset"):
         run_sql_in_editor(
@@ -162,12 +161,12 @@ def sql_lab_query(self):
                 "FROM lts.events GROUP BY country ORDER BY country"
             ),
         )
-        take_screenshot(driver=driver, name="06_sql_lab_results")
+        take_screenshot(driver=driver, name="05_sql_lab_results")
 
     with Then("the result grid holds exactly the expected row per country"):
         rows = get_sql_lab_result_rows(driver=driver, columns=3)
         assert rows == EXPECTED_ROWS, f"expected {EXPECTED_ROWS}, got {rows}"
-        take_screenshot(driver=driver, name="07_sql_lab_result_verified")
+        take_screenshot(driver=driver, name="06_sql_lab_result_verified")
 
 
 @TestFeature

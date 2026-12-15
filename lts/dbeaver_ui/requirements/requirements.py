@@ -1,6 +1,6 @@
 # These requirements were auto generated
 # from software requirements specification (SRS)
-# document by TestFlows v2.0.250110.1002922.
+# document by TestFlows v2.0.261022.1191630.
 # Do not edit by hand but re-generate instead
 # using 'tfs requirements generate' command.
 from testflows.core import Specification
@@ -107,6 +107,25 @@ RQ_SRS_107_DBeaver_UI_Navigator = Requirement(
     num='4.5.1'
 )
 
+RQ_SRS_107_DBeaver_UI_Log = Requirement(
+    name='RQ.SRS-107.DBeaver.UI.Log',
+    version='1.0',
+    priority=None,
+    group=None,
+    type=None,
+    uid=None,
+    description=(
+        "DBeaver's debug log, `.metadata/dbeaver-debug.log` in its workspace, SHALL\n"
+        'contain no Java exception after the session. DBeaver logs some failures there\n'
+        "without showing them, for example when it can't parse the server version and\n"
+        'turns off JSON rendering.\n'
+        '\n'
+    ),
+    link=None,
+    level=3,
+    num='4.6.1'
+)
+
 RQ_SRS_107_DBeaver_UI_Screenshots = Requirement(
     name='RQ.SRS-107.DBeaver.UI.Screenshots',
     version='1.0',
@@ -121,7 +140,7 @@ RQ_SRS_107_DBeaver_UI_Screenshots = Requirement(
     ),
     link=None,
     level=3,
-    num='4.6.1'
+    num='4.7.1'
 )
 
 RQ_SRS_107_DBeaver_UI_Compatibility_LTS = Requirement(
@@ -139,7 +158,7 @@ RQ_SRS_107_DBeaver_UI_Compatibility_LTS = Requirement(
     ),
     link=None,
     level=3,
-    num='4.7.1'
+    num='4.8.1'
 )
 
 SRS_107_DBeaver_UI_Smoke_Testing = Specification(
@@ -177,10 +196,12 @@ SRS_107_DBeaver_UI_Smoke_Testing = Specification(
         Heading(name='RQ.SRS-107.DBeaver.UI.Queries', level=3, num='4.4.1'),
         Heading(name='Navigator', level=2, num='4.5'),
         Heading(name='RQ.SRS-107.DBeaver.UI.Navigator', level=3, num='4.5.1'),
-        Heading(name='Screenshots', level=2, num='4.6'),
-        Heading(name='RQ.SRS-107.DBeaver.UI.Screenshots', level=3, num='4.6.1'),
-        Heading(name='Compatibility', level=2, num='4.7'),
-        Heading(name='RQ.SRS-107.DBeaver.UI.Compatibility.LTS', level=3, num='4.7.1'),
+        Heading(name='Log', level=2, num='4.6'),
+        Heading(name='RQ.SRS-107.DBeaver.UI.Log', level=3, num='4.6.1'),
+        Heading(name='Screenshots', level=2, num='4.7'),
+        Heading(name='RQ.SRS-107.DBeaver.UI.Screenshots', level=3, num='4.7.1'),
+        Heading(name='Compatibility', level=2, num='4.8'),
+        Heading(name='RQ.SRS-107.DBeaver.UI.Compatibility.LTS', level=3, num='4.8.1'),
         ),
     requirements=(
         RQ_SRS_107_DBeaver_UI_Startup,
@@ -188,6 +209,7 @@ SRS_107_DBeaver_UI_Smoke_Testing = Specification(
         RQ_SRS_107_DBeaver_UI_Dataset,
         RQ_SRS_107_DBeaver_UI_Queries,
         RQ_SRS_107_DBeaver_UI_Navigator,
+        RQ_SRS_107_DBeaver_UI_Log,
         RQ_SRS_107_DBeaver_UI_Screenshots,
         RQ_SRS_107_DBeaver_UI_Compatibility_LTS,
         ),
@@ -215,10 +237,12 @@ SRS_107_DBeaver_UI_Smoke_Testing = Specification(
         * 4.4.1 [RQ.SRS-107.DBeaver.UI.Queries](#rqsrs-107dbeaveruiqueries)
     * 4.5 [Navigator](#navigator)
         * 4.5.1 [RQ.SRS-107.DBeaver.UI.Navigator](#rqsrs-107dbeaveruinavigator)
-    * 4.6 [Screenshots](#screenshots)
-        * 4.6.1 [RQ.SRS-107.DBeaver.UI.Screenshots](#rqsrs-107dbeaveruiscreenshots)
-    * 4.7 [Compatibility](#compatibility)
-        * 4.7.1 [RQ.SRS-107.DBeaver.UI.Compatibility.LTS](#rqsrs-107dbeaveruicompatibilitylts)
+    * 4.6 [Log](#log)
+        * 4.6.1 [RQ.SRS-107.DBeaver.UI.Log](#rqsrs-107dbeaveruilog)
+    * 4.7 [Screenshots](#screenshots)
+        * 4.7.1 [RQ.SRS-107.DBeaver.UI.Screenshots](#rqsrs-107dbeaveruiscreenshots)
+    * 4.8 [Compatibility](#compatibility)
+        * 4.8.1 [RQ.SRS-107.DBeaver.UI.Compatibility.LTS](#rqsrs-107dbeaveruicompatibilitylts)
 
 ## Introduction
 
@@ -342,6 +366,16 @@ After a refresh, the navigator SHALL show the database `lts_dbeaver_ui`, its
 table `events` and the table's columns with their types: `id (UInt64)`,
 `name (String)`, `created (DateTime)`, `score (Nullable(Float64))` and
 `tags (Array(String))`.
+
+### Log
+
+#### RQ.SRS-107.DBeaver.UI.Log
+version: 1.0
+
+DBeaver's debug log, `.metadata/dbeaver-debug.log` in its workspace, SHALL
+contain no Java exception after the session. DBeaver logs some failures there
+without showing them, for example when it can't parse the server version and
+turns off JSON rendering.
 
 ### Screenshots
 

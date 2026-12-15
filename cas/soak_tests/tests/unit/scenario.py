@@ -137,12 +137,14 @@ def select_by_priority_and_name(self):
         "S41",
         "S44",
         "S45",
+        "S46",
+        "S47",
     }, error()
-    for name in ("S22", "S31", "S36", "S37", "S39", "S41"):
+    for name in ("S22", "S31", "S36", "S37", "S39", "S41", "S46", "S47"):
         assert select(name)[0].needs_infra is None, error()
         assert "run_inconclusive" not in select(name)[0].run.__code__.co_names, error()
     p1_names = [c.name for c in p1]
-    assert p1_names[-1] == "S45", error()
+    assert p1_names[-1] == "S47", error()
     assert "S32" not in p1_names, error()
     p2 = select("P2")
     assert [c.name for c in p2] == ["S23", "S24", "S25", "S26", "S27", "S32"], error()
@@ -160,7 +162,9 @@ def s01_params_resolve_per_scale(self):
     s = S01()
     assert s.resolve_params("dev")["blob_mib"] == 64, error()
     assert s.resolve_params("ci")["blob_mib"] == 512, error()
-    assert s.resolve_params("full")["blob_mib"] == 102400, error()
+    assert s.resolve_params("full")["blob_mib"] == 20480, error()
+    assert s.resolve_params("full")["control_mib"] == 2048, error()
+    assert "control_mib" not in s.resolve_params("ci"), error()
     assert s.resolve_params("dev", {"blob_mib": "32"})["blob_mib"] == 32, error()
 
 
@@ -172,7 +176,7 @@ def s02_params_resolve_per_scale(self):
     s = S02()
     assert s.resolve_params("dev")["blob_mib"] == 64, error()
     assert s.resolve_params("ci")["blob_mib"] == 512, error()
-    assert s.resolve_params("full")["blob_mib"] == 102400, error()
+    assert s.resolve_params("full")["blob_mib"] == 20480, error()
     plan = insert_plan(s.resolve_params("dev"))
     assert plan["per_row"] == 1_000_000, error()
     assert plan["rows"] == 67, error()
@@ -221,6 +225,8 @@ def p1_cards_resolve_params(self):
     from cas.soak_tests.cards.s39 import S39
     from cas.soak_tests.cards.s41 import S41
     from cas.soak_tests.cards.s45 import S45
+    from cas.soak_tests.cards.s46 import S46, SLOW_PART_MIB
+    from cas.soak_tests.cards.s47 import S47
 
     assert S15().resolve_params("dev")["parts"] == 8, error()
     assert S16().resolve_params("dev")["cycles"] == 4, error()
@@ -238,8 +244,17 @@ def p1_cards_resolve_params(self):
         assert S39().resolve_params(scale)["long_fault_s"] > 30, error()
     assert S41().compose_variant == "s41", error()
     assert S41().resolve_params("full")["rows"] == 10000000, error()
-    for card in (S22(), S31(), S36(), S37(), S39(), S41()):
+    assert S46().compose_variant == "multidisk", error()
+    assert S46().resolve_params("dev")["part_mib"] < S46().resolve_params("ci")["part_mib"], error()
+    assert S46().resolve_params("ci")["part_mib"] < SLOW_PART_MIB, error()
+    assert S46().resolve_params("full")["part_mib"] >= SLOW_PART_MIB, error()
+    for card in (S22(), S31(), S36(), S37(), S39(), S41(), S46(), S47()):
         assert card.needs_infra is None, error()
+    for scale in ("dev", "ci", "full"):
+        params = S47().resolve_params(scale)
+        assert params["text_indexes"] >= 8, error()
+        assert params["tokens"] > 0, error()
+        assert params["parts"] >= 2, error()
 
 
 class _FakeNode:
@@ -297,6 +312,27 @@ def replica_agree_error_is_not_agreement(self):
     agree2 = assert_replicas_agree(r2, cl2, "q", attempts=2, sleep_fn=lambda s: None)
     assert agree2 is False, error()
     assert r2.verdicts[-1].status == INCONCLUSIVE, error()
+
+
+@TestScenario
+@Name("scenario param overrides parse and apply")
+def scenario_param_overrides(self):
+    from cas.soak_tests.cards.s01 import S01
+    from cas.soak_tests.oracle.scenario import parse_param_overrides
+
+    ov = parse_param_overrides(["blob_mib=5120", " control_mib = 1024 "])
+    assert ov == {"blob_mib": "5120", "control_mib": "1024"}, error()
+    assert parse_param_overrides(None) == {} and parse_param_overrides([]) == {}, error()
+    got = S01().resolve_params("full", ov)
+    assert got["blob_mib"] == 5120 and got["control_mib"] == 1024, error()
+    assert got["payload_mib"] == 8, error()
+    assert S01().resolve_params("full", {}) == S01().resolve_params("full"), error()
+    for bad in ("blob_mib", "=5", ""):
+        try:
+            parse_param_overrides([bad])
+        except ValueError:
+            continue
+        assert False, error(f"{bad!r} should be rejected")
 
 
 @TestFeature

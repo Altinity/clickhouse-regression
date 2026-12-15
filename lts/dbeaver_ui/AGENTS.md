@@ -28,7 +28,7 @@ and name, for example `push button "Test Connection ..."` in the window
 | `steps/environment.py` | Builds the image, runs the container, saves logs, starts DBeaver |
 | `steps/desktop.py` | Find and wait for elements, input fields by label, screenshots |
 | `steps/dbeaver.py` | DBeaver actions: first run, new connection, test connection, run SQL, navigator |
-| `tests/session.py` | The scenarios, in order, sharing one DBeaver session |
+| `tests/session.py` | The scenarios, in order, sharing one DBeaver session; the last checks DBeaver's log for exceptions |
 | `requirements/requirements.md` | SRS-107; regenerate `requirements.py` from it |
 
 Run it:
@@ -79,6 +79,17 @@ shared with the driver-level suite.
 - A new workspace shows the Product Configuration wizard first; the suite
   presses Apply.
 - The navigator shows columns with their type, for example `id (UInt64)`.
+- **DBeaver can't parse Altinity server versions.** On connect, DBeaver logs
+  `Can't determine ClickHouse server version for JSON rendering` with
+  `IllegalArgumentException: invalid version "26.8.39.20001.altinityantalya"`.
+  `ClickhouseDataSource.isJsonStringSerializationSupported` parses the version
+  with OSGi `Version`, whose qualifier can't contain a dot, and every Altinity
+  version has one. DBeaver then doesn't set
+  `output_format_binary_write_json_as_string`, so `JSON` columns aren't shown
+  as JSON. It is in DBeaver 26.2.1, 26.3.0 and `devel`, and not yet reported to
+  DBeaver. The `dbeaver log` scenario fails on any Java exception in
+  `dbeaver-debug.log`; this one is a scoped xfail in `lts/regression.py` that
+  applies only while it is the only exception.
 - DBeaver downloads the ClickHouse JDBC driver from Maven Central on the first
   Test Connection. It needs internet access and can take minutes on a slow
   connection; `test_connection` allows 10 minutes.
@@ -99,7 +110,8 @@ shared with the driver-level suite.
 ## Evidence
 
 `lts/_instances/dbeaver_ui/`: `screenshots/NN_<step>.png`, and in `logs/`:
-`build.log`, `clickhouse-server.log`, `dbeaver.log` (DBeaver's output, including
+`build.log`, `clickhouse-server.log`, `clickhouse-server.err.log`,
+`clickhouse-entrypoint.log`, `dbeaver.log` (DBeaver's output, including
 the Maven URLs of the driver download), `dbeaver-debug.log` and `container.log`.
 
 [DBeaver]: https://github.com/dbeaver/dbeaver

@@ -74,7 +74,7 @@ class S43(Scenario):
         rows = int(p["rows"])
         payload = int(p["payload_bytes"])
         heal_timeout_s = int(p["heal_timeout_s"])
-        cl.node1.command(f"DROP TABLE IF EXISTS {_TABLE} SYNC")
+        cl.node1.command(C.drop_table_sql(_TABLE, sync=True), timeout=600)
         _create(cl.node1, _TABLE, _UUID)
         C.insert_random(cl.node1, _TABLE, rows=rows, payload_bytes=payload, op_id=0)
         life1_rows = int(cl.node1.scalar(f"SELECT count() FROM {_TABLE}") or 0)
@@ -107,7 +107,7 @@ class S43(Scenario):
             return
         donor_key = sorted(life1_keys)[-1]
         donor_body = s3.get_object(Bucket=bucket(), Key=donor_key)["Body"].read()
-        cl.node1.command(f"DROP TABLE {_TABLE} SYNC")
+        cl.node1.command(C.drop_table_sql(_TABLE, sync=True, if_exists=False), timeout=600)
         forgotten = {}
         for node in cl.nodes():
             try:

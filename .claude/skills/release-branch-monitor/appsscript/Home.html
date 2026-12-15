@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Styles') ?>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>CI Health</h1>
+        <div class="subtitle">MasterCI across release branches · <b>Block</b> = consistent or recent-regression failures ·
+          <b>Warn</b> = only flaky · heatmap: newest run on the right</div>
+      </div>
+      <div class="controls">
+        <label class="field">Last N runs<input id="last" type="number" value="6" min="1" style="width:84px"></label>
+        <button id="go" class="btn" onclick="load(true)"><span class="spin"></span>Refresh</button>
+      </div>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div id="home">
+      <div class="cards">
+        <div class="sk" style="height:196px"></div><div class="sk" style="height:196px"></div><div class="sk" style="height:196px"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function load(force) {
+      var go = document.getElementById('go');
+      var status = document.getElementById('status');
+      var home = document.getElementById('home');
+      go.disabled = true;
+      status.textContent = force ? 'Refreshing all branches (~10 s)…' : '';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          go.disabled = false;
+          status.textContent = '';
+          if (res.ok) home.innerHTML = res.html;
+          else home.innerHTML = '<div class="alert">Error: ' + res.error + '</div>';
+        })
+        .withFailureHandler(function (e) {
+          go.disabled = false;
+          status.textContent = '';
+          home.innerHTML = '<div class="alert">Failure: ' + (e && e.message ? e.message : e) + '</div>';
+        })
+        .getHome({ last: document.getElementById('last').value, force: force ? 'true' : 'false' });
+    }
+    window.addEventListener('load', function () { load(false); });
+  </script>
+</body>
+</html>

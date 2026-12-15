@@ -7,7 +7,7 @@
 set -x
 
 # The image's own entrypoint, so the server runs with the image's configuration.
-/entrypoint.sh > /results/logs/clickhouse-server.log 2>&1 &
+/entrypoint.sh > /results/logs/clickhouse-entrypoint.log 2>&1 &
 for i in $(seq 1 120); do
     clickhouse-client -q "SELECT 1" > /dev/null 2>&1 && break
     sleep 1

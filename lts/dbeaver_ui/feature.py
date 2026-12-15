@@ -1,13 +1,21 @@
 """DBeaver UI sub-suite feature loaded by the LTS orchestrator."""
 
+import os
+
 from testflows.core import *
 
-from lts.steps.docker import reset_suite_results_dir
+from lts.steps.docker import reset_suite_results_dir, suite_results_dir
+from lts.steps.server_log import check_server_log, copy_server_logs
 from lts.dbeaver_ui.requirements.requirements import (
     SRS_107_DBeaver_UI_Smoke_Testing,
     RQ_SRS_107_DBeaver_UI_Compatibility_LTS,
 )
-from lts.dbeaver_ui.steps.environment import SUITE, dbeaver_running, desktop_container
+from lts.dbeaver_ui.steps.environment import (
+    CONTAINER,
+    SUITE,
+    dbeaver_running,
+    desktop_container,
+)
 
 
 @TestFeature
@@ -31,4 +39,9 @@ def feature(self, dbeaver_version="26.2.1"):
     with And("DBeaver is started"):
         dbeaver_running()
 
-    Feature(run=load("lts.dbeaver_ui.tests.session", "feature"))
+    try:
+        Feature(run=load("lts.dbeaver_ui.tests.session", "feature"))
+    finally:
+        logs_dir = os.path.join(suite_results_dir(SUITE), "logs")
+        copy_server_logs(container=CONTAINER, logs_dir=logs_dir)
+        Scenario(test=check_server_log)(logs_dir=logs_dir)

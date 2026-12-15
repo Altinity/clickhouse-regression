@@ -5,13 +5,19 @@
 
 * 1 [Introduction](#introduction)
 * 2 [Terminology](#terminology)
-* 3 [Requirements](#requirements)
-    * 3.1 [Driver](#driver)
-        * 3.1.1 [RQ.SRS-106.DBeaver.Driver](#rqsrs-106dbeaverdriver)
-    * 3.2 [Smoke Checks](#smoke-checks)
-        * 3.2.1 [RQ.SRS-106.DBeaver.SmokeChecks](#rqsrs-106dbeaversmokechecks)
-    * 3.3 [Compatibility](#compatibility)
-        * 3.3.1 [RQ.SRS-106.DBeaver.Compatibility.LTS](#rqsrs-106dbeavercompatibilitylts)
+* 3 [How the Tests Work](#how-the-tests-work)
+    * 3.1 [Driver Selection](#driver-selection)
+    * 3.2 [ClickHouse Server](#clickhouse-server)
+    * 3.3 [Checks](#checks)
+    * 3.4 [Expected Results](#expected-results)
+    * 3.5 [Reporting](#reporting)
+* 4 [Requirements](#requirements)
+    * 4.1 [Driver](#driver)
+        * 4.1.1 [RQ.SRS-106.DBeaver.Driver](#rqsrs-106dbeaverdriver)
+    * 4.2 [Smoke Checks](#smoke-checks)
+        * 4.2.1 [RQ.SRS-106.DBeaver.SmokeChecks](#rqsrs-106dbeaversmokechecks)
+    * 4.3 [Compatibility](#compatibility)
+        * 4.3.1 [RQ.SRS-106.DBeaver.Compatibility.LTS](#rqsrs-106dbeavercompatibilitylts)
 
 ## Introduction
 
@@ -30,6 +36,79 @@ whole does.
 
 - **LTS** — Long-Term Support ClickHouse release.
 - **Navigator** — the DBeaver tree of databases, tables and columns.
+- **Check** — one step of the replayed DBeaver session, reported as one test.
+
+## How the Tests Work
+
+### Driver Selection
+
+DBeaver's ClickHouse plugin declares its JDBC driver as Maven artifacts in
+`plugins/org.jkiss.dbeaver.ext.clickhouse/plugin.xml`, for example
+`maven:/com.clickhouse:clickhouse-jdbc:RELEASE[0.10.0]`. DBeaver downloads the
+driver when a user first connects; `RELEASE[...]` lets it pick a newer release,
+with the version in brackets as the default.
+
+The suite reads this file from the DBeaver repository at the tag given by
+`--dbeaver-version` (default `26.2.1`) and takes the bracketed
+`com.clickhouse:clickhouse-jdbc` and
+`org.apache.httpcomponents.client5:httpclient5` versions from it: for 26.2.1,
+clickhouse-jdbc 0.10.0 and httpclient5 5.4.4. The runner then resolves exactly
+those artifacts, with their dependencies, from Maven Central. A DBeaver
+install that picked a newer driver release, or a build that bundles its
+drivers, may use a different version than the one tested.
+
+### ClickHouse Server
+
+The runner container is built from the ClickHouse image under test and starts
+the server through the image's `/entrypoint.sh`, so the server runs with the
+image's own configuration. The checks connect as a DBeaver user does, over
+HTTP to `jdbc:clickhouse://localhost:8123/default` as the `default` user.
+
+### Checks
+
+`lts/dbeaver/configs/Smoke.java` replays a DBeaver session as 18 checks, run in
+this order through one connection. SQL marked as DBeaver's is copied from the
+DBeaver ClickHouse plugin source.
+
+| Check | What it does |
+|---|---|
+| `connect` | Opens the connection with the bundled driver |
+| `server version` | Runs `SELECT VERSION()`, as DBeaver does on connect |
+| `create dataset` | Creates database `lts_dbeaver` and MergeTree table `events` (`id`, `name`, `created`, `score Nullable(Float64)`, `tags Array(String)`) and inserts 100 rows, as a user would from the SQL editor |
+| `navigator databases` | Lists schemas and catalogs through `DatabaseMetaData` |
+| `navigator table engines` | Runs DBeaver's `SELECT name FROM system.table_engines` |
+| `navigator tables` | Runs DBeaver's `system.tables` query for the navigator |
+| `navigator columns` | Lists the table's columns through `DatabaseMetaData.getColumns` |
+| `database statistics` | Runs DBeaver's per-database `system.parts` statistics query |
+| `table statistics` | Runs DBeaver's per-table `system.parts` statistics query |
+| `table ddl` | Runs `SHOW CREATE TABLE`, as the DDL tab does |
+| `query count` | `count()` and `count(score)` |
+| `query aggregates` | `sum`, `min`, `max`, `avg` and `uniqExact` |
+| `query where` | Filters with `WHERE`, including `IS NULL` |
+| `query group by` | Groups by `id % 5` |
+| `query order by limit` | `ORDER BY id DESC LIMIT 3` |
+| `query array join` | `ARRAY JOIN` on the `tags` array |
+| `data editor read` | Reads every row with typed getters, as the data editor does |
+| `data editor insert` | Inserts rows with a batched prepared statement and reads them back |
+
+### Expected Results
+
+Every check compares with exact values, not just with the absence of an
+error. The values follow from the rows `create dataset` inserts: `id` from 0 to
+99, `score` NULL for every fifth row, and two tags per row. For example,
+`count()` must be 100, `count(score)` 80, `sum(id)` 4950, and grouping by
+`id % 5` must give five groups of 20 rows.
+
+A check that uses the dataset fails when `create dataset` fails, so the first
+failed check is the one to read.
+
+### Reporting
+
+`Smoke.java` writes each check as a JUnit testcase, and the suite reports each
+as a TestFlows scenario under `/lts/dbeaver/smoke/`. The suite fails if fewer
+than 18 checks are reported. The runner's output, with one `OK` or `FAIL` line
+and a stack trace per failed check, is kept in
+`lts/_instances/dbeaver/logs/test.log`.
 
 ## Requirements
 

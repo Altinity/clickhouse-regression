@@ -4,6 +4,7 @@ import threading
 import time
 
 from cas.soak_tests.oracle.alloc_fault import classify_armed_exception
+from cas.soak_tests.oracle.checker import settle_unaccounted
 from cas.soak_tests.oracle.chaos import Fault, FaultAction, FaultTarget
 from cas.soak_tests.oracle.lease import mount_lease_verdict
 from cas.soak_tests.oracle.scenario import Scenario, register
@@ -13,6 +14,8 @@ from cas.soak_tests.steps.chaos import apply_fault
 from cas.soak_tests.steps.observe import wait_cluster_healthy
 
 _TABLE = "s42_alloc"
+_UNACCOUNTED_POLLS = 4
+_UNACCOUNTED_PAUSE_S = 2.0
 _EVENTS = (
     "CASRefNeedsRecovery",
     "QueryMemoryLimitExceeded",
@@ -22,6 +25,31 @@ _EVENTS = (
     "CASGCUnmatchedRemoveDeltas",
 )
 _POISON_LOG_NEEDLE = "NEEDS RECOVERY at"
+
+
+def _fsck_once_unaccounted_settles(cluster, log, polls=_UNACCOUNTED_POLLS):
+    """Return the fsck report after unaccounted has had GC rounds to fold in.
+
+    A blob that is not in the current GC view is unaccounted for that round.
+    One explicit GC round sits between samples. A count that is still non-zero
+    when the poll budget ends is what the verdict fails. Dangling is not waited
+    out.
+    """
+    last = {}
+    samples = []
+    while True:
+        keep, _persistent = settle_unaccounted(samples, polls)
+        if not keep:
+            return last, samples
+        if samples:
+            try:
+                C.gc_round(cluster.node1, timeout=120)
+            except Exception as e:
+                log(f"S42 unaccounted GC round {len(samples)} raised: {e}")
+            time.sleep(_UNACCOUNTED_PAUSE_S)
+        last = C.run_cas_fsck(detail=False) or {}
+        samples.append(int(last.get("unaccounted") or 0))
+        log(f"S42 unaccounted poll {len(samples)}: {samples[-1]}")
 
 
 def _events(node):
@@ -49,6 +77,25 @@ def _cluster_events(cluster):
 
 def _event_total(snap, name):
     return sum(int(per.get(name, 0)) for per in snap.values())
+
+
+def _join_after_window(threads, stop_deadline, slack_s):
+    """Join threads that may still be inside an open workload window.
+
+    The join starts while the window is open: OPTIMIZE runs 30s in, and the
+    writers keep looping until stop_deadline. slack_s is join_bound_s, how long
+    a thread may live after the window closes. It is longer than query_timeout_s,
+    so one in-flight query that honors its client timeout returns. A thread still
+    alive after that is a hang.
+
+    One shared deadline, so a stuck thread does not add its wait onto the next.
+    """
+    deadline = float(stop_deadline) + float(slack_s)
+    for t in threads:
+        remaining = deadline - time.time()
+        if remaining > 0:
+            t.join(timeout=remaining)
+    return [t for t in threads if t.is_alive()]
 
 
 def _block_counts(node, rows_per_insert):
@@ -250,6 +297,7 @@ class S42(Scenario):
         threads = [threading.Thread(target=writer, daemon=True) for _ in range(int(p["writers"]))] + [
             threading.Thread(target=reader, daemon=True) for _ in range(int(p["readers"]))
         ]
+        window_end = stop_at[0]
         ctx.log(f"S42 leg A: armed workload for {p['workload_s']}s at p={probability[0]}")
         for t in threads:
             t.start()
@@ -258,17 +306,14 @@ class S42(Scenario):
             node.query(f"OPTIMIZE TABLE {_TABLE}", timeout=query_timeout, settings=_settings())
         except Exception as e:
             _record_failure(e)
-        for t in threads:
-            t.join(timeout=float(p["join_bound_s"]))
-        hung = [t for t in threads if t.is_alive()]
+        hung = _join_after_window(threads, window_end, p["join_bound_s"])
         probability[0] = float(p["burst_probability"])
-        stop_at[0] = time.time() + float(p["burst_s"])
+        burst_end = time.time() + float(p["burst_s"])
+        stop_at[0] = burst_end
         burst = [threading.Thread(target=writer, daemon=True) for _ in range(int(p["writers"]))]
         for t in burst:
             t.start()
-        for t in burst:
-            t.join(timeout=float(p["join_bound_s"]))
-        hung += [t for t in burst if t.is_alive()]
+        hung += _join_after_window(burst, burst_end, p["join_bound_s"])
         ev_armed = _cluster_events(cl)
         armed_delta = {k: _event_total(ev_armed, k) - _event_total(ev_before, k) for k in _EVENTS}
         result.observations["leg_a"] = {
@@ -278,7 +323,7 @@ class S42(Scenario):
         result.add(
             Verdict.check(
                 "no query hung past its bound",
-                f"every workload thread joins within {p['join_bound_s']}s",
+                f"every workload thread finishes within {p['join_bound_s']}s after its window closes",
                 f"{len(hung)} still alive",
                 not hung,
             )
@@ -294,7 +339,8 @@ class S42(Scenario):
         time.sleep(float(p["settle_s"]))
         _, residual = C.drive_gc_until_stable()
         result.observations["leg_c_gc"] = {"residual_unreachable": residual}
-        fsck_pre = C.run_cas_fsck(detail=False)
+        fsck_pre, pre_samples = _fsck_once_unaccounted_settles(cl, ctx.log)
+        result.observations["unaccounted_polls_pre"] = pre_samples
         view_pre = {n.container: _view(n, rows_per_insert) for n in cl.nodes()}
         ctx.log("S42 leg C: restarting both servers")
         apply_fault(Fault(t_offset=0, target=FaultTarget.BOTH, action=FaultAction.RESTART, duration_s=0))
@@ -331,7 +377,8 @@ class S42(Scenario):
             )
         )
         C.assert_replicas_agree(result, cl, C.table_checksum_query(_TABLE), name="S42 replica agreement")
-        fsck_post = C.run_cas_fsck(detail=False)
+        fsck_post, post_samples = _fsck_once_unaccounted_settles(cl, ctx.log)
+        result.observations["unaccounted_polls_post"] = post_samples
         for label, rep in (("pre-restart", fsck_pre), ("post-restart", fsck_post)):
             if "dangling" not in rep:
                 result.add(Verdict.inconclusive(f"fsck {label}: dangling == 0", "0", "fsck unavailable"))

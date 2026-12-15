@@ -7,6 +7,8 @@ from testflows.asserts import error
 from cas.soak_tests.steps.http import (
     ABORTED_CODE,
     KEEPER_EXCEPTION_CODE,
+    LEASE_ADMISSION_BUDGET_S,
+    LEASE_ADMISSION_POLL_S,
     NODE_DOWN_CODES,
     QueryError,
     is_aborted,
@@ -14,6 +16,7 @@ from cas.soak_tests.steps.http import (
     is_node_down,
     is_socket_timeout,
     is_transport_error,
+    retry_lease_admission,
     retry_on_transport,
 )
 
@@ -34,6 +37,45 @@ def query_cancelled_error():
         "(version 26.6.1.1)"
     )
     return QueryError("HttpNode(localhost:8124)", 500, body, "INSERT INTO t VALUES")
+
+
+def lease_pause_error():
+    body = (
+        "Code: 210. DB::Exception: content-addressed pool 'ca_soak_clickhouse1' -- "
+        "resident readable runtime: the operation is no longer admitted -- the mount "
+        "lease has too little time left for another request (writes are paused and "
+        "resume once the lease renewal is confirmed), or this table's runtime was "
+        "detached; TRANSIENT unavailability, not damage. (NETWORK_ERROR)"
+    )
+    return QueryError("HttpNode(localhost:8123)", 500, body, "INSERT INTO s01_huge SELECT 1")
+
+
+def append_refused_before_send_error():
+    body = (
+        "Code: 210. DB::Exception: CAS write could not be committed (CAS ref-log "
+        "append for namespace 'ca_soak_clickhouse1/store/x' txn 4-422 was refused "
+        "BEFORE any request was sent — the append lane is NOT wedged); retrying "
+        "later. (NETWORK_ERROR)"
+    )
+    return QueryError("HttpNode(localhost:8123)", 500, body, "INSERT INTO s02_first SELECT 1")
+
+
+def lease_not_held_error():
+    body = (
+        "Code: 210. DB::Exception: content-addressed disk 'ca' -- mount lease not "
+        "held; backing may be temporarily unreachable; TRANSIENT unavailability, "
+        "not damage. (NETWORK_ERROR)"
+    )
+    return QueryError("HttpNode(localhost:8123)", 500, body, "INSERT INTO t VALUES")
+
+
+def uncertain_put_error():
+    body = (
+        "Code: 210. DB::Exception: CAS write could not be committed (stageManifest: "
+        "part-manifest PUT is UNCERTAIN (retry budget exhausted)); retrying later. "
+        "(NETWORK_ERROR)"
+    )
+    return QueryError("HttpNode(localhost:8123)", 500, body, "INSERT INTO t VALUES")
 
 
 def keeper_operation_timeout_error():
@@ -192,6 +234,94 @@ def persistent_aborted_is_absorbed_by_transport_envelope(self):
     assert retry_on_transport(fn, attempts=10, sleep_fn=slept.append) == "ok", error()
     assert calls["n"] == 4, error()
     assert len(slept) == 3, error()
+
+
+@TestScenario
+@Name("lease admission pause is not a lost lease or a node-down")
+def lease_admission_pause_is_not_a_lost_lease_or_a_node_down(self):
+    pause = lease_pause_error()
+    refused = append_refused_before_send_error()
+    lost = lease_not_held_error()
+    uncertain = uncertain_put_error()
+    assert pause.is_lease_admission_pause is True, error()
+    assert refused.is_lease_admission_pause is True, error()
+    assert lost.is_lease_admission_pause is False, error()
+    assert uncertain.is_lease_admission_pause is False, error()
+    assert pause.is_node_down is False, error()
+    assert is_node_down(pause) is False, error()
+    assert lost.is_node_down is True, error()
+    assert uncertain.is_node_down is True, error()
+
+
+@TestScenario
+@Name("lease admission pause retries through one ttl")
+def lease_admission_pause_retries_through_one_ttl(self):
+    clock = {"t": 0.0}
+    slept = []
+    calls = {"n": 0}
+
+    def mono():
+        return clock["t"]
+
+    def sleep(seconds):
+        slept.append(seconds)
+        clock["t"] += seconds
+
+    def attempt():
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise lease_pause_error()
+        return "ok"
+
+    out = retry_lease_admission(attempt, sleep_fn=sleep, monotonic=mono)
+    assert out == "ok", error()
+    assert calls["n"] == 3, error()
+    assert slept == [LEASE_ADMISSION_POLL_S, LEASE_ADMISSION_POLL_S], error()
+
+
+@TestScenario
+@Name("lease admission pause stops after one ttl")
+def lease_admission_pause_stops_after_one_ttl(self):
+    clock = {"t": 0.0}
+    slept = []
+    calls = {"n": 0}
+
+    def mono():
+        return clock["t"]
+
+    def sleep(seconds):
+        slept.append(seconds)
+        clock["t"] += seconds
+
+    def attempt():
+        calls["n"] += 1
+        raise append_refused_before_send_error()
+
+    try:
+        retry_lease_admission(attempt, sleep_fn=sleep, monotonic=mono)
+        assert False, error("expected QueryError")
+    except QueryError as e:
+        assert e.is_lease_admission_pause, error()
+    assert sum(slept) == LEASE_ADMISSION_BUDGET_S, error()
+    assert clock["t"] == LEASE_ADMISSION_BUDGET_S, error()
+    assert calls["n"] == len(slept) + 1, error()
+
+
+@TestScenario
+@Name("transport retry does not multiply a lease pause")
+def transport_retry_does_not_multiply_a_lease_pause(self):
+    calls = {"n": 0}
+
+    def attempt():
+        calls["n"] += 1
+        raise lease_pause_error()
+
+    try:
+        retry_on_transport(attempt, attempts=5, sleep_fn=lambda s: None)
+        assert False, error("expected QueryError")
+    except QueryError as e:
+        assert e.is_lease_admission_pause, error()
+    assert calls["n"] == 1, error()
 
 
 @TestScenario

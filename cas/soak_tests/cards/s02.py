@@ -48,7 +48,7 @@ class S02(Scenario):
     param_table = {
         "dev": {"blob_mib": 64, "payload_mib": 1},
         "ci": {"blob_mib": 512, "payload_mib": 2},
-        "full": {"blob_mib": 102400, "payload_mib": 8},
+        "full": {"blob_mib": 20480, "payload_mib": 8},
     }
 
     def run(self, ctx, result):

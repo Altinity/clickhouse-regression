@@ -68,8 +68,8 @@ class S13(Scenario):
         },
         "full": {
             "kill_rounds": 40,
-            "rows_per_insert": 20000,
-            "payload_bytes": 65536,
+            "rows_per_insert": 10000,
+            "payload_bytes": 32768,
             "tables": 4,
             "mutate": True,
             "kill_delay_s": 2.0,

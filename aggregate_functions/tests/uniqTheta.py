@@ -7,7 +7,6 @@ from aggregate_functions.requirements import (
 from aggregate_functions.tests.steps import (
     get_snapshot_id,
     check_clickhouse_version,
-    versioned_snapshot,
 )
 from aggregate_functions.tests.uniq import scenario as checks
 
@@ -18,7 +17,11 @@ from aggregate_functions.tests.uniq import scenario as checks
 def scenario(self, func="uniqTheta({params})", table=None, snapshot_id=None):
     """Check uniqTheta aggregate function by using the same tests as for uniq."""
     
-    if check_clickhouse_version(">=25.8.15")(self):
+    if check_clickhouse_version(">=26.8.55")(self):
+        # datasketches-cpp 5.3.0 (ClickHouse #126268, backported to 26.8.55) sets the
+        # IS_SINGLE_ITEM flag on single-item sketches: state header byte 0x1A -> 0x3A.
+        clickhouse_version = ">=26.8.55"
+    elif check_clickhouse_version(">=25.8.15")(self):
         clickhouse_version = ">=25.8"
     elif check_clickhouse_version(">=24.8")(self):
         clickhouse_version = (
@@ -28,7 +31,6 @@ def scenario(self, func="uniqTheta({params})", table=None, snapshot_id=None):
         clickhouse_version = ">=23.12"
     else:
         clickhouse_version = ">=23.2"
-    clickhouse_version = versioned_snapshot(clickhouse_version)
 
     self.context.snapshot_id = get_snapshot_id(
         snapshot_id=snapshot_id,

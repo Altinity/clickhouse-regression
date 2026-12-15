@@ -23,6 +23,12 @@ The user must have a GitHub personal access token. Set it via environment variab
 export GITHUB_TOKEN="ghp_your_token"
 ```
 
+If the GitHub CLI is logged in with the `repo` and `workflow` scopes (`gh auth status`), its token works too:
+
+```bash
+GITHUB_TOKEN=$(gh auth token) python3 cicd-trigger.py --suite example
+```
+
 The token requires the following permissions:
 
 | Permission | Access         | Purpose                                 |
@@ -46,12 +52,13 @@ python3 cicd-trigger.py [options]
 
 | Option                | Description                                        | Default                                                           |
 |-----------------------|----------------------------------------------------|-------------------------------------------------------------------|
-| `--arch`              | Architecture: `x86` or `arm64`                     | `x86`                                                             |
+| `--arch`              | Architecture: `x86` or `arm64`, passed to `run-regression.yml` | `x86`                                                 |
 | `--branch`            | Branch to run tests on                             | `main`                                                            |
-| `--package`           | ClickHouse package URL (`docker://` or `https://`) | `docker://altinity/clickhouse-server:25.3.8.10042.altinitystable` |
-| `--version`           | Expected ClickHouse version                        | `25.3.8.10042.altinitystable`                                     |
-| `--flags`             | Test flags (see below)                             | `none`                                                            |
-| `-s, --suite`         | Test suite to run (see below)                      | `all`                                                             |
+| `--package`           | ClickHouse package URL (`docker://` or `https://`) | `docker://altinity/clickhouse-server:25.3.14.10003.altinitystable` |
+| `--version`           | Expected ClickHouse version                        | `25.3.14.10003.altinitystable`                                     |
+| `--flags`             | Test flags (see below)                             | `--use-keeper --with-analyzer`                                    |
+| `-s, --suite`         | Test suite to run (see below). Any name the workflow on `--branch` accepts | `all`                                     |
+| `--artifacts`         | Artifact bucket. The workflow accepts only `hetzner` | `hetzner`                                                       |
 | `-o, --output-format` | Output style: `classic`, `nice`, `fails`, etc.     | `classic`                                                         |
 | `--ref`               | Commit SHA to checkout                             | Current branch                                                    |
 | `--extra-args`        | Extra test program arguments                       | None                                                              |
@@ -169,13 +176,12 @@ python3 cicd-trigger.py --suite example --token "ghp_your_token"
 ## Output
 
 On success, the script displays:
-- Workflow trigger confirmation
-- Link to GitHub Actions page
-- Link to where logs will be uploaded after completion
+- Workflow trigger confirmation and the inputs it sent
+- Link to the workflow run it started
 
 ## Notes
 
 - The workflow runs on GitHub Actions self-hosted runners
-- Logs are uploaded to `altinity-internal-test-reports` S3 bucket
-- Use `--wait` to block until the workflow completes
+- Logs are uploaded to the Hetzner S3 bucket; the run page links the report
+- Use `--wait` to block until that run completes
 - Use `--list-running` to check workflow status before triggering new runs

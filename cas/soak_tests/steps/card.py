@@ -31,6 +31,9 @@ from cas.soak_tests.steps.http import (
 from cas.soak_tests.steps.observe import gc_log_all
 
 CLUSTER = "replicated_cluster"
+# The server config sets these to 0 as well. The query settings cover a drop
+# that runs before that config is the one loaded, including ON CLUSTER.
+_DROP_LIMITS = "SETTINGS max_table_size_to_drop = 0, max_partition_size_to_drop = 0"
 GC_SQL = "SYSTEM CAS GC RUN ca"
 EVENTS_SQL = (
     "SELECT event, value FROM system.events "
@@ -110,17 +113,33 @@ def create_ca_table(
     if ttl:
         create += f" TTL {ttl}"
     create += f" SETTINGS {setting_sql}"
-    node.command(f"DROP TABLE IF EXISTS {name} ON CLUSTER {CLUSTER} SYNC", timeout=120)
+    node.command(drop_table_sql(name, on_cluster=True), timeout=600)
     node.command(create, timeout=120, settings=client_settings)
 
 
-def drop_table_both(cluster, name, timeout=120):
+def drop_table_sql(name, *, on_cluster=False, sync=True, if_exists=True):
+    """DROP that is allowed to remove a table larger than the 50 GB default."""
+    exists = "IF EXISTS " if if_exists else ""
+    cluster = f" ON CLUSTER {CLUSTER}" if on_cluster else ""
+    sync_sql = " SYNC" if sync else ""
+    return f"DROP TABLE {exists}{name}{cluster}{sync_sql} {_DROP_LIMITS}"
+
+
+def drop_table_both(cluster, name, timeout=600):
+    """Drop `name` on the cluster. Retries a cut-off HTTP response, then tries the next node."""
+    sql = drop_table_sql(name, on_cluster=True)
+    last = None
     for node in cluster.nodes():
         try:
-            node.command(f"DROP TABLE IF EXISTS {name} ON CLUSTER {CLUSTER} SYNC", timeout=timeout)
+            retry_on_transport(
+                lambda node=node: node.command(sql, timeout=timeout),
+                attempts=4,
+            )
             return
-        except QueryError:
-            continue
+        except Exception as e:
+            last = e
+    if last is not None:
+        raise last
 
 
 def drop_tables_like(cluster, like, timeout=120):
@@ -131,9 +150,15 @@ def drop_tables_like(cluster, like, timeout=120):
         )
     except Exception:
         return
+    errors = []
     for name in (txt or "").splitlines():
         if name.strip():
-            drop_table_both(cluster, name.strip(), timeout=timeout)
+            try:
+                drop_table_both(cluster, name.strip(), timeout=timeout)
+            except Exception as e:
+                errors.append(e)
+    if errors:
+        raise errors[0]
 
 
 def insert_random(

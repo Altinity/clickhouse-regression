@@ -503,7 +503,7 @@ def parallel_login_with_rbac_users(self, server, user_count=10, timeout=300):
     user = None
 
     users = [
-        {"cn": f"parallel_user{i}", "userpassword": randomword(20)}
+        {"cn": f"rbac_parallel_user{i}", "userpassword": randomword(20)}
         for i in range(user_count)
     ]
 

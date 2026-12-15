@@ -498,3 +498,47 @@ diff --git a/test/parameterized/regression.py b/test/parameterized/regression.py
              [(Fail, "Decimal128 internal overflow")],
  
          "*/I run 'SELECT isNull(?)' with '印' parameter":
+diff --git a/test/test.sh b/test/test.sh
+--- a/test/test.sh
++++ b/test/test.sh
+@@ -24,11 +24,20 @@
+ RUNNER=$@
+ echo "Using: $RUNNER"
+ 
++# isql and iusql exit 0 when a query fails, so failures are found in their
++# output and the script fails at the end, after running every query.
++failed=()
++
+ function q {
+     echo "Asking [$*]"
+     # DYLD_INSERT_LIBRARIES=/usr/local/opt/gcc/lib/gcc/8/libasan.5.dylib
+     # export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libasan.so.5
+-    echo "$*" | eval $RUNNER
++    local output
++    output=$(echo "$*" | eval $RUNNER 2>&1)
++    echo "$output"
++    if [[ "$output" == *"[ISQL]ERROR"* ]]; then
++        failed+=("[$*]")
++    fi
+ }
+ 
+ q "SELECT * FROM system.build_options;"
+@@ -93,7 +102,7 @@
+ 
+ # https://github.com/yandex/clickhouse-odbc/issues/43
+ q 'DROP TABLE IF EXISTS test.gamoraparams;'
+-q 'CREATE TABLE test.gamoraparams ( user_id Int64, date Date, dt DateTime, p1 Nullable(Int32), platforms Nullable(Int32), max_position Nullable(Int32), vv Nullable(Int32), city Nullable(String), third_party Nullable(Int8), mobile_tablet Nullable(Int8), mobile_phone Nullable(Int8), desktop Nullable(Int8), web_mobile Nullable(Int8), tv_attach Nullable(Int8), smart_tv Nullable(Int8), subsite_id Nullable(Int32), view_in_second Nullable(Int32), view_in_second_presto Nullable(Int32)) ENGINE = MergeTree(date, user_id, 8192)'
++q 'CREATE TABLE test.gamoraparams ( user_id Int64, date Date, dt DateTime, p1 Nullable(Int32), platforms Nullable(Int32), max_position Nullable(Int32), vv Nullable(Int32), city Nullable(String), third_party Nullable(Int8), mobile_tablet Nullable(Int8), mobile_phone Nullable(Int8), desktop Nullable(Int8), web_mobile Nullable(Int8), tv_attach Nullable(Int8), smart_tv Nullable(Int8), subsite_id Nullable(Int32), view_in_second Nullable(Int32), view_in_second_presto Nullable(Int32)) ENGINE = MergeTree PARTITION BY toYYYYMM(date) ORDER BY user_id'
+ q 'insert into test.gamoraparams values (1, {fn CURRENT_TIMESTAMP }, CAST({fn CURRENT_TIMESTAMP(0)} AS DATE), Null, Null,Null,Null,Null, Null,Null,Null,Null,Null,Null,Null,Null,Null,Null);'
+ q 'SELECT `Custom_SQL_Query`.`platforms` AS `platforms` FROM (select platforms from test.gamoraparams where platforms is null limit 1) `Custom_SQL_Query` GROUP BY `platforms`'
+ q 'SELECT CAST({fn TRUNCATE(EXTRACT(YEAR FROM `test`.`gamoraparams`.`dt`),0)} AS INTEGER) AS `yr_date_ok` FROM `test`.`gamoraparams` GROUP BY `yr_date_ok`';
+@@ -187,3 +196,9 @@
+ q "CREATE TEMPORARY TABLE increment (n UInt64);"
+ 
+ # q "SELECT number, toString(number), toDate(number) FROM system.numbers LIMIT 10000;"
++
++if [ ${#failed[@]} -ne 0 ]; then
++    echo "FAILED QUERIES: ${#failed[@]}"
++    printf '%s\n' "${failed[@]}"
++    exit 1
++fi

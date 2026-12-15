@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Styles') ?>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="crumb"><a href="<?= appUrl ?>">← All branches</a></div>
+        <h1 id="title"><?= initBranch ?></h1>
+        <div id="meta" class="subtitle">MasterCI failure monitor</div>
+      </div>
+      <form id="f" class="controls" onsubmit="run(event)">
+        <label class="field">Branch<input id="branch" value="<?= initBranch ?>" style="width:170px"></label>
+        <label class="field">Last N<input id="last" type="number" value="<?= initLast ?>" min="1" style="width:72px"></label>
+        <label class="field">Exclude (#)<input id="exclude" placeholder="849,845" style="width:110px"></label>
+        <button id="go" class="btn" type="submit"><span class="spin"></span>Refresh</button>
+      </form>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div id="report"></div>
+  </div>
+
+  <script>
+    var state = { tab: 'summary', filter: '', q: '' };
+
+    function skeleton() {
+      return '<div class="vstats">' + Array(5).join('<div class="sk" style="height:84px"></div>') + '</div>' +
+        '<div class="sk" style="height:38px;margin-bottom:14px"></div><div class="sk" style="height:320px"></div>';
+    }
+
+    function run(ev) {
+      if (ev) ev.preventDefault();
+      var go = document.getElementById('go');
+      var status = document.getElementById('status');
+      var report = document.getElementById('report');
+      var branch = document.getElementById('branch').value.trim();
+      go.disabled = true;
+      document.getElementById('title').textContent = branch;
+      status.textContent = 'Querying GitHub + CI database…';
+      report.innerHTML = skeleton();
+      google.script.run
+        .withSuccessHandler(function (res) {
+          go.disabled = false;
+          status.textContent = '';
+          if (res.ok) {
+            report.innerHTML = res.html;
+            var m = report.querySelector('[data-meta]');
+            if (m) document.getElementById('meta').innerHTML = m.innerHTML;
+            state.filter = ''; state.q = '';
+            setTab(state.tab);
+            apply();
+          } else {
+            report.innerHTML = '<div class="alert">Error: ' + res.error + '</div>';
+          }
+        })
+        .withFailureHandler(function (e) {
+          go.disabled = false;
+          status.textContent = '';
+          report.innerHTML = '<div class="alert">Failure: ' + (e && e.message ? e.message : e) + '</div>';
+        })
+        .getReport({
+          branch: branch,
+          last: document.getElementById('last').value,
+          exclude: document.getElementById('exclude').value
+        });
+    }
+
+    function all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
+    function setTab(tab) {
+      if (!document.querySelector('[data-panel="' + tab + '"]')) tab = 'summary';
+      state.tab = tab;
+      all('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
+      all('.panel').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== tab; });
+      var tb = document.querySelector('.toolbar');
+      if (tb) tb.style.display = tab === 'runs' ? 'none' : '';
+    }
+
+    function apply() {
+      var q = state.q.toLowerCase(), f = state.filter;
+      all('[data-name]').forEach(function (el) {
+        var ok = (!q || el.getAttribute('data-name').indexOf(q) >= 0) &&
+                 (!f || el.getAttribute('data-verdict') === f);
+        el.style.display = ok ? '' : 'none';
+      });
+      all('[data-group]').forEach(function (g) {
+        g.style.display = (!f || g.getAttribute('data-group') === f) ? '' : 'none';
+      });
+      all('.tbl-wrap').forEach(function (w) {
+        var rows = w.querySelectorAll('tr[data-name]');
+        var shown = Array.prototype.some.call(rows, function (r) { return r.style.display !== 'none'; });
+        var nm = w.nextElementSibling;
+        if (nm && nm.classList.contains('nomatch')) nm.style.display = (rows.length && !shown) ? 'block' : 'none';
+      });
+      all('.chip, .vstat').forEach(function (c) { c.classList.toggle('on', c.getAttribute('data-filter') === f && (f || c.classList.contains('chip'))); });
+    }
+
+    function setFilter(f) { state.filter = (state.filter === f && f) ? '' : f; apply(); }
+
+    function goToRow(id) {
+      var row = document.getElementById(id);
+      if (!row) return;
+      state.filter = ''; state.q = '';
+      var s = document.getElementById('q'); if (s) s.value = '';
+      apply();
+      setTab(row.closest('.panel').getAttribute('data-panel'));
+      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+    }
+
+    document.addEventListener('click', function (ev) {
+      var t = ev.target.closest('[data-tab], [data-filter], [data-target]');
+      if (!t) return;
+      if (t.hasAttribute('data-tab')) setTab(t.getAttribute('data-tab'));
+      else if (t.hasAttribute('data-filter')) setFilter(t.getAttribute('data-filter'));
+      else { ev.preventDefault(); goToRow(t.getAttribute('data-target')); }
+    });
+    document.addEventListener('input', function (ev) {
+      if (ev.target.id === 'q') { state.q = ev.target.value.trim(); apply(); }
+    });
+
+    window.addEventListener('load', function () { run(); });
+  </script>
+</body>
+</html>
