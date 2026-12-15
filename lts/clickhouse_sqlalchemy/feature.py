@@ -19,14 +19,15 @@ from lts.steps.tool_tests import run_tool_tests
     RQ_SRS_104_ClickHouseSQLAlchemy_TestSuite("1.0"),
     RQ_SRS_104_ClickHouseSQLAlchemy_Compatibility_LTS("1.0"),
 )
-def feature(self, release="0.3.2", timeout=3600):
-    """Run the clickhouse-sqlalchemy test suite at tag ``release`` against the
-    ClickHouse image and report each test."""
+def feature(self, release="0.3.2", driver_release="0.2.10", timeout=3600):
+    """Run the clickhouse-sqlalchemy test suite at tag ``release``, with
+    clickhouse-driver ``driver_release``, against the ClickHouse image and
+    report each test."""
     run_tool_tests(
         suite="clickhouse_sqlalchemy",
         configs_dir=os.path.join(os.path.dirname(os.path.abspath(__file__)), "configs"),
         build_args={"CLICKHOUSE_IMAGE": self.context.clickhouse_image},
-        env={"RELEASE": release},
+        env={"RELEASE": release, "CLICKHOUSE_DRIVER_RELEASE": driver_release},
         timeout=timeout,
         # 0.3.2 on 26.3: 406 tests, none skipped.
         min_tests=390,

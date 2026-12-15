@@ -63,10 +63,12 @@ It is not Superset's `--clickhouse-driver`.
 
 ## Known behavior
 
-- **ClickHouse#108038**: six timezone tests fail on 26.3+ because `async_insert`
-  is on by default and string datetime literals then ignore
-  `use_client_time_zone`. They pass with `async_insert=0`. They are xfailed from
-  26.3, and only when the failure message matches.
+- **ClickHouse#108038**: six timezone tests fail on 26.3 to 26.6 because
+  `async_insert` is on by default and string datetime literals then ignore
+  `use_client_time_zone`. They pass with `async_insert=0`. ClickHouse#109051
+  fixed it in 26.7 (first in `v26.7.1.1315-stable`) without a backport, and
+  they pass on 26.8. They are xfailed from 26.3 to 26.6, and only when the
+  failure message matches.
 - **JSON**: `diff-26.3.patch` skips the four JSON tests on 25.11+, where
   ClickHouse removed `Object('json')` and the driver does not support the
   native `JSON` type yet.
@@ -126,6 +128,6 @@ Some changes to this suite need matching changes outside `lts/clickhouse_driver/
 ## Evidence
 
 `lts/_instances/clickhouse_driver/`: `junit.xml`, `logs/build.log`,
-`logs/test.log` (pytest output), `logs/clickhouse-server.log`.
+`logs/test.log` (pytest output), `logs/clickhouse-server.log`, `logs/clickhouse-server.err.log`, `logs/clickhouse-entrypoint.log`.
 
 [clickhouse-driver]: https://github.com/mymarilyn/clickhouse-driver

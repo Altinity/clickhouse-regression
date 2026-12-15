@@ -13,6 +13,12 @@ from lts.steps.docker import (
     tail,
 )
 from lts.steps.junit import report_junit_results
+from lts.steps.server_log import SERVER_LOGS, check_server_log
+
+
+def _for_feature(value, name):
+    """Return ``value[name]`` for a per-feature dict, otherwise ``value``."""
+    return value[name] if isinstance(value, dict) else value
 
 
 def run_tool_tests(
@@ -28,17 +34,23 @@ def run_tool_tests(
     min_tests=1,
     max_skipped=None,
     ok_exit_codes=(0,),
+    server_log=True,
 ):
     """Build ``configs_dir`` into a runner image, run it, and report its JUnit XML
     as features and scenarios nested under the current test.
 
     The runner writes JUnit XML under ``/results``, which is mounted from
     ``lts/_instances/<suite>``; ``xml_glob`` is relative to that directory.
+    A dict ``{feature: glob}`` reports each glob under its own feature, and
+    ``min_tests`` and ``max_skipped`` may then be dicts with the same keys.
     The build and test output go to ``lts/_instances/<suite>/logs``.
     ``mounts`` maps host paths (created if missing) or named volumes to
     container paths. The runner exits with the test tool's exit code, and the
     suite fails if it is not in ``ok_exit_codes``, because an internal error
     or a crash can leave partial JUnit XML in which every test passed.
+    With ``server_log``, the runner copies the server logs to ``logs/`` and the
+    error log is checked as the scenario ``clickhouse server log``; suites
+    without a server in the runner turn it off.
     """
     results_dir = suite_results_dir(suite)
     for entry in os.listdir(results_dir):
@@ -53,6 +65,9 @@ def run_tool_tests(
         if os.path.isabs(host_path) and not os.path.exists(host_path):
             os.makedirs(host_path)
     logs_dir = os.path.join(results_dir, "logs")
+    for name in SERVER_LOGS:
+        if os.path.exists(os.path.join(logs_dir, name)):
+            os.remove(os.path.join(logs_dir, name))
     image = f"lts-{suite}-runner"
 
     with Given("runner image is built"):
@@ -76,20 +91,37 @@ def run_tool_tests(
             timeout=timeout,
         )
 
-    xml_glob = os.path.join(results_dir, xml_glob)
-    if not glob.glob(xml_glob):
-        fail(
-            f"the runner wrote no JUnit XML ({xml_glob}), so the tests did not run. "
-            f"Tail of {os.path.join(logs_dir, 'test.log')}:\n"
-            + tail(os.path.join(logs_dir, "test.log"))
-        )
+    globs = xml_glob if isinstance(xml_glob, dict) else {None: xml_glob}
+    try:
+        patterns = {
+            name: os.path.join(results_dir, pattern) for name, pattern in globs.items()
+        }
+        if not any(glob.glob(pattern) for pattern in patterns.values()):
+            fail(
+                f"the runner wrote no JUnit XML ({', '.join(patterns.values())}), "
+                "so the tests did not run. "
+                f"Tail of {os.path.join(logs_dir, 'test.log')}:\n"
+                + tail(os.path.join(logs_dir, "test.log"))
+            )
 
-    report_junit_results(
-        xml_glob=xml_glob,
-        strip_prefix=strip_prefix,
-        min_tests=min_tests,
-        max_skipped=max_skipped,
-    )
+        for name, pattern in patterns.items():
+            if not glob.glob(pattern) and _for_feature(min_tests, name) == 0:
+                note(f"no JUnit XML for {name}, none required")
+                continue
+            report = dict(
+                xml_glob=pattern,
+                strip_prefix=strip_prefix,
+                min_tests=_for_feature(min_tests, name),
+                max_skipped=_for_feature(max_skipped, name),
+            )
+            if name is None:
+                report_junit_results(**report)
+            else:
+                with Feature(name, flags=TE):
+                    report_junit_results(**report)
+    finally:
+        if server_log:
+            Scenario(test=check_server_log)(logs_dir=logs_dir)
 
     if exitcode not in ok_exit_codes:
         fail(

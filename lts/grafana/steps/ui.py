@@ -57,8 +57,17 @@ def create_webdriver(self, hub_url=None, timeout=120):
 
 @TestStep(Given)
 def open_grafana(self, driver, base_url="http://grafana:3000"):
-    """Navigate to the Grafana login page."""
+    """Navigate to the Grafana login page and wait until its form is shown."""
+    from selenium.webdriver.common.by import By
+    from selenium.webdriver.support.ui import WebDriverWait
+    from selenium.webdriver.support import expected_conditions as EC
+
     driver.get(f"{base_url}/login")
+    WebDriverWait(driver, 30).until(
+        EC.visibility_of_element_located(
+            (By.CSS_SELECTOR, "[data-testid='data-testid Login button']")
+        )
+    )
     note(f"Opened Grafana at {base_url}/login")
 
 
@@ -455,7 +464,8 @@ def create_dashboard_with_timeseries_panel(self, driver, title, target):
                         "targets": [target],
                     }
                 ],
-                "time": {"from": "now-24h", "to": "now"},
+                # The seeded rows span about 17 minutes before startup.
+                "time": {"from": "now-1h", "to": "now"},
                 "timezone": "browser",
             },
             "overwrite": True,
@@ -492,7 +502,7 @@ def navigate_to_dashboard(self, driver, uid, base_url="http://grafana:3000"):
     from selenium.webdriver.support.ui import WebDriverWait
     from selenium.webdriver.support import expected_conditions as EC
 
-    driver.get(f"{base_url}/d/{uid}?orgId=1&from=now-24h&to=now")
+    driver.get(f"{base_url}/d/{uid}?orgId=1&from=now-1h&to=now")
     time.sleep(5)
 
     WebDriverWait(driver, 30).until(

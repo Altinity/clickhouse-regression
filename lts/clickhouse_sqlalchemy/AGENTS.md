@@ -35,6 +35,12 @@ python3 lts/regression.py --clickhouse docker://<image> --only "/lts/clickhouse-
 - **Keep the pins** in `runner.sh`: `asynch==0.2.5`, `alembic==1.11.1` and
   `pytest-asyncio==1.4.0`. The patched tests are known to work with them;
   newer releases have broken the suite before.
+- **Pin clickhouse-driver to `--clickhouse-driver-release`**, which `feature.py`
+  passes as `CLICKHOUSE_DRIVER_RELEASE`. The dialect's `setup.py` asks only for
+  `clickhouse-driver>=0.1.2`, so without the pin pip installed 0.2.11 while the
+  clickhouse-driver suite tested 0.2.10, and a new PyPI release could change
+  results between two runs of the same build. `logs/test.log` lists the
+  installed versions after `pip3 list`.
 - **Always apply `diff-asynch-soft-close.patch`.** Without it the asynch tests
   fail on cursor cleanup ([xzkostyan/clickhouse-sqlalchemy#393]).
 - **Start ClickHouse with `/entrypoint.sh`**, never `clickhouse server --daemon`,
@@ -106,7 +112,7 @@ Some changes to this suite need matching changes outside `lts/clickhouse_sqlalch
 ## Evidence
 
 `lts/_instances/clickhouse_sqlalchemy/`: `junit.xml`, `logs/build.log`,
-`logs/test.log` (pytest output), `logs/clickhouse-server.log`.
+`logs/test.log` (pytest output), `logs/clickhouse-server.log`, `logs/clickhouse-server.err.log`, `logs/clickhouse-entrypoint.log`.
 
 [clickhouse-sqlalchemy]: https://github.com/xzkostyan/clickhouse-sqlalchemy
 [xzkostyan/clickhouse-sqlalchemy#393]: https://github.com/xzkostyan/clickhouse-sqlalchemy/issues/393

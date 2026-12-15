@@ -21,6 +21,12 @@ description = """Get the deb url from the builds report for the builds pipeline.
 ARCH = platform.uname()[-1]
 
 
+def normalize_workflow_name(name):
+    # Same result as praktika.utils.Utils.normalize_string.
+    replaced = re.sub(r"[ (){}\[\]',/:\"&-]", "_", name.lower())
+    return re.sub(r"_+", "_", replaced).rstrip("_")
+
+
 def argparser():
     """Command line argument parser."""
     parser = ArgumentParser(
@@ -58,22 +64,33 @@ def argparser():
     return parser
 
 
-def get_build_url(s3_base_url, pr_number, branch, commit_hash, build="release"):
+def get_build_url(
+    s3_base_url, pr_number, branch, commit_hash, build="release", workflow_name=""
+):
     if ARCH == "x86_64":
         build_file = f"build_amd_{build}/artifact_report_build_amd_{build}.json"
     elif ARCH == "aarch64":
         build_file = f"build_arm_{build}/artifact_report_build_arm_{build}.json"
 
     if pr_number == 0 or pr_number is None:
-        return f"{s3_base_url.rstrip('/')}/REFs/{branch}/{commit_hash}/{build_file}"
+        prefix = f"{s3_base_url.rstrip('/')}/REFs/{branch}/{commit_hash}"
     else:
-        return f"{s3_base_url.rstrip('/')}/PRs/{pr_number}/{commit_hash}/{build_file}"
+        prefix = f"{s3_base_url.rstrip('/')}/PRs/{pr_number}/{commit_hash}"
+    if workflow_name:
+        prefix += "/" + normalize_workflow_name(workflow_name)
+    return f"{prefix}/{build_file}"
 
 
-def get_cached_build_url(workflow_config_file, s3_base_url):
-    with open(workflow_config_file, "r") as f:
-        workflow_config = json.load(f)
+def artifact_workflow_name(workflow_config):
+    # 26.11 praktika stores artifacts under <sha>/<workflow>/.
+    version = (workflow_config.get("custom_data") or {}).get("version") or {}
+    major, minor = version.get("major"), version.get("minor")
+    if isinstance(major, int) and isinstance(minor, int) and (major, minor) >= (26, 11):
+        return workflow_config.get("name") or ""
+    return ""
 
+
+def get_cached_build_url(workflow_config, s3_base_url):
     if ARCH == "x86_64":
         build_arch = "amd"
     elif ARCH == "aarch64":
@@ -81,6 +98,7 @@ def get_cached_build_url(workflow_config_file, s3_base_url):
     else:
         raise Exception("Only x86_64 and ARM are supported.")
 
+    workflow_name = artifact_workflow_name(workflow_config)
     for build_type in ["release", "binary"]:
         print(f"Checking cache for {build_arch}_{build_type}")
         cache_details = workflow_config["cache_artifacts"].get(
@@ -95,6 +113,7 @@ def get_cached_build_url(workflow_config_file, s3_base_url):
             cache_details["branch"],
             cache_details["sha"],
             build_type,
+            workflow_name,
         )
 
     return None
@@ -182,7 +201,9 @@ if __name__ == "__main__":
         assert args.commit_hash is not None, "commit hash must be set"
         assert args.s3_base_url is not None, "s3 base url must be set"
 
-        url = get_cached_build_url(args.workflow_config_file, args.s3_base_url)
+        with open(args.workflow_config_file, "r") as f:
+            workflow_config = json.load(f)
+        url = get_cached_build_url(workflow_config, args.s3_base_url)
         if url is None:
             url = get_build_url(
                 args.s3_base_url,
@@ -191,6 +212,7 @@ if __name__ == "__main__":
                 args.commit_hash,
                 # This is a good heuristic
                 "binary" if args.binary else "release",
+                artifact_workflow_name(workflow_config),
             )
         build_report = fetch_json(url)
     else:

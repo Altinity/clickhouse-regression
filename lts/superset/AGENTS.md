@@ -19,6 +19,7 @@ drives the browser. One run tests one driver, selected with
 | `configs/Dockerfile.superset` | `apache/superset` plus the pinned driver |
 | `configs/docker-compose.yml` | `clickhouse`, `superset`, `selenium` services; ephemeral host ports |
 | `configs/config.xml`, `server.crt`, `server.key`, `dhparam.pem` | ClickHouse HTTPS (8443) and secure native (9440) |
+| `configs/ca.crt` | Test CA that signed `server.crt`; the HTTPS checks verify against it |
 | `configs/default_user.xml` | `default` user reachable from the Compose network |
 | `configs/init_schema.sql` | `lts.events`: 1000 rows, `country` from `number % 5`, `amount = number * 0.5` |
 | `steps/environment.py` | Compose build, up and teardown, log capture, health waits |
@@ -49,10 +50,18 @@ python3 lts/regression.py --clickhouse docker://<image> --only "/lts/superset/*"
   `/api/v1/database/test_connection/`, the endpoint behind the Test Connection
   button. Check its result, not just that a connection was saved.
 - **Use each driver's own URIs.** clickhouse-connect: `clickhousedb+connect://`,
-  with `?secure=true&verify=false` on port 8443 for HTTPS; it has no native
-  protocol. clickhouse-sqlalchemy: `clickhouse+http://`, HTTPS as
-  `clickhouse+http://...:8443/...?protocol=https&verify=false` (there is no
-  `clickhouse+https` scheme), native as `clickhouse+native://...:9000`.
+  with `?secure=true&ca_cert=/etc/lts/ca.crt` on port 8443 for HTTPS; it has no
+  native protocol. clickhouse-sqlalchemy: `clickhouse+http://`, HTTPS as
+  `clickhouse+http://...:8443/...?protocol=https&verify=/etc/lts/ca.crt`
+  (there is no `clickhouse+https` scheme; `verify` goes to `requests`, which
+  takes a CA file), native as `clickhouse+native://...:9000`.
+- **Verify the server certificate.** `configs/ca.crt` is a test CA mounted in
+  the Superset container; it signed `configs/server.crt`, which names the
+  hosts `clickhouse` and `localhost`, and both expire in 2126. With
+  `verify=false` the HTTPS checks only proved that a TLS handshake happens, so
+  a server with the wrong certificate passed. To replace the certificate,
+  sign a new one with a new CA and replace `ca.crt` too; nothing keeps the CA
+  key.
 - **Don't `skip()` a scenario that doesn't apply to the driver**: a skip marks
   its requirements unsatisfied. `feature()` in `tests/clickhouse_integration.py` doesn't run
   the native check for clickhouse-connect, and attaches the driver environment
@@ -138,7 +147,8 @@ Some changes to this suite need matching changes outside `lts/superset/`:
 ## Evidence
 
 `lts/_instances/superset/`: `screenshots/*.png` (one per UI step),
-`logs/clickhouse.log`, `logs/superset.log`, `logs/selenium.log`,
+`logs/clickhouse.log` (the entrypoint's output), `logs/clickhouse-server.log`,
+`logs/clickhouse-server.err.log`, `logs/superset.log`, `logs/selenium.log`,
 `logs/compose-ps.log`, `logs/compose-down.log`. The folder is emptied at the
 start of each run.
 

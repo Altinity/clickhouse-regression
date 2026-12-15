@@ -107,6 +107,6 @@ Some changes to this suite need matching changes outside `lts/dbeaver/`:
 ## Evidence
 
 `lts/_instances/dbeaver/`: `junit.xml`, `logs/build.log`, `logs/test.log` (one
-`OK` or `FAIL` line per check, with stack traces), `logs/clickhouse-server.log`.
+`OK` or `FAIL` line per check, with stack traces), `logs/clickhouse-server.log`, `logs/clickhouse-server.err.log`, `logs/clickhouse-entrypoint.log`.
 
 [DBeaver]: https://github.com/dbeaver/dbeaver

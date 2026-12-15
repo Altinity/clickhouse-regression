@@ -147,6 +147,7 @@ jobs:
         ./*/*/_instances/*.log
         ./lts/_instances/*/*.xml
         ./lts/_instances/*/reports/*.xml
+        ./lts/_instances/*/reports/*/*.xml
         ./lts/_instances/*/screenshots/*.png
 
     steps:

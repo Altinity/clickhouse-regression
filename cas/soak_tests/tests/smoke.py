@@ -3,6 +3,8 @@ from testflows.asserts import error
 
 from helpers.common import getuid
 
+from cas.soak_tests.steps.card import drop_table_sql
+
 CLUSTER = "replicated_cluster"
 
 
@@ -11,7 +13,7 @@ def cas_table(self, name, node=None):
     """Create a tiny ReplicatedMergeTree on storage_policy='ca' and drop it after."""
     if node is None:
         node = self.context.node
-    node.query(f"DROP TABLE IF EXISTS {name} ON CLUSTER {CLUSTER} SYNC")
+    node.query(drop_table_sql(name, on_cluster=True))
     node.query(
         f"""
         CREATE TABLE {name} ON CLUSTER {CLUSTER}
@@ -28,7 +30,7 @@ def cas_table(self, name, node=None):
         yield name
     finally:
         with Finally("drop the smoke table"):
-            node.query(f"DROP TABLE IF EXISTS {name} ON CLUSTER {CLUSTER} SYNC")
+            node.query(drop_table_sql(name, on_cluster=True))
 
 
 @TestScenario

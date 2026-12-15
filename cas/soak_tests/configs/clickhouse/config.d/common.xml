@@ -1,4 +1,7 @@
 <clickhouse>
+    <!-- Full-scale cards build tables well past the 50 GB default. 0 disables the guard. -->
+    <max_table_size_to_drop>0</max_table_size_to_drop>
+    <max_partition_size_to_drop>0</max_partition_size_to_drop>
     <timezone>Europe/Berlin</timezone>
     <listen_host replace="replace">0.0.0.0</listen_host>
     <path>/var/lib/clickhouse/</path>

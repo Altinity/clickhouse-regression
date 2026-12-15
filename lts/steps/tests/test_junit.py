@@ -49,6 +49,25 @@ CTEST = """<?xml version="1.0" encoding="UTF-8"?>
 </testsuite>
 """
 
+CTEST_OUTPUT = """<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Linux-c++" tests="3" failures="1">
+  <testcase name="test.sh-iusql-dsn-0" classname="test.sh-iusql-dsn-0" status="fail">
+    <failure message="Failed"/>
+    <system-out>Asking [SELECT 1]
+FAILED QUERIES: 1
+[INSERT INTO test.fixedstring VALUES ('a')]
+</system-out>
+  </testcase>
+  <testcase name="test.sh-isql-dsn-0" classname="test.sh-isql-dsn-0" status="run">
+    <system-out>Asking [SELECT 1]</system-out>
+  </testcase>
+  <testcase classname="tests.A" name="test_fail">
+    <failure message="AssertionError">trace</failure>
+    <system-out>captured stdout</system-out>
+  </testcase>
+</testsuite>
+"""
+
 DUPLICATES = """<testsuite>
   <testcase classname="a.B" name="test_same"/>
   <testcase classname="a.B" name="test_same"><failure message="second"/></testcase>
@@ -112,6 +131,23 @@ class ParseJUnitTestCase(unittest.TestCase):
         )
         # The class name repeats the test name, so there is no class path.
         self.assertEqual([case["path"] for case in cases], [[], []])
+
+    def test_output_of_failure_without_text(self):
+        cases = {
+            case["name"]: case
+            for case in parse_junit([self.write("ctest.xml", CTEST_OUTPUT)])
+        }
+        failed = cases["test.sh-iusql-dsn-0"]
+        self.assertEqual(
+            failed["message"],
+            "Failed\nAsking [SELECT 1]\nFAILED QUERIES: 1\n"
+            "[INSERT INTO test.fixedstring VALUES ('a')]",
+        )
+        self.assertIn("FAILED QUERIES: 1", failed["details"])
+        # Output of a passing test, or of a failure with its own text, is not used.
+        self.assertEqual(cases["test.sh-isql-dsn-0"]["details"], "")
+        self.assertEqual(cases["test_fail"]["message"], "AssertionError")
+        self.assertEqual(cases["test_fail"]["details"], "trace")
 
     def test_multiple_files(self):
         cases = parse_junit(

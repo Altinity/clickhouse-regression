@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.client import BadStatusLine, IncompleteRead
 
 ABORTED_CODE = 236
 NETWORK_ERROR_CODE = 210
@@ -19,6 +20,17 @@ TABLE_IS_READ_ONLY_CODE = 242
 KEEPER_EXCEPTION_CODE = 999
 S3_ERROR_CODE = 499
 NODE_DOWN_CODES = (394, 209, 210, 735)
+# The server pauses a write when the mount lease would expire mid-request, and
+# when it refuses to send a ref-log append that cannot be durable yet. Both say
+# to retry once renewal lands. These match the code defaults
+# cas_mount_lease_ttl_ms=30000 and cas_mount_renew_period_ms=10000: poll once
+# per renew period, and give up after one full TTL with no renewal.
+_LEASE_ADMISSION_NEEDLES = (
+    "too little time left",
+    "refused BEFORE any request was sent",
+)
+LEASE_ADMISSION_BUDGET_S = 30.0
+LEASE_ADMISSION_POLL_S = 10.0
 _S3_TRANSIENT_FLAVORS = (
     "Timeout",
     "Connection refused",
@@ -83,9 +95,23 @@ class QueryError(RuntimeError):
         return any(flavor in b for flavor in _S3_TRANSIENT_FLAVORS)
 
     @property
+    def is_lease_admission_pause(self) -> bool:
+        """Write was not started because the mount lease cannot cover it yet.
+
+        Distinct from ``mount lease not held`` (#2431), which means the lease
+        is already gone. This pause clears when renewal is confirmed.
+        """
+        b = self.body or ""
+        if f"Code: {NETWORK_ERROR_CODE}." not in b:
+            return False
+        if "mount lease not held" in b:
+            return False
+        return any(needle in b for needle in _LEASE_ADMISSION_NEEDLES)
+
+    @property
     def is_node_down(self) -> bool:
         b = self.body or ""
-        if self.is_aborted:
+        if self.is_aborted or self.is_lease_admission_pause:
             return False
         return any(f"Code: {c}." in b for c in NODE_DOWN_CODES)
 
@@ -99,6 +125,36 @@ class QueryError(RuntimeError):
                 or "refusing to mutate ref shard" in b
             )
         return f"Code: {NETWORK_ERROR_CODE}." in b and "mount lease not held" in b
+
+
+def retry_lease_admission(
+    fn,
+    *,
+    budget_s=LEASE_ADMISSION_BUDGET_S,
+    poll_s=LEASE_ADMISSION_POLL_S,
+    sleep_fn=time.sleep,
+    monotonic=time.monotonic,
+):
+    """Re-issue a query while the server is waiting for mount-lease renewal.
+
+    Stops after one lease TTL measured from the first pause. A renewal that
+    lands inside that window returns the query result. A pause that is still
+    there at the deadline raises the same error.
+    """
+    started = None
+    while True:
+        try:
+            return fn()
+        except QueryError as e:
+            if not e.is_lease_admission_pause:
+                raise
+            now = monotonic()
+            if started is None:
+                started = now
+            remaining = budget_s - (now - started)
+            if remaining <= 0:
+                raise
+            sleep_fn(min(poll_s, remaining))
 
 
 def is_timeout(exc: BaseException) -> bool:
@@ -129,6 +185,31 @@ class HttpNode:
         return f"HttpNode({self.host}:{self.port})"
 
     def query(self, sql, timeout=None, settings=None):
+        # One wait lives here, not in retry_on_transport. Code 210 is also a
+        # node-down signal, and stacking the two would multiply the lease TTL
+        # by the caller's attempt count. A cut-off body is not that pause:
+        # re-issue it a few times, and do not re-issue INSERT (the server may
+        # already have committed the block).
+        def once():
+            return self._query_once(sql, timeout=timeout, settings=settings)
+
+        def with_cutoff_retry():
+            if sql.lstrip().upper().startswith("INSERT"):
+                return once()
+            last = None
+            for attempt in range(1, 5):
+                try:
+                    return once()
+                except (IncompleteRead, BadStatusLine) as e:
+                    last = e
+                    if attempt == 4:
+                        raise
+                    time.sleep(min(8.0, 0.5 * (2 ** (attempt - 1))))
+            raise last
+
+        return retry_lease_admission(with_cutoff_retry)
+
+    def _query_once(self, sql, timeout=None, settings=None):
         params = {"database": self.database}
         if settings:
             for k, v in settings.items():
@@ -174,6 +255,8 @@ def is_transport_error(exc: BaseException) -> bool:
             return is_transport_error(reason)
         return True
     if isinstance(exc, (ConnectionError, socket.timeout, TimeoutError)):
+        return True
+    if isinstance(exc, (IncompleteRead, BadStatusLine)):
         return True
     if isinstance(exc, OSError):
         return True

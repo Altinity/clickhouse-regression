@@ -4,13 +4,15 @@ import os
 
 from testflows.core import *
 
-from lts.steps.docker import reset_suite_results_dir
+from lts.steps.docker import reset_suite_results_dir, suite_results_dir
+from lts.steps.server_log import check_server_log, copy_server_logs
 
 from lts.superset.requirements.requirements import (
     SRS_101_Apache_Superset_ClickHouse_Integration_LTS_Testing,
     RQ_SRS_101_Superset_Environment,
 )
 from lts.superset.steps.environment import (
+    clickhouse_container,
     superset_environment,
     wait_for_superset,
     wait_for_selenium,
@@ -56,4 +58,9 @@ def feature(
     with And("Selenium Grid is ready"):
         wait_for_selenium()
 
-    Feature(run=load("lts.superset.tests.clickhouse_integration", "feature"))
+    try:
+        Feature(run=load("lts.superset.tests.clickhouse_integration", "feature"))
+    finally:
+        logs_dir = os.path.join(suite_results_dir("superset"), "logs")
+        copy_server_logs(container=clickhouse_container(self.context), logs_dir=logs_dir)
+        Scenario(test=check_server_log)(logs_dir=logs_dir)

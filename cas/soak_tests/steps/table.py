@@ -2,6 +2,8 @@ from testflows.core import *
 
 from helpers.common import getuid
 
+from cas.soak_tests.steps.card import drop_table_sql
+
 CLUSTER = "replicated_cluster"
 DATABASE = "ca_soak"
 
@@ -39,7 +41,7 @@ def soak_table(self, name=None, node=None):
     soak_database(node=node)
     short = name or f"t_{getuid()}"
     table = f"{DATABASE}.{short}"
-    node.query(f"DROP TABLE IF EXISTS {table} ON CLUSTER {CLUSTER} SYNC")
+    node.query(drop_table_sql(table, on_cluster=True))
     node.query(
         DDL_TEMPLATE.format(table=table, cluster=CLUSTER, zk_name=short)
     )
@@ -47,4 +49,4 @@ def soak_table(self, name=None, node=None):
         yield table
     finally:
         with Finally("drop the soak table"):
-            node.query(f"DROP TABLE IF EXISTS {table} ON CLUSTER {CLUSTER} SYNC")
+            node.query(drop_table_sql(table, on_cluster=True))

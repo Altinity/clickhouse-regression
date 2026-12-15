@@ -19,7 +19,7 @@ every ctest target, and each target is reported as one scenario directly under
 |---|---|
 | `configs/Dockerfile` | Cached build stage and runtime stage |
 | `configs/runner.sh` | Starts ClickHouse, runs ctest with JUnit output |
-| `configs/diff.patch` | Fixes to the driver's tests, including the parametrized suite's xfail patterns |
+| `configs/diff.patch` | Fixes to the driver's tests: the parametrized suite's xfail patterns, and `test.sh` failing on failed queries |
 | `feature.py` | Suite entry point: 28-target floor, SRS-100 requirements |
 | `requirements/requirements.md` | SRS-100; regenerate `requirements.py` from it |
 
@@ -51,6 +51,11 @@ python3 lts/regression.py --clickhouse docker://<image> --only "/lts/clickhouse-
   like `13.26` silently matches nothing. `diff.patch` fixes the patterns
   the driver project shipped.
 - **Start ClickHouse with `/entrypoint.sh`**, never `clickhouse server --daemon`.
+- **Keep `test.sh` failing on failed queries.** `isql` and `iusql` exit 0 when
+  a query fails, so the four `test.sh-*` targets passed with failed queries.
+  `diff.patch` makes `test.sh` collect each query whose output has
+  `[ISQL]ERROR` and exit 1 at the end with `FAILED QUERIES: <n>` and the
+  queries. The failure message ends with those lines, so xfails can match them.
 
 ## Changing the driver version
 
@@ -70,6 +75,24 @@ python3 lts/regression.py --clickhouse docker://<image> --only "/lts/clickhouse-
   failure;
   it shows as XFail inside the parametrized target. It fails the same way on
   25.8.
+
+- **`test.sh` used the removed `MergeTree(date, user_id, 8192)` syntax** for
+  `test.gamoraparams`, so its create, insert, two Tableau-style selects and
+  drop failed unseen. `diff.patch` replaces it with
+  `PARTITION BY toYYYYMM(date) ORDER BY user_id`, its meaning.
+- **`iusql` doesn't decode UTF-8**, so the `test.sh-iusql-*` targets fail one
+  query. Through `iusql`, `INSERT INTO test.fixedstring VALUES (...,
+  'абвгдеёжзийклмнопрстуфхцч')` fails with `TOO_LARGE_STRING_SIZE` for
+  `FixedString(100)`. `iusql` copies each input byte into one `SQLWCHAR`, so
+  each byte of a Cyrillic letter becomes a separate character and the 50-byte
+  string arrives as 150 bytes (`'аб'` is stored as
+  `EFBF90EFBEB0EFBF90EFBEB1`). It isn't the driver: through pyodbc the same
+  insert stores 50 bytes with both DSNs, and it fails the same way on upstream
+  ClickHouse. See
+  [unixODBC#114](https://github.com/lurcher/unixODBC/issues/114) and
+  [clickhouse-odbc#673](https://github.com/ClickHouse/clickhouse-odbc/issues/673).
+  Both `test.sh-iusql-dsn-*` targets are a scoped xfail in `lts/regression.py`
+  that applies only while it is the only failed query.
 
 ## Adding a check
 
@@ -129,6 +152,6 @@ Some changes to this suite need matching changes outside `lts/clickhouse_odbc/`:
 
 `lts/_instances/clickhouse_odbc/`: `junit.xml`, `logs/build.log`,
 `logs/test.log`, `logs/ctest-detailed.log` (full output of every target,
-including the parametrized TestFlows runs), `logs/clickhouse-server.log`.
+including the parametrized TestFlows runs), `logs/clickhouse-server.log`, `logs/clickhouse-server.err.log`, `logs/clickhouse-entrypoint.log`.
 
 [clickhouse-odbc]: https://github.com/ClickHouse/clickhouse-odbc

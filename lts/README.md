@@ -11,7 +11,7 @@ Runs integration tests for third-party tools against ClickHouse LTS builds.
 | `grafana/` | Altinity clickhouse-grafana plugin | Web UI | Active |
 | `clickhouse_driver/` | clickhouse-driver (Python, native protocol) | Tool's test suite | Active |
 | `clickhouse_sqlalchemy/` | clickhouse-sqlalchemy dialect | Tool's test suite | Active |
-| `clickhouse_jdbc/` | clickhouse-jdbc module of clickhouse-java | Tool's test suite | Active |
+| `clickhouse_jdbc/` | clickhouse-jdbc (V1) and jdbc-v2 (V2) modules of clickhouse-java | Tool's test suite | Active |
 | `dbeaver/` | JDBC driver bundled with DBeaver CE (DBeaver itself is not run) | Smoke checks | Active |
 | `dbeaver_ui/` | DBeaver CE itself, driven through its user interface | Desktop UI | Active |
 
@@ -72,7 +72,14 @@ The `--only` paths for the suites are `/lts/clickhouse-odbc/*`,
 `/lts/clickhouse-sqlalchemy/*`, `/lts/clickhouse-jdbc/*`, `/lts/dbeaver/*` and
 `/lts/dbeaver-ui/*`.
 
-Always pass `--clickhouse`. Without it the suites fall back to an old 25.8 image.
+`--clickhouse` also takes a binary or a package, as a path or URL, for example
+a build's `clickhouse-common-static_<version>_amd64.deb`. Its `clickhouse`
+binary replaces `/usr/bin/clickhouse` in a server image, by default
+`altinityinfra/clickhouse-server:0-26.3.13.10001.altinitytest` (choose another
+with `--base-os docker://<image>`), tagged
+`lts-clickhouse-server:0-<binary version>`. The configuration therefore comes
+from the base image. Without `--clickhouse` this is done with
+`/usr/bin/clickhouse` of the host.
 
 The ClickHouse version, which gates version-specific xfails and the Grafana
 version check, comes from `--clickhouse-version` or from the image tag
@@ -84,13 +91,15 @@ version check, comes from `--clickhouse-version` or from the image tag
 ### Common (from `helpers/argparser.argparser`)
 
 - `--clickhouse docker://<image>:<tag>` — ClickHouse Docker image to test
-  against. The `docker://` prefix is required for the orchestrator to forward
-  the image to each sub-suite.
+  against, or a ClickHouse binary or package (path or URL) that is put into a
+  server image (see above).
 - `--clickhouse-version <version>` — overrides the version taken from the
   image tag.
+- `--base-os docker://<image>` — the server image a binary or package is put
+  into.
 - The other common flags from `helpers/argparser.argparser` are accepted but
   ignored, because the LTS suites do not use the cluster helper: `--local`,
-  `--as-binary`, `--base-os`, `--keeper`, `--zookeeper-version`,
+  `--as-binary`, `--keeper`, `--zookeeper-version`,
   `--use-keeper`, `--stress`, `--collect-service-logs`, `--thread-fuzzer`,
   `--with-analyzer`, `--reuse-env` and `--cicd`. Service logs are always
   collected (see Output).
@@ -129,10 +138,10 @@ version check, comes from `--clickhouse-version` or from the image tag
 
 ### clickhouse-jdbc
 
-- `--jdbc-release <tag>` — clickhouse-java git tag (default `v0.9.9`). v0.9.0
+- `--jdbc-release <tag>` — clickhouse-java git tag (default `v0.11.2`). v0.9.0
   fails against 26.x servers (`Magic is not correct` while decompressing
   results), on both Altinity and `clickhouse/clickhouse-server` images; v0.9.9
-  passes.
+  passes there but fails one `DateTime64` test on 26.8; v0.11.2 passes.
 - `--jdbc-maven-args "<options>"` — extra options for `mvn verify`, for example
   to run one test class.
 
@@ -221,10 +230,15 @@ suite folder, for example `lts/_instances/clickhouse_odbc/`.
   `/lts/clickhouse-driver/tests/columns/test_datetime/DateTimeTimezonesTestCase/test_use_client_timezone`.
   The folder holds the JUnit XML (`junit.xml`, or `reports/` for
   clickhouse-jdbc) and the runner's `logs/build.log` and `logs/test.log`, plus
-  `logs/clickhouse-server.log` for the suites that run ClickHouse in the
-  runner and `logs/ctest-detailed.log` for clickhouse-odbc. Each suite fails if
-  fewer tests than its known count run, or if more are skipped than expected;
-  the thresholds are in each `feature.py`.
+  the server's `logs/clickhouse-server.log` and `logs/clickhouse-server.err.log`
+  for the suites that run ClickHouse in the runner and `logs/ctest-detailed.log`
+  for clickhouse-odbc. Each suite fails if fewer tests than its known count
+  run, or if more are skipped than expected; the thresholds are in each
+  `feature.py`.
+
+Every suite except clickhouse-jdbc ends with the scenario `clickhouse server
+log`, which fails if the server logged a crash (`<Fatal>`) or a
+`LOGICAL_ERROR`, or if its log was not collected.
 
 [DEBUGGING.md](DEBUGGING.md#4-read-the-artifacts) lists every file per suite.
 

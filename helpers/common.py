@@ -394,6 +394,20 @@ def check_is_fips_clickhouse_build(test):
     return "AWS-LC-FIPS" in openssl_ver
 
 
+def check_is_binary_build(test):
+    """Return True for a `*_binary` CI build (no ThinLTO, so compiled with -fPIC).
+
+    Use this instead of matching ``_binary`` in the binary path: CI downloads
+    the build to ``binaries/clickhouse``."""
+    node = getattr(test.context, "node", None) or current().context.node
+    output = node.query(
+        "SELECT value FROM system.build_options WHERE name = 'CXX_FLAGS' FORMAT TabSeparated",
+        no_checks=1,
+        steps=False,
+    ).output
+    return "-fPIC" in output
+
+
 def check_is_altinity_build(node=None):
     """
     Check if the build is from Altinity.
@@ -820,14 +834,20 @@ def restart_clickhouse_and_tail_log(
         node.stop_clickhouse(safe=False)
 
     with And("I get the current log size"):
-        cmd = node.cluster.command(None, f"stat -c %s {logs_dir}/clickhouse-server.log")
+        # Host-side `stat`: GNU/Linux uses -c %s, BSD/macOS uses -f %z
+        stat_fmt = "-f %z" if platform.system() == "Darwin" else "-c %s"
+        cmd = node.cluster.command(
+            None, f"stat {stat_fmt} {logs_dir}/clickhouse-server.log"
+        )
         logsize = cmd.output.split(" ")[0].strip()
 
     with And("I start ClickHouse back up"):
         node.start_clickhouse(user=user, wait_healthy=wait_healthy)
 
     with And("I detect if the log file was rotated during restart"):
-        cmd = node.cluster.command(None, f"stat -c %s {logs_dir}/clickhouse-server.log")
+        cmd = node.cluster.command(
+            None, f"stat {stat_fmt} {logs_dir}/clickhouse-server.log"
+        )
         current_logsize = cmd.output.split(" ")[0].strip()
         rotated = int(current_logsize) < int(logsize)
 

@@ -52,6 +52,22 @@ def _coerce(default, raw: str):
     return raw
 
 
+def parse_param_overrides(items) -> dict:
+    """``["blob_mib=5120", "payload_mib=8"]`` -> ``{"blob_mib": "5120", "payload_mib": "8"}``.
+
+    Values stay strings; ``Scenario.resolve_params`` coerces them to the type of the card's
+    default. Applies to every card that has that key, and is added as-is to one that does not.
+    """
+    out = {}
+    for item in items or ():
+        key, sep, value = str(item).partition("=")
+        key = key.strip()
+        if not sep or not key:
+            raise ValueError(f"--scenario-param expects KEY=VALUE, got {item!r}")
+        out[key] = value.strip()
+    return out
+
+
 class Scenario:
     name: str = "S00"
     title: str = "base"
