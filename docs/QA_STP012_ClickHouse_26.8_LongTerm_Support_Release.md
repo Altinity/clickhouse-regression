@@ -92,6 +92,7 @@
     * 6.5 [Compatibility With Operation on Kubernetes](#compatibility-with-operation-on-kubernetes)
         * 6.5.1 [Kubernetes `clickhouse-operator`](#kubernetes-clickhouse-operator)
         * 6.5.2 [Altinity.Cloud](#altinitycloud)
+        * 6.5.3 [Terraform](#terraform)
     * 6.6 [Production Cluster Operation](#production-cluster-operation)
     * 6.7 [Upgrade and Downgrade](#upgrade-and-downgrade)
         * 6.7.1 [Upgrade](#upgrade)
@@ -201,6 +202,7 @@ Build report: https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.3.13.10
 | Backup `clickhouse-backup` | [Pass](#backup-clickhouse-backup) | |
 | Kubernetes `clickhouse-operator` | [Pass](#kubernetes-clickhouse-operator) | Tests run: 132 scenarios, 127 OK, 5 Skip. 6 XFail steps |
 | Altinity.Cloud | [Pass](#altinitycloud) | |
+| Terraform | [*Pass](#terraform) | 38 scenarios: 35 OK, 1 Fail (flaky), 2 Skip |
 | Production Cluster Operation | [Pass](#production-cluster-operation) | |
 | Upgrade And Downgrade | [Pass](#upgrade-and-downgrade) | |
 | Grafana | [Pass](#grafana) | |
@@ -927,6 +929,29 @@ Results:
 * https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/acm-launch-and-upgrade/launch_with_26.8.57.10001.altinitytest/
 
 Compatibility with Altinity.Cloud.
+
+#### Terraform
+
+Provider: altinity/altinitycloud 0.9.0
+
+Command:
+```
+python ./terraform/run/aws.py --feature "byoc_clickhouse.clusters" --env-name autotest-aws-byoc-regression-kp --test-to-end --pause-on-fail "*" --log raw.log
+```
+
+Results: 
+* https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/terraform/
+
+Run summary (2026-12-15, 3h 3m, AWS BYOC, TestFlows 2.0.240813.1212956): 1 module, 1 feature (1 failed). Scenarios: 38 total, 35 OK, 1 Fail, 2 Skip. Examples: 5 OK. Steps: 939 total, 937 OK, 2 Fail.
+
+Known fail (flaky):
+* `/aws/clusters/cluster extra disks can be added`. The CHI of the cluster was not applied as configured within 900s.
+
+Skipped scenarios:
+* `/aws/clusters/cluster image can be changed`
+* `/aws/clusters/cluster can be removed`
+
+Compatibility with the Altinity.Cloud Terraform provider on a BYOC cluster.
 
 ### Production Cluster Operation
 
