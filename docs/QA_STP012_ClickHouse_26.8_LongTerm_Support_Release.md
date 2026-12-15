@@ -199,7 +199,7 @@ Build report: https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.3.13.10
 | Java `clickhouse-jdbc` | [Pass](#java-clickhouse-jdbc) | Tests run: 3164, Failures: 0, Errors: 0, Skipped: 21 |
 | Java `clickhouse-jdbc` (DBeaver) | [*Pass](#java-clickhouse-jdbc) | DBeaver 26.2.1. Known fail: `JSON` values not shown as JSON, [dbeaver/dbeaver#43188](https://github.com/dbeaver/dbeaver/issues/43188), fixed in DBeaver 26.3.1 |
 | Backup `clickhouse-backup` | [Pass](#backup-clickhouse-backup) | |
-| Kubernetes `clickhouse-operator` | [Pass](#kubernetes-clickhouse-operator) | Tests run: 111, 6 XFail|
+| Kubernetes `clickhouse-operator` | [Pass](#kubernetes-clickhouse-operator) | Tests run: 132 scenarios, 127 OK, 5 Skip. 6 XFail steps |
 | Altinity.Cloud | [Pass](#altinitycloud) | |
 | Production Cluster Operation | [Pass](#production-cluster-operation) | |
 | Upgrade And Downgrade | [Pass](#upgrade-and-downgrade) | |
@@ -901,11 +901,23 @@ Compatibility with the [clickhouse-backup](https://github.com/altinity/clickhous
 
 #### Kubernetes `clickhouse-operator`
 
+Note:
+the build tag used for the run: altinityinfra/clickhouse-server:0-26.8.54.10001.altinitytest
+
 clickhouse-operator version: 
-* 0.27.2
+* 0.27.4 (official Altinity/clickhouse-operator repo, latest at the time of the run)
 
 Results: 
-* [https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/clickhouse-operator/](https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.3.13-lts/clickhouse-operator/)
+* [https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/clickhouse-operator/](https://altinity-internal-test-reports.s3.amazonaws.com/index.html#reports/26.8.54-lts/clickhouse-operator/)
+
+Run summary (2026-12-10, 3h 11m, TestFlows, keeper_type=zookeeper, fips140_mode=only): 97.8% OK. Scenarios: 132 total, 127 OK, 5 Skip. Checks: 89 OK. Steps: 11183 total, 11087 OK, 90 Skip, 6 XFail.
+
+Skipped scenarios:
+* test_010013_1. Automatic schema propagation for shards
+* test_010016_1. Test XML injection using unescaped settings
+* test_010032. Test rolling update logic
+* test_010051. Test ClickHouse metrics exclusion
+* test_010064. Test CHK watch triggers CHI reconcile on keeper resource update
 
 Compatibility with [clickhouse-operator](https://github.com/altinity/clickhouse-operator).
 
