@@ -9,7 +9,7 @@ Example:
         python3 cicd-trigger.py --suite example
 
     Run example test suite on ARM:
-        python3 cicd-trigger.py --suite example --arch arm
+        python3 cicd-trigger.py --suite example --arch arm64
 
     Run with debug output:
         python3 cicd-trigger.py --suite example --debug
@@ -36,7 +36,7 @@ DEFAULTS = {
     "flags": "--use-keeper --with-analyzer",
     "suite": "all",
     "output_format": "classic",
-    "artifacts": "internal",
+    "artifacts": "hetzner",
     "branch": "main",
     "arch": "x86",
 }
@@ -81,20 +81,30 @@ CHOICES = {
         "progress",
         "raw",
     ],
-    "artifact_locations": ["internal"],
+    "artifact_locations": ["hetzner"],
     "suites": [
         "all",
         "all_aws",
         "all_gcs",
+        "all_hetzner",
         "aes_encryption",
         "aggregate_functions",
+        "aggregate_functions_cas",
+        "aggregate_functions_cas_s3_cache",
         "atomic_insert",
+        "atomic_insert_cas",
+        "atomic_insert_cas_s3_cache",
         "alter_all",
         "alter_replace_partition",
         "alter_attach_partition",
         "alter_move_partition",
+        "alter_cas",
+        "alter_cas_s3_cache",
         "attach",
         "base_58",
+        "cas",
+        "cas_all",
+        "cas_s3_cache",
         "benchmark_all",
         "benchmark_aws",
         "benchmark_gcs",
@@ -107,6 +117,8 @@ CHOICES = {
         "disk_level_encryption",
         "dns",
         "engines",
+        "engines_cas",
+        "engines_cas_s3_cache",
         "example",
         "extended_precision_data_types",
         "functions",
@@ -117,6 +129,8 @@ CHOICES = {
         "key_value",
         "ldap",
         "lightweight_delete",
+        "lightweight_delete_cas",
+        "lightweight_delete_cas_s3_cache",
         "memory",
         "oauth",
         "parquet_all",
@@ -138,6 +152,8 @@ CHOICES = {
         "export_part",
         "export_partition",
         "selects",
+        "selects_cas",
+        "selects_cas_s3_cache",
         "session_timezone",
         "settings",
         "ssl_server",
@@ -169,7 +185,7 @@ class Action:
 
     def __exit__(self, exc_type, exc_value, exc_traceback):
         if exc_value is not None:
-            print(f"{timestamp()} \u274c Error", BaseException)
+            print(f"{timestamp()} \u274c Error: {exc_value!r}")
             if self.debug:
                 raise
             sys.exit(1)
@@ -227,9 +243,12 @@ def create_parser():
     parser.add_argument(
         "-s",
         "--suite",
-        choices=CHOICES["suites"],
         default=DEFAULTS["suite"],
-        help=f"Choose specific suite to run, default: '{DEFAULTS['suite']}'",
+        help=(
+            f"Choose specific suite to run, default: '{DEFAULTS['suite']}'. "
+            "The workflow on --branch decides which suites exist, so other "
+            "names are passed through. Known suites: " + ", ".join(CHOICES["suites"])
+        ),
     )
     parser.add_argument(
         "-o",
@@ -283,8 +302,8 @@ def create_parser():
     return parser
 
 
-def get_workflow_id(headers, arch):
-    """Get workflow ID for the specified architecture."""
+def get_workflow_id(headers):
+    """Get the ID of the regression workflow, which takes the architecture as an input."""
     response = requests.get(
         f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/actions/workflows",
         headers=headers,
@@ -292,11 +311,7 @@ def get_workflow_id(headers, arch):
     response.raise_for_status()
     workflows = response.json()["workflows"]
 
-    workflow_path = (
-        ".github/workflows/run-regression.yml"
-        if arch == "x86"
-        else ".github/workflows/run-arm-regression.yml"
-    )
+    workflow_path = ".github/workflows/run-regression.yml"
     try:
         workflow = next(w for w in workflows if w["path"] == workflow_path)
         print(f"   found workflow: {workflow['name']} ({workflow_path})")
@@ -311,7 +326,7 @@ def get_workflow_id(headers, arch):
 
 def prepare_inputs(args):
     """Prepare workflow inputs from command line arguments."""
-    inputs = {}
+    inputs = {"arch": args.arch}
     if args.package:
         assert args.package.startswith("docker://") or args.package.startswith(
             "https://"
@@ -337,44 +352,54 @@ def prepare_inputs(args):
     return inputs
 
 
-def wait_for_workflow(headers, branch):
-    """Wait for workflow to complete and check its status."""
+def find_dispatched_run(headers, workflow_id, branch, since, timeout=60):
+    """Return the workflow_dispatch run on ``branch`` created at or after ``since``."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        response = requests.get(
+            f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/actions/workflows/{workflow_id}/runs",
+            headers=headers,
+            params={
+                "branch": branch,
+                "event": "workflow_dispatch",
+                "created": f">={since}",
+            },
+        )
+        response.raise_for_status()
+        runs = response.json()["workflow_runs"]
+        if runs:
+            return min(runs, key=lambda run: run["created_at"])
+        time.sleep(3)
+    return None
+
+
+def wait_for_workflow(headers, run):
+    """Wait for ``run`` to complete and check its conclusion."""
+    url = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/actions/runs/{run['id']}"
     i = 1
     sys.stdout.write(f"{timestamp()}    {PROGRESS}")
     sys.stdout.flush()
 
     try:
         while True:
-            response = requests.get(
-                f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/actions/runs",
-                headers=headers,
-                params={"branch": branch, "status": "in_progress"},
-            )
+            response = requests.get(url, headers=headers)
             response.raise_for_status()
-            runs = response.json()["workflow_runs"]
+            run = response.json()
 
-            if not runs:
+            if run["status"] == "completed":
                 break
 
             if i > 1 and i % 40 == 0:
                 sys.stdout.write(f"\n{timestamp()}    ")
             sys.stdout.write(PROGRESS)
             sys.stdout.flush()
-            time.sleep(1)
+            time.sleep(10)
             i += 1
     finally:
         sys.stdout.write("\n")
 
-    # Check final status
-    response = requests.get(
-        f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/actions/runs",
-        headers=headers,
-        params={"branch": branch, "status": "completed"},
-    )
-    response.raise_for_status()
-    runs = response.json()["workflow_runs"]
-    if runs and runs[0]["conclusion"] != "success":
-        print(f"Error: Workflow completed with status: {runs[0]['conclusion']}")
+    if run["conclusion"] != "success":
+        print(f"Error: Workflow completed with status: {run['conclusion']}")
         sys.exit(1)
 
 
@@ -433,7 +458,7 @@ def trigger():
         return
 
     with Action("Get workflow ID"):
-        workflow_id = get_workflow_id(headers, args.arch)
+        workflow_id = get_workflow_id(headers)
 
     with Action("Trigger workflow"):
         inputs = prepare_inputs(args)
@@ -446,6 +471,9 @@ def trigger():
             for k, v in inputs.items():
                 print(f"    {k}: {v}")
 
+        since = datetime.datetime.now(datetime.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
         try:
             payload = {"ref": args.branch, "inputs": inputs}
             if args.debug:
@@ -484,23 +512,23 @@ def trigger():
                 print(f"Response text: {e.response.text}")
             sys.exit(1)
 
-        log_path = (
-            "altinity-internal-test-reports"
-            if args.artifacts == "internal"
-            else "altinity-test-reports"
-        )
         print(
-            f"   Workflow triggered on branch {args.branch} for {args.arch} architecture\n"
-            f"   \u2728 https://github.com/{REPO_OWNER}/{REPO_NAME}/actions \u2728"
+            f"   Workflow triggered on branch {args.branch} for {args.arch} architecture"
         )
         print("\n".join(f"   {k}: {v}" for k, v in inputs.items()))
-        print(
-            f"   Job logs will be located in https://{log_path}.s3.amazonaws.com/index.html#clickhouse/{inputs['version']}/testflows/ after the run is complete"
-        )
 
-    if args.wait:
+    with Action("Find the workflow run"):
+        run = find_dispatched_run(headers, workflow_id, args.branch, since)
+        if run is None:
+            print(
+                f"   run not found yet, see https://github.com/{REPO_OWNER}/{REPO_NAME}/actions"
+            )
+        else:
+            print(f"   \u2728 {run['html_url']} \u2728")
+
+    if args.wait and run is not None:
         with Action("Wait for workflow to finish"):
-            wait_for_workflow(headers, args.branch)
+            wait_for_workflow(headers, run)
 
 
 if __name__ == "__main__":
