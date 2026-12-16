@@ -415,7 +415,10 @@ def per_query_absence_reason(cluster, names):
 
 def counter_values(cluster, delta, names):
     """``{name: delta value}`` for observations; a counter the servers do not have
-    maps to a "not counted" text instead of a zero."""
+    maps to a "not counted" text, and every counter of a window with a node that
+    did not answer to a "not read" text, instead of a zero."""
+    if isinstance(delta, compat.UnmeasuredCounters):
+        return {name: str(delta) for name in names}
     out = {}
     for name in names:
         reason = removed_event_reason(cluster, name)

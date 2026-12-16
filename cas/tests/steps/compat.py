@@ -986,20 +986,25 @@ class CountersUnavailable(Exception):
     """A counter was read from a node whose counters could not be read."""
 
 
-class UnmeasuredCounters(dict):
+class UnmeasuredCounters:
     """Counters of a node that did not answer, or a delta or total that uses them.
 
     Every read raises ``CountersUnavailable``, so a gap is never read as zero.
+    Not a ``dict``: a report that stores one prints ``str()``, the reason,
+    instead of an empty mapping.
     """
 
     def __init__(self, reason):
-        super().__init__()
         self.reason = reason
 
     def _refuse(self, *args, **kwargs):
         raise CountersUnavailable(f"counters not read: {self.reason}")
 
-    __getitem__ = get = __contains__ = __iter__ = __len__ = keys = values = items = _refuse
+    __getitem__ = get = __contains__ = __iter__ = __len__ = __bool__ = _refuse
+    keys = values = items = _refuse
+
+    def __str__(self):
+        return f"not read: {self.reason}"
 
     def __repr__(self):
         return f"UnmeasuredCounters({self.reason!r})"

@@ -648,12 +648,17 @@ class S14(Scenario):
                            f"BlobList={startup_counters['CASBlobList']}",
                            "pass"))
         # A startup that LISTs all blobs would defeat the design; flag it (informational verdict).
-        result.add(Verdict.check(
-            "startup does not list all blobs", "CASBlobList stays bounded (not O(blobs))",
-            startup_counters["CASBlobList"],
-            startup_counters["CASBlobList"] <= max(16, len(measured_tables)),
-            "" if startup_counters["CASBlobList"] <= max(16, len(measured_tables)) else
-            "startup issued many CASBlobList ops — investigate whether attach scans the blob prefix"))
+        if not isinstance(startup_counters["CASBlobList"], int):
+            result.add(Verdict.inconclusive(
+                "startup does not list all blobs", "CASBlobList stays bounded (not O(blobs))",
+                startup_counters["CASBlobList"]))
+        else:
+            result.add(Verdict.check(
+                "startup does not list all blobs", "CASBlobList stays bounded (not O(blobs))",
+                startup_counters["CASBlobList"],
+                startup_counters["CASBlobList"] <= max(16, len(measured_tables)),
+                "" if startup_counters["CASBlobList"] <= max(16, len(measured_tables)) else
+                "startup issued many CASBlobList ops — investigate whether attach scans the blob prefix"))
 
         # MemoryResident after restart vs before (must not scale with total blob count).
         post_mem = observe.cluster_memory(cl)

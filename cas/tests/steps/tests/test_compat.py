@@ -301,6 +301,19 @@ class RequestCells(unittest.TestCase):
             with self.assertRaisesRegex(compat.CountersUnavailable, "ch2: connection refused"):
                 read()
 
+    def test_a_report_of_unmeasured_counters_shows_the_reason(self):
+        import dataclasses
+        import json
+
+        @dataclasses.dataclass
+        class Report:
+            observations: dict
+
+        gap = compat.UnmeasuredCounters("ch2: connection refused")
+        stored = dataclasses.asdict(Report({"counters_total": gap}))
+        text = json.dumps(stored, default=str)
+        self.assertIn("not read: ch2: connection refused", text)
+
     def test_missing_cell_is_zero(self):
         cells = compat.parse_request_cells(self.CELLS)
         self.assertEqual(

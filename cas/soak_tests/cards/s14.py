@@ -177,14 +177,23 @@ class S14(Scenario):
                 "pass",
             )
         )
-        result.add(
-            Verdict.check(
-                "startup does not list all blobs",
-                "CASBlobList stays bounded (not O(blobs))",
-                startup_counters["CASBlobList"],
-                startup_counters["CASBlobList"] <= max(16, len(measured_tables)),
+        if not isinstance(startup_counters["CASBlobList"], int):
+            result.add(
+                Verdict.inconclusive(
+                    "startup does not list all blobs",
+                    "CASBlobList stays bounded (not O(blobs))",
+                    startup_counters["CASBlobList"],
+                )
             )
-        )
+        else:
+            result.add(
+                Verdict.check(
+                    "startup does not list all blobs",
+                    "CASBlobList stays bounded (not O(blobs))",
+                    startup_counters["CASBlobList"],
+                    startup_counters["CASBlobList"] <= max(16, len(measured_tables)),
+                )
+            )
         unknown_disk_warns = 0
         for node in cl.nodes():
             try:

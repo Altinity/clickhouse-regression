@@ -290,6 +290,19 @@ def gc_log_rows_old_server(self):
     assert rows[0]["outcome"] == "Error", error(rows)
 
 
+@TestScenario
+@Name("counter values of a window with a node down say not read")
+def counter_values_of_unmeasured_window(self):
+    fresh_shapes()
+    cluster = FakeCluster(FakeHttpNode("ch1", compat.OLD, []))
+    gap = compat.UnmeasuredCounters("ch2: connection refused")
+    values = C.counter_values(cluster, gap, ("CASRootList", "CASBlobList"))
+    assert values == {
+        "CASRootList": "not read: ch2: connection refused",
+        "CASBlobList": "not read: ch2: connection refused",
+    }, error(values)
+
+
 @TestFeature
 @Name("names")
 def feature(self):

@@ -200,8 +200,10 @@ def _rates_from_counters(ev: dict) -> dict:
 def s3_error_rates(node) -> dict:
     """Cumulative S3 read/write error rates for one node (containers are recreated per scenario, so
     cumulative ~= per-run). The 2026-07-05 campaign ran with 10-20% read-error rates (RustFS
-    timeouts under load) that were invisible in every verdict table — surface them in each report."""
-    return _rates_from_counters(events_snapshot(node))
+    timeouts under load) that were invisible in every verdict table — surface them in each report.
+    A node that did not answer gives None rates."""
+    snap = events_snapshot(node)
+    return _rates_from_counters({} if isinstance(snap, compat.UnmeasuredCounters) else snap)
 
 
 # ---------------------------------------------------------------------------

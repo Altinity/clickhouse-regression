@@ -266,3 +266,60 @@ def test_s42_reads_its_counters_by_the_server_name():
     assert values["CASRefNeedsRecovery"] == 1
     assert values["QueryMemoryLimitExceeded"] == 0
     assert "CASRefAppendDefiniteFailure" not in values
+
+
+def test_s3_error_rates_of_a_node_that_went_away_are_not_read():
+    rates = observe.s3_error_rates(DownNode(compat.OLD, {}, container="ch2"))
+    assert rates == {"read_errors": None, "read_requests": None, "write_errors": None,
+                     "write_requests": None, "read_error_rate": None, "write_error_rate": None}
+
+
+def test_counter_values_of_a_window_with_a_node_down_say_not_read():
+    from scenarios.cards import _common
+
+    gap = compat.UnmeasuredCounters("ch2: connection refused")
+    values = _common.counter_values(Cluster(Node(compat.OLD, {})), gap, ("CASRootList", "CASBlobList"))
+    assert values == {"CASRootList": "not read: ch2: connection refused",
+                      "CASBlobList": "not read: ch2: connection refused"}
+
+
+def test_end_checkpoint_with_a_node_down_reaches_the_common_assertions(monkeypatch):
+    from scenarios.framework import assertions as assertions_mod
+    from scenarios.framework import checkpoint, gc as gc_mod, lifecycle
+
+    monkeypatch.setattr(lifecycle, "fsck_container", lambda: "fsck")
+    monkeypatch.setattr(lifecycle, "quiesce_cluster", lambda *a, **k: None)
+    monkeypatch.setattr(lifecycle, "settle_fsck", lambda *a, **k: None)
+    monkeypatch.setattr(lifecycle, "fsck_detail", lambda *a, **k: {"dangling": 0, "detail": []})
+    monkeypatch.setattr(lifecycle, "dryrun", lambda *a, **k: {"count": 0, "entries": []})
+    monkeypatch.setattr(gc_mod, "forced_gc_to_fixpoint", lambda *a, **k: (0, [0]))
+    monkeypatch.setattr(observe, "gc_log_all", lambda *a, **k: {"summary": {}})
+    monkeypatch.setattr(observe, "ca_event_counts_all", lambda *a, **k: {"bad_total": {}})
+    monkeypatch.setattr(observe, "pool_shape", lambda *a, **k: {})
+    monkeypatch.setattr(observe, "cluster_memory", lambda *a, **k: {})
+    monkeypatch.setattr(observe, "container_samples", lambda *a, **k: {})
+    monkeypatch.setattr(observe, "dump_standard_extracts", lambda *a, **k: None)
+    reached = []
+    monkeypatch.setattr(assertions_mod, "run_common_assertions", lambda *a, **k: reached.append(k))
+
+    class Ctx:
+        def log(self, msg):
+            pass
+
+        def write_json(self, name, data):
+            pass
+
+    up = Node(compat.OLD, {"system.events": "S3ReadRequestsCount\t10"}, container="ch1")
+    down = DownNode(compat.OLD, {}, container="ch2")
+    result = ScenarioResult("S38", "title", "P1", 1)
+    checkpoint.end_checkpoint(Ctx(), Cluster(up, down), result, [])
+    assert reached, "the end checkpoint stopped before its assertions"
+    assert result.observations["s3_error_rates"]["ch2"]["read_requests"] is None
+
+
+def test_a_report_with_unmeasured_counters_is_written(tmp_path):
+    result = ScenarioResult("S13", "title", "P1", 1)
+    result.observations["counters_total"] = compat.UnmeasuredCounters("ch2: connection refused")
+    assert "not read: ch2: connection refused" in result.to_markdown()
+    import json
+    assert "not read: ch2: connection refused" in json.dumps(result.to_json(), default=str)
