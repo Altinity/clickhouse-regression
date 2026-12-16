@@ -87,9 +87,16 @@ def blob_reuse_with_an_uncounted_term(self):
     fresh_shapes()
     new = FakeCluster(FakeHttpNode("new1", compat.NEW, []))
     assert C.blob_reuse(new, {"CASBlobPutDeduplicated": 1})[0] is True, error()
+    # CASBlobsReused bounds the avoided body puts: 0 proves none, a positive value proves nothing.
     reused, values = C.blob_reuse(new, {"CASBlobPut": 3})
-    assert reused is None, error(values)
+    assert reused is False, error(values)
     assert values["CASBlobBodyPutAvoided"].startswith("not counted"), error(values)
+    assert values[compat.BODY_PUTS_AVOIDED_AT_MOST] == 0, error(values)
+    bounded = {"CASBlobPut": 3, compat.BODY_PUTS_AVOIDED_AT_MOST: 2}
+    assert C.blob_reuse(new, bounded)[0] is None, error()
+    assert C.blob_reuse(old, compat.UnmeasuredCounters("ch2: x"))[0] is None, error()
+    measured = compat.UnmeasuredCounters("ch2: x", {"CASBlobPutDeduplicated": 1})
+    assert C.blob_reuse(old, measured)[0] is True, error()
 
 
 @TestScenario

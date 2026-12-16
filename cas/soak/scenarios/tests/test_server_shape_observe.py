@@ -373,8 +373,14 @@ def test_blob_reuse_is_unknown_when_only_an_uncounted_term_could_show_it():
     compat._shapes.clear()
     new = Cluster(Node(compat.NEW, {}))
     assert _common.blob_reuse(new, {"CASBlobPutDeduplicated": 1})[0] is True
+    # CASBlobsReused bounds the avoided body puts: 0 proves none, a positive value proves nothing.
     reused, values = _common.blob_reuse(new, {"CASBlobPut": 3})
-    assert reused is None
+    assert reused is False, values
     assert values["CASBlobBodyPutAvoided"].startswith("not counted: CASBlobBodyPutAvoided")
+    assert values[compat.BODY_PUTS_AVOIDED_AT_MOST] == 0
+    assert _common.blob_reuse(new, {"CASBlobPut": 3, compat.BODY_PUTS_AVOIDED_AT_MOST: 2})[0] is None
     gap = compat.UnmeasuredCounters("ch2: x")
     assert _common.blob_reuse(old, gap)[0] is None
+    # What the nodes that answered measured still shows reuse.
+    measured = compat.UnmeasuredCounters("ch2: x", {"CASBlobPutDeduplicated": 1})
+    assert _common.blob_reuse(old, measured)[0] is True

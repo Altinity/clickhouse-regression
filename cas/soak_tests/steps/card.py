@@ -263,14 +263,17 @@ REUSE_TERMS = ("CASBlobBodyPutAvoided", "CASBlobPutDeduplicated")
 def blob_reuse(cluster, delta, terms=REUSE_TERMS):
     """``(reused, values)``: whether a write reused stored blob bodies, by ``terms``.
 
-    ``reused`` is True when a counted term grew, False when every term was counted and
-    none grew, and None otherwise: a term that was not counted may be the one that grew.
+    ``reused`` is True when a term grew on the nodes that answered, False when every term,
+    or its upper bound (``compat.UPPER_BOUNDS``), was read as 0, and None otherwise.
     """
     values = counter_values(cluster, delta, terms)
-    counted = [v for v in values.values() if isinstance(v, int)]
-    if any(v > 0 for v in counted):
+    if any(compat.lower_bound(delta, term) > 0 for term in terms):
         return True, values
-    return (False if len(counted) == len(values) else None), values
+    counted = [
+        values[term] if isinstance(values[term], int) else values.get(compat.UPPER_BOUNDS.get(term))
+        for term in terms
+    ]
+    return (False if all(v == 0 for v in counted) else None), values
 
 
 def idle_round(values):
@@ -440,8 +443,9 @@ def counter_values(cluster, delta, names):
     for name in names:
         reason = removed_event_reason(cluster, name)
         out[name] = f"not counted: {reason}" if reason else int(delta.get(name, 0))
-        if reason and name == "CASGCDelete":
-            out[compat.GC_DELETES_AT_MOST] = int(delta.get(compat.GC_DELETES_AT_MOST, 0))
+        if reason and name in compat.UPPER_BOUNDS:
+            bound = compat.UPPER_BOUNDS[name]
+            out[bound] = int(delta.get(bound, 0))
     return out
 
 
