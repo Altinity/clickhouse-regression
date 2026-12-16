@@ -129,13 +129,16 @@ def test_cas_log_counts_of_a_new_server_use_the_old_types():
     node = Node(compat.NEW, {"FROM system.cas_log": (
         "BlobWrite\tOk\t\t5\n"
         "ManifestRead\tFailed\tObjectAbsent\t2\n"
+        "ManifestRead\tFailed\tManifestNamespaceMismatch\t1\n"
+        "BlobHeaderValidate\tFailed\tVersionUnrecognized\t1\n"
         "RefRepoint\tOk\t\t1")})
     counts = observe.ca_event_counts(node)
-    assert counts["by_event_type"] == {"blob_put": 5, "read_missing": 2}
-    assert counts["rows"] == 8
-    assert counts["bad"] == {"read_missing": 2}
-    assert "corrupt_decode" in counts["unmapped_bad"]
+    assert counts["by_event_type"] == {"blob_put": 5, "read_missing": 2, "corrupt_decode": 2}
+    assert counts["rows"] == 10
+    assert counts["bad"] == {"read_missing": 2, "corrupt_decode": 2}
+    assert "snap_journal_incoherent" in counts["unmapped_bad"]
     assert "read_missing" not in counts["unmapped_bad"]
+    assert "corrupt_decode" not in counts["unmapped_bad"]
 
 
 def test_cas_log_counts_of_an_old_server_have_no_unmapped_types():
@@ -152,7 +155,9 @@ def test_event_audit_skips_the_bad_types_a_new_server_cannot_count():
     assertions.assert_event_audit(result, events)
     skipped = [v for v in result.verdicts if v.status == SKIPPED]
     assert len(skipped) == 1
-    assert "corrupt_decode" in skipped[0].name and "corrupt_decode" in skipped[0].note
+    assert "snap_journal_incoherent" in skipped[0].name
+    assert "snap_journal_incoherent" in skipped[0].note
+    assert "corrupt_decode" not in skipped[0].name
     assert any(v.name == "event audit (no bad rows)" and v.status == "pass" for v in result.verdicts)
 
 

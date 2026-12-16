@@ -204,11 +204,13 @@ def cas_log_counts_new_server(self):
     assert counts["bad_total"] == {"read_missing": 2}, error()
     assert counts["rows_total"] == 9, error()
     assert O.event_total(counts, "blob_put") == 3, error()
-    assert "corrupt_decode" in counts["unmapped_bad"], error()
+    assert "corrupt_decode" not in counts["unmapped_bad"], error()
+    assert "snap_journal_incoherent" in counts["unmapped_bad"], error()
     result = ScenarioResult(scenario="S99", title="t", priority="P0", seed=1)
     O.skip_unmapped_bad_types(result, counts, "no bad CA-log events")
     assert result.verdicts[-1].status == SKIPPED, error()
-    assert "corrupt_decode" in result.verdicts[-1].name, error()
+    assert "snap_journal_incoherent" in result.verdicts[-1].name, error()
+    assert "corrupt_decode" not in result.verdicts[-1].name, error()
 
 
 @TestScenario

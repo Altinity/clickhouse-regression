@@ -466,6 +466,11 @@ CAS_LOG_TYPES = {
     ),
     ("precommit_reclaim", None): (CasLogRow("PrecommitRemove", "Ok", "WriterSuperseded"),),
     ("read_missing", None): (CasLogRow("ManifestRead", "Failed", "ObjectAbsent"),),
+    ("corrupt_decode", None): (
+        CasLogRow("BlobHeaderValidate", "Failed", None),
+        CasLogRow("ManifestRead", "Failed", "ManifestIdMismatch"),
+        CasLogRow("ManifestRead", "Failed", "ManifestNamespaceMismatch"),
+    ),
     ("watermark_renew", "recovered"): (CasLogRow("MountLeaseRenew", "Ok", None),),
     ("watermark_renew", "failed"): (
         CasLogRow("MountLeaseRenew", "Failed", None),
@@ -475,8 +480,6 @@ CAS_LOG_TYPES = {
 
 # Old event types that the suites read and that have no single successor.
 CAS_LOG_UNMAPPED = {
-    "corrupt_decode": "corrupt_decode is split into ManifestRead and BlobHeaderValidate "
-    "rows that also record other occurrences",
     "gc_recheck_verdict": "gc_recheck_verdict is split into BlobDelete, BlobSpare and "
     "BlobDeleteSchedule rows",
     "gc_lease_acquire": "gc_lease_acquire has no successor and no build wrote it",

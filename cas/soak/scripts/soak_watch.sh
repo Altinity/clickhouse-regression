@@ -52,7 +52,8 @@ if [ "$(q1 "SELECT count() FROM system.tables WHERE database = 'system' AND name
   echo "blob_delete so far: $(q1 "SELECT countIf(event_type = 'BlobDelete' AND status IN ('Ok', 'Conflict')) FROM system.cas_log FORMAT TSV")"
   echo "read_missing: $(q1 "SELECT countIf(event_type = 'ManifestRead' AND status = 'Failed' AND reason = 'ObjectAbsent') FROM system.cas_log FORMAT TSV")"
   echo "B171 precommit (precommit/removed/reclaim): $(q1 "SELECT countIf(event_type = 'PrecommitAdd'), countIf(event_type = 'PrecommitRemove' AND ((status = 'Ok' AND reason = '') OR status = 'Skipped')), countIf(event_type = 'PrecommitRemove' AND status = 'Ok' AND reason = 'WriterSuperseded') FROM system.cas_log FORMAT TSV")"
-  echo "not counted on this server: tree_delete, root_remove, tree_strip, gc_retire_decision, fail_closed, snap_journal_incoherent, corrupt_decode, the frozen-reason reclaim signature"
+  echo "corrupt_decode: $(q1 "SELECT countIf((event_type = 'BlobHeaderValidate' AND status = 'Failed') OR (event_type = 'ManifestRead' AND status = 'Failed' AND reason IN ('ManifestIdMismatch', 'ManifestNamespaceMismatch'))) FROM system.cas_log FORMAT TSV")"
+  echo "not counted on this server: tree_delete, root_remove, tree_strip, gc_retire_decision, fail_closed, snap_journal_incoherent, the frozen-reason reclaim signature"
 else
   echo "reclaim-so-far (del/root_rm/strip/retire): $(q1 "SELECT countIf(event_type IN ('blob_delete','tree_delete')), countIf(event_type='root_remove'), countIf(event_type='tree_strip'), countIf(event_type='gc_retire_decision') FROM system.cas_log FORMAT TSV")"
   echo "anomalies (fail_closed/incoherent/corrupt/read_missing): $(q1 "SELECT countIf(event_type='fail_closed'), countIf(event_type='snap_journal_incoherent'), countIf(event_type='corrupt_decode'), countIf(event_type='read_missing') FROM system.cas_log FORMAT TSV")"

@@ -404,8 +404,19 @@ class CasLog(unittest.TestCase):
         )
 
     def test_type_without_a_successor_fails_naming_it(self):
-        with self.assertRaisesRegex(AssertionError, "corrupt_decode is split"):
-            compat.cas_log_condition(NEW, "corrupt_decode")
+        with self.assertRaisesRegex(AssertionError, "gc_recheck_verdict is split"):
+            compat.cas_log_condition(NEW, "gc_recheck_verdict")
+
+    def test_corrupt_decode_rows_of_a_new_server(self):
+        # Old servers wrote corrupt_decode for an undecodable blob header and for
+        # a manifest whose id or namespace did not match its ref.
+        self.assertEqual(
+            compat.cas_log_condition(NEW, "corrupt_decode"),
+            "((event_type = 'BlobHeaderValidate' AND status = 'Failed')"
+            " OR (event_type = 'ManifestRead' AND status = 'Failed' AND reason = 'ManifestIdMismatch')"
+            " OR (event_type = 'ManifestRead' AND status = 'Failed'"
+            " AND reason = 'ManifestNamespaceMismatch'))",
+        )
 
     def test_counts_of_a_new_server_use_old_types(self):
         text = (

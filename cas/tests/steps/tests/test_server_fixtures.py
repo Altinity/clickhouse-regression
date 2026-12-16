@@ -68,5 +68,23 @@ class ProfileEventFixtures(unittest.TestCase):
         self.assertEqual(unknown, {})
 
 
+class CasLogFixtures(unittest.TestCase):
+    log = fixture("cas_log")
+
+    def test_successor_rows_use_new_values(self):
+        for (old_type, _), rows in compat.CAS_LOG_TYPES.items():
+            self.assertIn(old_type, self.log["old_event_types"])
+            for row in rows:
+                self.assertIn(row.event_type, self.log["new_event_types"], row)
+                if row.status is not None:
+                    self.assertIn(row.status, self.log["new_statuses"], row)
+                if row.reason is not None:
+                    self.assertIn(row.reason, self.log["new_reasons"], row)
+
+    def test_unmapped_types_are_old_types(self):
+        for old_type in compat.CAS_LOG_UNMAPPED:
+            self.assertIn(old_type, self.log["old_event_types"])
+
+
 if __name__ == "__main__":
     unittest.main()
