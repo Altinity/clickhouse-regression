@@ -28,7 +28,8 @@ from cas.soak_tests.steps.http import (
     retry_on_aborted,
     retry_on_transport,
 )
-from cas.soak_tests.steps.observe import gc_log_all
+from cas.soak_tests.steps.observe import gc_log_all, server_shape
+from cas.tests.steps import compat
 
 CLUSTER = "replicated_cluster"
 # The server config sets these to 0 as well. The query settings cover a drop
@@ -361,8 +362,12 @@ def assert_replicas_agree(
 
 
 def events_snapshot(node) -> dict:
+    """Counters of ``node`` by name. On new servers the old CAS names are added from
+    their successors, so a delta of two snapshots reads them by the old name."""
     try:
+        shape = server_shape(node)
         txt = node.query(EVENTS_SQL)
+        cells = node.query(compat.REQUEST_CELLS_QUERY) if shape == compat.NEW else ""
     except Exception:
         return {}
     out = {}
@@ -373,7 +378,13 @@ def events_snapshot(node) -> dict:
                 out[k] = int(v)
             except ValueError:
                 pass
+    out.update(compat.suite_event_values(shape, out, compat.parse_request_cells(cells)))
     return out
+
+
+def removed_event_reason(cluster, name):
+    """Why the servers of ``cluster`` have no counter for ``name``; empty when they have one."""
+    return compat.absence_reason(server_shape(cluster.node1), compat.EVENT, name)
 
 
 def cluster_events_snapshot(cluster) -> dict:

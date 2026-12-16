@@ -3,6 +3,7 @@
 import time
 
 from cas.soak_tests.oracle.pool import classify_pool_path
+from cas.tests.steps import compat
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps.http import QueryError
 
@@ -30,6 +31,14 @@ def _is_missing_table(exc):
     return "Code: 60." in body or "UNKNOWN_TABLE" in body
 
 
+def server_shape(node):
+    """The ``compat`` name shape of the server behind an HTTP node."""
+    return compat.server_shape_by_probe(
+        node.name,
+        lambda sql: node.query(sql, settings={"system_events_show_zero_values": 1}),
+    )
+
+
 CA_LOG = "system.cas_log"
 BAD_EVENT_TYPES = (
     "read_missing",
@@ -45,34 +54,29 @@ def ca_event_counts(node, since_event_time=None):
     where = "1"
     if since_event_time:
         where = f"event_time >= '{since_event_time}'"
-    out = {"by_event_type": {}, "bad": {}, "rows": 0}
+    out = {"by_event_type": {}, "bad": {}, "rows": 0, "unmapped_bad": {}}
     try:
-        txt = node.query(
-            f"SELECT event_type, count() FROM {CA_LOG} WHERE {where} "
-            f"GROUP BY event_type ORDER BY event_type FORMAT TabSeparated"
-        )
+        shape = server_shape(node)
+        txt = node.query(compat.CAS_LOG_COUNT_QUERY[shape].format(where=where))
     except Exception as e:
         if _is_missing_table(e):
             return out
         raise
-    for line in (txt or "").splitlines():
-        if "\t" not in line:
-            continue
-        et, c = line.split("\t", 1)
-        try:
-            c = int(c)
-        except ValueError:
-            continue
-        out["by_event_type"][et] = c
-        out["rows"] += c
-        if et in BAD_EVENT_TYPES:
-            out["bad"][et] = c
+    counts = compat.cas_log_counts(shape, txt or "")
+    out["by_event_type"] = counts
+    out["rows"] = sum(int(line.rsplit("\t", 1)[1]) for line in (txt or "").splitlines() if "\t" in line)
+    out["bad"] = {et: c for et, c in counts.items() if et in BAD_EVENT_TYPES}
+    if shape == compat.NEW:
+        out["unmapped_bad"] = {
+            et: compat.CAS_LOG_UNMAPPED[et] for et in BAD_EVENT_TYPES if et in compat.CAS_LOG_UNMAPPED
+        }
     return out
 
 
 def ca_event_counts_all(cluster, since_event_time=None):
     per_node = {}
     bad_total = {}
+    unmapped_bad = {}
     rows_total = 0
     for n in cluster.nodes():
         c = ca_event_counts(n, since_event_time)
@@ -80,7 +84,25 @@ def ca_event_counts_all(cluster, since_event_time=None):
         rows_total += c.get("rows", 0)
         for k, v in c["bad"].items():
             bad_total[k] = bad_total.get(k, 0) + v
-    return {"per_node": per_node, "bad_total": bad_total, "rows_total": rows_total}
+        unmapped_bad.update(c["unmapped_bad"])
+    return {
+        "per_node": per_node,
+        "bad_total": bad_total,
+        "rows_total": rows_total,
+        "unmapped_bad": unmapped_bad,
+    }
+
+
+def skip_unmapped_bad_types(result, ca_events, name):
+    """Record a skipped verdict for the bad types ``name`` cannot count on new servers."""
+    unmapped = ca_events.get("unmapped_bad") or {}
+    if unmapped:
+        result.add(
+            Verdict.skipped(
+                f"{name}: {', '.join(sorted(unmapped))}",
+                "; ".join(unmapped[t] for t in sorted(unmapped)),
+            )
+        )
 
 
 def event_total(ca_events, event_type):
@@ -91,13 +113,14 @@ def event_total(ca_events, event_type):
 
 
 def gc_log_rows(node, since_event_time=None, poll_tries=3, poll_interval_s=3.0):
-    where = "event_type='Finish'"
-    if since_event_time:
-        where += f" AND event_time >= '{since_event_time}'"
-    cols = ", ".join(_GC_COLS)
     last = []
     for attempt in range(max(1, poll_tries)):
         try:
+            shape = server_shape(node)
+            where = f"event_type='{compat.GC_LOG_ROUND_FINISH[shape]}'"
+            if since_event_time:
+                where += f" AND event_time >= '{since_event_time}'"
+            cols = compat.gc_log_columns(shape, _GC_COLS)
             node.command("SYSTEM FLUSH LOGS")
             txt = node.query(
                 f"SELECT {cols} FROM {GC_LOG} WHERE {where} "

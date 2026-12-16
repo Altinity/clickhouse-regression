@@ -27,3 +27,4 @@ def feature(self):
     Feature(run=load("cas.soak_tests.tests.unit.live_upload", "feature"))
     Feature(run=load("cas.soak_tests.tests.unit.host_capture", "feature"))
     Feature(run=load("cas.soak_tests.tests.unit.reset", "feature"))
+    Feature(run=load("cas.soak_tests.tests.unit.names", "feature"))

@@ -1,0 +1,181 @@
+"""The live helpers read old CAS names from servers before and after the renames."""
+
+from testflows.core import *
+from testflows.asserts import error
+
+from cas.soak_tests.oracle.events import events_delta
+from cas.soak_tests.oracle.verdict import SKIPPED, ScenarioResult
+from cas.soak_tests.steps import card as C
+from cas.soak_tests.steps import observe as O
+from cas.tests.steps import compat
+
+MARKERS = {
+    compat.OLD: "table:cas_mounts\nevent:CASEventDroppedContextExpired",
+    compat.NEW: "table:cas_disks\ncolumn:cas_gc.phases_in_round",
+}
+
+
+class FakeHttpNode:
+    """Answers by the first registered SQL fragment the query contains."""
+
+    def __init__(self, name, shape, answers):
+        self.name = name
+        self.container = name
+        self.answers = [(compat.SHAPE_PROBE, MARKERS[shape])] + list(answers)
+        self.queries = []
+
+    def query(self, sql, timeout=None, settings=None):
+        self.queries.append(sql)
+        for fragment, answer in self.answers:
+            if fragment in sql:
+                return answer() if callable(answer) else answer
+        raise AssertionError(f"unexpected query: {sql}")
+
+    def command(self, sql, timeout=None, settings=None):
+        self.query(sql, timeout=timeout, settings=settings)
+
+
+class FakeCluster:
+    def __init__(self, *nodes):
+        self.node1 = nodes[0]
+        self._nodes = list(nodes)
+
+    def nodes(self):
+        return self._nodes
+
+
+def fresh_shapes():
+    compat._shapes.clear()
+
+
+@TestScenario
+@Name("events snapshot of a new server carries the old request names")
+def events_snapshot_new_server(self):
+    fresh_shapes()
+    cells = {"value": "blob\tput\tok\t3\nref\tget\tmiss\t2\n"}
+    node = FakeHttpNode(
+        "new1",
+        compat.NEW,
+        [
+            ("event LIKE 'CAS%'", "CASBlobsReused\t5\nS3PutObject\t9"),
+            (compat.REQUEST_CELLS_QUERY, lambda: cells["value"]),
+        ],
+    )
+    before = C.events_snapshot(node)
+    cells["value"] = "blob\tput\tok\t7\nref\tget\tmiss\t2\nref\tget\tok\t4\n"
+    after = C.events_snapshot(node)
+    delta = events_delta(before, after)
+    assert after["CASBlobBodyPutAvoided"] == 5, error()
+    assert after["S3PutObject"] == 9, error()
+    assert delta["CASBlobPut"] == 4 and delta["CASRootGet"] == 4, error(delta)
+    assert delta["CASConditionalWriteCommitted"] == 4, error(delta)
+    assert "CASRootHead" not in delta, error(delta)
+    assert C.blob_body_puts(delta) == 4, error()
+
+
+@TestScenario
+@Name("events snapshot of an old server reads system.events only")
+def events_snapshot_old_server(self):
+    fresh_shapes()
+    node = FakeHttpNode("old1", compat.OLD, [("event LIKE 'CAS%'", "CASBlobPut\t3")])
+    assert C.events_snapshot(node) == {"CASBlobPut": 3}, error()
+    assert compat.REQUEST_CELLS_QUERY not in node.queries, error()
+
+
+@TestScenario
+@Name("removed counter has a reason only on new servers")
+def removed_counter_reason(self):
+    fresh_shapes()
+    new = FakeCluster(FakeHttpNode("new2", compat.NEW, []))
+    old = FakeCluster(FakeHttpNode("old2", compat.OLD, []))
+    assert "CASRefRepoint is removed" in C.removed_event_reason(new, "CASRefRepoint"), error()
+    assert C.removed_event_reason(old, "CASRefRepoint") == "", error()
+    assert C.removed_event_reason(new, "CASBlobPut") == "", error()
+
+
+@TestScenario
+@Name("cas_log counts of a new server use the old types")
+def cas_log_counts_new_server(self):
+    fresh_shapes()
+    node = FakeHttpNode(
+        "new3",
+        compat.NEW,
+        [
+            (
+                "GROUP BY event_type, status, reason",
+                "ManifestRead\tFailed\tObjectAbsent\t2\nBlobWrite\tOk\t\t3\nBuildStart\tOk\t\t4",
+            )
+        ],
+    )
+    counts = O.ca_event_counts_all(FakeCluster(node))
+    assert counts["bad_total"] == {"read_missing": 2}, error()
+    assert counts["rows_total"] == 9, error()
+    assert O.event_total(counts, "blob_put") == 3, error()
+    assert "corrupt_decode" in counts["unmapped_bad"], error()
+    result = ScenarioResult(scenario="S99", title="t", priority="P0", seed=1)
+    O.skip_unmapped_bad_types(result, counts, "no bad CA-log events")
+    assert result.verdicts[-1].status == SKIPPED, error()
+    assert "corrupt_decode" in result.verdicts[-1].name, error()
+
+
+@TestScenario
+@Name("cas_log counts of an old server need no skip")
+def cas_log_counts_old_server(self):
+    fresh_shapes()
+    node = FakeHttpNode(
+        "old3", compat.OLD, [("GROUP BY event_type ORDER BY", "read_missing\t1\nblob_put\t3")]
+    )
+    counts = O.ca_event_counts_all(FakeCluster(node))
+    assert counts["bad_total"] == {"read_missing": 1}, error()
+    assert counts["unmapped_bad"] == {}, error()
+    result = ScenarioResult(scenario="S99", title="t", priority="P0", seed=1)
+    O.skip_unmapped_bad_types(result, counts, "no bad CA-log events")
+    assert result.verdicts == [], error()
+
+
+@TestScenario
+@Name("gc log rows of a new server carry the old columns and values")
+def gc_log_rows_new_server(self):
+    fresh_shapes()
+    node = FakeHttpNode(
+        "new4",
+        compat.NEW,
+        [
+            ("SYSTEM FLUSH LOGS", ""),
+            (
+                "event_type='RoundFinish'",
+                "2026-12-16 10:00:00\tg1\tScheduled\t7\tSuccess\t4\t1\t2\t3\t15\t",
+            ),
+        ],
+    )
+    rows = O.gc_log_rows(node, poll_tries=1)
+    sql = node.queries[-1]
+    assert "gc_round_number AS round" in sql, error(sql)
+    assert "blobs_deleted - blobs_already_absent AS objects_deleted" in sql, error(sql)
+    assert rows[0]["round"] == 7 and rows[0]["objects_deleted"] == 4, error(rows)
+    assert rows[0]["duration_ms"] == 15, error(rows)
+    assert O.gc_log_all(FakeCluster(node))["summary"]["success"] == 1, error()
+
+
+@TestScenario
+@Name("gc log rows of an old server read the old columns")
+def gc_log_rows_old_server(self):
+    fresh_shapes()
+    node = FakeHttpNode(
+        "old4",
+        compat.OLD,
+        [
+            ("SYSTEM FLUSH LOGS", ""),
+            ("event_type='Finish'", "2026-12-16 10:00:00\tg1\tScheduled\t7\tError\t4\t1\t2\t3\t15\tboom"),
+        ],
+    )
+    rows = O.gc_log_rows(node, poll_tries=1)
+    assert "round, outcome, objects_deleted" in node.queries[-1], error()
+    assert rows[0]["outcome"] == "Error", error(rows)
+
+
+@TestFeature
+@Name("names")
+def feature(self):
+    for scenario in loads(current_module(), Scenario):
+        scenario()

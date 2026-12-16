@@ -44,8 +44,8 @@ FromGcRunColumn = namedtuple("FromGcRunColumn", "column")
 # ``old`` and ``new``: the name on that shape, a ``RequestCells``, a
 # ``FromGcRunColumn``, or None when the server has no such item. ``reason`` says
 # why a missing item is missing and is the skip reason of a check that needs it.
-# For an item that exists, ``reason`` says how the new source counts more than
-# the old one, and goes into the message of a check that reads it.
+# For an item that exists, ``reason`` says how the new source counts
+# differently, and goes into the message of a check that reads it.
 Name = namedtuple("Name", "kind suite_name old new reason")
 
 # The per-object request counters of old servers. Each counted one call of the
