@@ -418,6 +418,22 @@ class RequestCells(unittest.TestCase):
         self.assertIsNone(compat.reaches(gap, 0, 1))
         self.assertIsNone(compat.reaches("not counted: removed", 0, 1))
 
+    def test_floor_of_observed_values(self):
+        self.assertEqual(compat.floor_of({"CASRootGet": 4}, "CASRootGet"), 4)
+        values = {"CASRootGet": "not read: ch2", compat.at_least_key("CASRootGet"): 3}
+        self.assertEqual(compat.floor_of(values, "CASRootGet"), 3)
+        self.assertEqual(compat.floor_of({"CASRootGet": "not counted: x"}, "CASRootGet"), 0)
+
+    def test_growth_is_decided_by_what_was_read(self):
+        def grew(a, b):
+            return b > a
+
+        self.assertIs(compat.grew_from(0, 1, 1, grew), True)
+        self.assertIs(compat.grew_from(1, 1, 1, grew), False)
+        self.assertIs(compat.grew_from(0, "not read: ch2", 1, grew), True)
+        self.assertIsNone(compat.grew_from(1, "not read: ch2", 1, grew))
+        self.assertIsNone(compat.grew_from("not read: ch2", 5, 5, grew))
+
     def test_all_of_checks_fails_on_one_failure_and_waits_for_a_gap(self):
         self.assertIs(compat.all_of(True, None, False), False)
         self.assertIsNone(compat.all_of(True, None))

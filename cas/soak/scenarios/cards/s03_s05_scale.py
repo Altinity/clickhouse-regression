@@ -20,6 +20,7 @@ import time
 from ..framework import assertions as assertions_mod, gc as gc_mod, lifecycle, observe, sampler as sampler_mod, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
+from soak import compat
 from . import _common
 
 MIB = 1024 * 1024
@@ -225,7 +226,6 @@ class S03(Scenario):
         idle_round_delta = idle_round_counters().get("_total", {})
         result.observations["idle_round_ops_budget"] = _common.counter_values(
             cl, idle_round_delta, ("CASGCGet", "CASRefLogBodyGets", "CASRefGlobalListPages"))
-        idle_round_cas_gc_get = result.observations["idle_round_ops_budget"]["CASGCGet"]
 
         _common.assert_replicas_agree(result, cl, sql.table_checksum_query(table),
                                       name="S03 replica agreement")
@@ -241,20 +241,23 @@ class S03(Scenario):
         if _common.skip_if_removed(
                 result, cl, "CASGCGet", "idle GC round ops budget (Phase 4 Lever A skip-unchanged)"):
             pass
-        elif dangling is None or not isinstance(idle_round_cas_gc_get, int):
-            result.add(Verdict.inconclusive(
-                "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
-                "CASGCGet < 50 for an idle round (pre-fix ~1362; BACKLOG S3-BUDGET) and fsck dangling == 0",
-                f"CASGCGet={idle_round_cas_gc_get} dangling={dangling}"))
         else:
-            ok_idle_budget = idle_round_cas_gc_get < 50 and dangling == 0
-            result.add(Verdict.check(
-                "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
-                "CASGCGet < 50 for an idle round (pre-fix ~1362; BACKLOG S3-BUDGET) and fsck dangling == 0",
-                f"CASGCGet={idle_round_cas_gc_get} dangling={dangling}", ok_idle_budget,
-                "" if ok_idle_budget else
-                "idle round re-read the generation in full (CASGCGet not near-zero) or left dangling refs "
-                "— the DEFER short-circuit may have regressed (see BACKLOG S3-BUDGET — idle GC)"))
+            gets_ok, gets = _common.counter_at_most(
+                result.observations["idle_round_ops_budget"], "CASGCGet", 49)
+            ok_idle_budget = compat.all_of(gets_ok, None if dangling is None else dangling == 0)
+            if ok_idle_budget is None:
+                result.add(Verdict.inconclusive(
+                    "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
+                    "CASGCGet < 50 for an idle round (pre-fix ~1362; BACKLOG S3-BUDGET) and fsck dangling == 0",
+                    f"CASGCGet={gets} dangling={dangling}"))
+            else:
+                result.add(Verdict.check(
+                    "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
+                    "CASGCGet < 50 for an idle round (pre-fix ~1362; BACKLOG S3-BUDGET) and fsck dangling == 0",
+                    f"CASGCGet={gets} dangling={dangling}", ok_idle_budget,
+                    "" if ok_idle_budget else
+                    "idle round re-read the generation in full (CASGCGet not near-zero) or left dangling refs "
+                    "— the DEFER short-circuit may have regressed (see BACKLOG S3-BUDGET — idle GC)"))
 
 
 # ---------------------------------------------------------------------------

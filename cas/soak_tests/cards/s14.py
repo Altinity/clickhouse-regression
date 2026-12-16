@@ -177,12 +177,15 @@ class S14(Scenario):
                 "pass",
             )
         )
-        if not isinstance(startup_counters["CASBlobList"], int):
+        bounded, listed = C.counter_at_most(
+            startup_counters, "CASBlobList", max(16, len(measured_tables))
+        )
+        if bounded is None:
             result.add(
                 Verdict.inconclusive(
                     "startup does not list all blobs",
                     "CASBlobList stays bounded (not O(blobs))",
-                    startup_counters["CASBlobList"],
+                    listed,
                 )
             )
         else:
@@ -190,8 +193,8 @@ class S14(Scenario):
                 Verdict.check(
                     "startup does not list all blobs",
                     "CASBlobList stays bounded (not O(blobs))",
-                    startup_counters["CASBlobList"],
-                    startup_counters["CASBlobList"] <= max(16, len(measured_tables)),
+                    listed,
+                    bounded,
                 )
             )
         unknown_disk_warns = 0

@@ -189,6 +189,34 @@ def cluster_shape_of_a_node_that_answers(self):
 
 
 @TestScenario
+@Name("GC fanout growth measured on the nodes that answered is growth")
+def gc_fanout_growth_with_a_node_down(self):
+    gap = "not read: ch2: connection refused"
+    first = {"CASRootGet": 0}
+
+    def grew(a, b):
+        return b > a
+
+    assert C.root_gets_grew(first, {"CASRootGet": gap, "CASRootGet at least": 1}, grew) is True, error()
+    assert C.root_gets_grew(first, {"CASRootGet": gap, "CASRootGet at least": 0}, grew) is None, error()
+    assert C.root_gets_grew(first, {"CASRootGet": 0}, grew) is False, error()
+
+
+@TestScenario
+@Name("a counter limit is decided by what the nodes that answered measured")
+def counter_limit_with_a_node_down(self):
+    gap = "not read: ch2: connection refused"
+    over = {"CASBlobList": gap, "CASBlobList at least": 17}
+    assert C.counter_at_most(over, "CASBlobList", 16) == (False, f"at least 17 ({gap})"), error()
+    under = {"CASBlobList": gap, "CASBlobList at least": 3}
+    assert C.counter_at_most(under, "CASBlobList", 16)[0] is None, error()
+    assert C.counter_at_most({"CASBlobList": 3}, "CASBlobList", 16) == (True, 3), error()
+    assert C.counter_at_least(over, "CASBlobList", 1) == (True, f"at least 17 ({gap})"), error()
+    removed = {"CASBlobList": "not counted: x"}
+    assert C.counter_at_least(removed, "CASBlobList", 1)[0] is None, error()
+
+
+@TestScenario
 @Name("S13 cas_log sums do not probe a node that is down")
 def s13_cas_log_sums_with_node1_down(self):
     fresh_shapes()
@@ -375,12 +403,15 @@ def gc_log_rows_old_server(self):
 def counter_values_of_unmeasured_window(self):
     fresh_shapes()
     cluster = FakeCluster(FakeHttpNode("ch1", compat.OLD, []))
-    gap = compat.UnmeasuredCounters("ch2: connection refused")
+    gap = compat.UnmeasuredCounters("ch2: connection refused", {"CASBlobList": 17})
     values = C.counter_values(cluster, gap, ("CASRootList", "CASBlobList"))
     assert values == {
         "CASRootList": "not read: ch2: connection refused",
+        "CASRootList at least": 0,
         "CASBlobList": "not read: ch2: connection refused",
+        "CASBlobList at least": 17,
     }, error(values)
+    assert compat.floor_of(values, "CASBlobList") == 17, error()
 
 
 @TestScenario

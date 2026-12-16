@@ -124,34 +124,39 @@ class S34(Scenario):
             first = per_batch[0]
             last = per_batch[-1]
             # Each observation is from a single GC round; compare them as proxy for per-round cost.
-            grew_get = (isinstance(first.get("CASRootGet"), int)
-                        and isinstance(last.get("CASRootGet"), int)
-                        and last["CASRootGet"] > first["CASRootGet"] * 1.5)
+            grew_get = _common.root_gets_grew(first, last, lambda a, b: b > a * 1.5)
             grew_dirs = (isinstance(first.get("root_dirs"), int)
                          and isinstance(last.get("root_dirs"), int)
                          and last["root_dirs"] > first["root_dirs"] + 2)
             # D1 PASS: neither grew materially (fanout is bounded/stable).
             # D1 FAIL: either grew significantly relative to first batch — the monotone-registry
             # regression from the pre-D1 world is back, or D1 cleanup is incomplete.
-            fanout_bounded = not grew_get and not grew_dirs
             result.observations["fanout_first_vs_last"] = {"first": first, "last": last}
-            result.add(Verdict.check(
-                "per-round GC fanout bounded (D1 win)",
-                "CASRootGet and root_dirs must NOT grow proportionally with ever-created tables",
-                f"CASRootGet first={first.get('CASRootGet')} last={last.get('CASRootGet')}; "
-                f"root_dirs first={first.get('root_dirs')} last={last.get('root_dirs')}",
-                fanout_bounded,
-                "" if fanout_bounded else
-                "per-round CASRootGet or root_dirs grew significantly with iteration count — "
-                "D1 namespace registry reclaim may be incomplete; monotone-fanout regression "
-                "(checklist #6 / S30 pre-D1 finding) observed"))
-            if not fanout_bounded:
-                result.note_anomaly(
-                    f"S34 D1 regression: per-round GC fanout grew across create/drop iterations "
-                    f"(CASRootGet first={first.get('CASRootGet')} -> last={last.get('CASRootGet')}, "
-                    f"root_dirs {first.get('root_dirs')} -> {last.get('root_dirs')}) — D1 should "
-                    "have eliminated the monotone namespace registry; investigate dropNamespace / "
-                    "tombstone GC reclaim path")
+            if grew_get is None and not grew_dirs:
+                result.add(Verdict.inconclusive(
+                    "per-round GC fanout bounded (D1 win)",
+                    "CASRootGet and root_dirs must NOT grow proportionally with ever-created tables",
+                    f"CASRootGet first={first.get('CASRootGet')} last={last.get('CASRootGet')}; "
+                    f"root_dirs first={first.get('root_dirs')} last={last.get('root_dirs')}"))
+            else:
+                fanout_bounded = not grew_get and not grew_dirs
+                result.add(Verdict.check(
+                    "per-round GC fanout bounded (D1 win)",
+                    "CASRootGet and root_dirs must NOT grow proportionally with ever-created tables",
+                    f"CASRootGet first={first.get('CASRootGet')} last={last.get('CASRootGet')}; "
+                    f"root_dirs first={first.get('root_dirs')} last={last.get('root_dirs')}",
+                    fanout_bounded,
+                    "" if fanout_bounded else
+                    "per-round CASRootGet or root_dirs grew significantly with iteration count — "
+                    "D1 namespace registry reclaim may be incomplete; monotone-fanout regression "
+                    "(checklist #6 / S30 pre-D1 finding) observed"))
+                if not fanout_bounded:
+                    result.note_anomaly(
+                        f"S34 D1 regression: per-round GC fanout grew across create/drop iterations "
+                        f"(CASRootGet first={first.get('CASRootGet')} -> last={last.get('CASRootGet')}, "
+                        f"root_dirs {first.get('root_dirs')} -> {last.get('root_dirs')}) — D1 should "
+                        "have eliminated the monotone namespace registry; investigate dropNamespace / "
+                        "tombstone GC reclaim path")
         else:
             result.add(Verdict.inconclusive(
                 "per-round GC fanout bounded (D1 win)",

@@ -348,10 +348,11 @@ def test_s3_error_rates_of_a_node_that_went_away_are_not_read():
 def test_counter_values_of_a_window_with_a_node_down_say_not_read():
     from scenarios.cards import _common
 
-    gap = compat.UnmeasuredCounters("ch2: connection refused")
+    gap = compat.UnmeasuredCounters("ch2: connection refused", {"CASBlobList": 17})
     values = _common.counter_values(Cluster(Node(compat.OLD, {})), gap, ("CASRootList", "CASBlobList"))
-    assert values == {"CASRootList": "not read: ch2: connection refused",
-                      "CASBlobList": "not read: ch2: connection refused"}
+    assert values == {"CASRootList": "not read: ch2: connection refused", "CASRootList at least": 0,
+                      "CASBlobList": "not read: ch2: connection refused", "CASBlobList at least": 17}
+    assert compat.floor_of(values, "CASBlobList") == 17
 
 
 def test_end_checkpoint_with_a_node_down_reaches_the_common_assertions(monkeypatch):
@@ -418,3 +419,27 @@ def test_blob_reuse_is_unknown_when_only_an_uncounted_term_could_show_it():
     # What the nodes that answered measured still shows reuse.
     measured = compat.UnmeasuredCounters("ch2: x", {"CASBlobPutDeduplicated": 1})
     assert _common.blob_reuse(old, measured)[0] is True
+
+
+def test_gc_fanout_growth_measured_on_the_nodes_that_answered_is_growth():
+    from scenarios.cards import _common
+
+    gap = "not read: ch2: connection refused"
+    first = {"CASRootGet": 0}
+    def grew(a, b):
+        return b > a
+    assert _common.root_gets_grew(first, {"CASRootGet": gap, "CASRootGet at least": 1}, grew) is True
+    assert _common.root_gets_grew(first, {"CASRootGet": gap, "CASRootGet at least": 0}, grew) is None
+    assert _common.root_gets_grew(first, {"CASRootGet": 0}, grew) is False
+
+
+def test_a_counter_limit_is_decided_by_what_the_nodes_that_answered_measured():
+    from scenarios.cards import _common
+
+    gap = "not read: ch2: connection refused"
+    over = {"CASBlobList": gap, "CASBlobList at least": 17}
+    assert _common.counter_at_most(over, "CASBlobList", 16) == (False, f"at least 17 ({gap})")
+    assert _common.counter_at_most({"CASBlobList": gap, "CASBlobList at least": 3}, "CASBlobList", 16)[0] is None
+    assert _common.counter_at_most({"CASBlobList": 3}, "CASBlobList", 16) == (True, 3)
+    assert _common.counter_at_least(over, "CASBlobList", 1) == (True, f"at least 17 ({gap})")
+    assert _common.counter_at_least({"CASBlobList": "not counted: x"}, "CASBlobList", 1)[0] is None

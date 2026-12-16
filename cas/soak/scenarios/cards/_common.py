@@ -115,9 +115,14 @@ def per_query_absence_reason(cluster, names):
 def counter_values(cluster, delta, names):
     """`{name: delta value}` for observations; a counter the servers do not have maps to a
     "not counted" text, and every counter of a window with a node that did not answer to a
-    "not read" text, instead of a zero."""
+    "not read" text, instead of a zero; there `compat.at_least_key` keeps what the other nodes
+    measured (read it with `compat.floor_of`)."""
     if isinstance(delta, compat.UnmeasuredCounters):
-        return {name: str(delta) for name in names}
+        out = {}
+        for name in names:
+            out[name] = str(delta)
+            out[compat.at_least_key(name)] = compat.lower_bound(delta, name)
+        return out
     out = {}
     for name in names:
         reason = removed_event_reason(cluster, name)
@@ -154,6 +159,33 @@ def idle_round(values):
     if not isinstance(deletes, int):
         deletes = values.get(compat.GC_DELETES_AT_MOST)
     return deletes == 0 and values["CASRootGet"] == 0
+
+
+def counter_at_most(values, name, limit):
+    """`(ok, shown)` for "`name` in `counter_values` output stays at most `limit`".
+
+    `ok` is None when a counter that was not read could decide it; `shown` names the lower
+    bound then."""
+    value = values[name]
+    floor = compat.floor_of(values, name)
+    shown = value if isinstance(value, int) else f"at least {floor} ({value})"
+    return compat.within_limit(value, floor, limit), shown
+
+
+def counter_at_least(values, name, minimum):
+    """`(ok, shown)` for "`name` in `counter_values` output reaches `minimum`", as
+    `counter_at_most`."""
+    value = values[name]
+    floor = compat.floor_of(values, name)
+    shown = value if isinstance(value, int) else f"at least {floor} ({value})"
+    return compat.reaches(value, floor, minimum), shown
+
+
+def root_gets_grew(first, last, grew):
+    """Whether `CASRootGet` grew from GC batch `first` to `last` by `grew(a, b)`; None when a
+    batch with a node down cannot tell (`compat.grew_from`)."""
+    return compat.grew_from(first.get("CASRootGet"), last.get("CASRootGet"),
+                            compat.floor_of(last, "CASRootGet"), grew)
 
 
 def cas_log_type_absence(cluster, types):

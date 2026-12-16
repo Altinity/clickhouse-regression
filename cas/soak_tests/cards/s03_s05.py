@@ -6,6 +6,7 @@ from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
 from cas.soak_tests.steps import observe as O
+from cas.tests.steps import compat
 
 MIB = 1024 * 1024
 
@@ -171,9 +172,10 @@ class S03(Scenario):
             )
         idle_round_counters = C.counters_window(cl)
         C.gc_drive_round(cl, log_fn=ctx.log)
-        idle_round_cas_gc_get = C.counter_values(
+        idle_round_values = C.counter_values(
             cl, idle_round_counters().get("_total", {}), ("CASGCGet",)
-        )["CASGCGet"]
+        )
+        idle_round_cas_gc_get = idle_round_values["CASGCGet"]
         result.observations["idle_round_cas_gc_get"] = idle_round_cas_gc_get
         C.assert_replicas_agree(result, cl, C.table_checksum_query(table), name="S03 replica agreement")
         C.standard_end(cluster=cl, result=result, tables=[table])
@@ -182,24 +184,26 @@ class S03(Scenario):
             result, cl, "CASGCGet", "idle GC round ops budget (Phase 4 Lever A skip-unchanged)"
         ):
             pass
-        elif dangling is None or not isinstance(idle_round_cas_gc_get, int):
-            result.add(
-                Verdict.inconclusive(
-                    "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
-                    "CASGCGet < 50 and fsck dangling == 0",
-                    f"CASGCGet={idle_round_cas_gc_get} dangling={dangling}",
-                )
-            )
         else:
-            ok = idle_round_cas_gc_get < 50 and dangling == 0
-            result.add(
-                Verdict.check(
-                    "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
-                    "CASGCGet < 50 for an idle round and fsck dangling == 0",
-                    f"CASGCGet={idle_round_cas_gc_get} dangling={dangling}",
-                    ok,
+            gets_ok, gets = C.counter_at_most(idle_round_values, "CASGCGet", 49)
+            ok = compat.all_of(gets_ok, None if dangling is None else dangling == 0)
+            if ok is None:
+                result.add(
+                    Verdict.inconclusive(
+                        "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
+                        "CASGCGet < 50 and fsck dangling == 0",
+                        f"CASGCGet={gets} dangling={dangling}",
+                    )
                 )
-            )
+            else:
+                result.add(
+                    Verdict.check(
+                        "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
+                        "CASGCGet < 50 for an idle round and fsck dangling == 0",
+                        f"CASGCGet={gets} dangling={dangling}",
+                        ok,
+                    )
+                )
 
 
 @register

@@ -393,10 +393,8 @@ class S30(Scenario):
             grew_dirs = (isinstance(first.get("root_dirs"), int)
                          and isinstance(last.get("root_dirs"), int)
                          and last["root_dirs"] > first["root_dirs"])
-            grew_get = (isinstance(first.get("CASRootGet"), int)
-                        and isinstance(last.get("CASRootGet"), int)
-                        and last["CASRootGet"] > first["CASRootGet"])
-            monotone = grew_dirs or grew_get
+            grew_get = _common.root_gets_grew(first, last, lambda a, b: b > a)
+            monotone = True if grew_dirs else grew_get
             result.observations["fanout_first_vs_last"] = {"first": first, "last": last}
             # POST-D1 (registry removed + dropNamespace tombstones the shard + GC reclaims it): per-round
             # GC cost must track LIVE tables, not EVER-created ones. This verdict flipped when D1
@@ -405,20 +403,27 @@ class S30(Scenario):
             # BOTH halves of D1 are asserted: `dropNamespace` tombstones the shard (so `root_dirs` stays
             # bounded) AND GC reclaims the tombstone (so `CASRootGet` stops growing with ever-created
             # namespaces). Either one growing means per-round GC cost tracks ever-created tables again.
-            result.add(Verdict.check(
-                "GC fanout bounded across ever-created namespaces (D1 registry removal)",
-                "neither root_dirs nor CASRootGet grows with ever-created (dropped) tables",
-                f"root_dirs {first.get('root_dirs')} -> {last.get('root_dirs')}; "
-                f"CASRootGet {first.get('CASRootGet')} -> {last.get('CASRootGet')}",
-                not monotone,
-                "" if not monotone else
-                "REGRESSION vs D1: per-round GC fanout grew across create/drop iterations even though "
-                "no table stayed live — `dropNamespace` must tombstone the shard and GC must reclaim it"))
-            if monotone:
-                result.note_anomaly(
-                    "S30 REGRESSION vs D1: GC per-round fanout (roots/<ns> dir count and/or CASRootGet) "
-                    "grew across create/drop iterations though no table stayed live — the D1 registry-"
-                    "removal / dropped-shard-reclaim guarantee is violated.")
+            observed = (f"root_dirs {first.get('root_dirs')} -> {last.get('root_dirs')}; "
+                        f"CASRootGet {first.get('CASRootGet')} -> {last.get('CASRootGet')}")
+            if monotone is None:
+                result.add(Verdict.inconclusive(
+                    "GC fanout bounded across ever-created namespaces (D1 registry removal)",
+                    "neither root_dirs nor CASRootGet grows with ever-created (dropped) tables",
+                    observed))
+            else:
+                result.add(Verdict.check(
+                    "GC fanout bounded across ever-created namespaces (D1 registry removal)",
+                    "neither root_dirs nor CASRootGet grows with ever-created (dropped) tables",
+                    observed,
+                    not monotone,
+                    "" if not monotone else
+                    "REGRESSION vs D1: per-round GC fanout grew across create/drop iterations even though "
+                    "no table stayed live — `dropNamespace` must tombstone the shard and GC must reclaim it"))
+                if monotone:
+                    result.note_anomaly(
+                        "S30 REGRESSION vs D1: GC per-round fanout (roots/<ns> dir count and/or CASRootGet) "
+                        "grew across create/drop iterations though no table stayed live — the D1 registry-"
+                        "removal / dropped-shard-reclaim guarantee is violated.")
         else:
             result.add(Verdict.inconclusive(
                 "GC fanout bounded across ever-created namespaces (D1 registry removal)",

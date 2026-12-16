@@ -1106,6 +1106,29 @@ def lower_bound(counters, name):
     return int(counters.get(name, 0))
 
 
+def at_least_key(name):
+    """The key under which a window with a node down keeps ``lower_bound`` of ``name``."""
+    return f"{name} at least"
+
+
+def floor_of(values, name):
+    """The lower bound of ``name`` in observed ``values``: the value when it was read,
+    else the sum kept under ``at_least_key``, else 0."""
+    value = values[name]
+    return value if isinstance(value, int) else int(values.get(at_least_key(name), 0))
+
+
+def grew_from(first, last, last_floor, grew):
+    """``grew(first, last)`` when both were read; True when ``first`` was read and
+    ``grew(first, last_floor)`` already holds (``grew`` must rise with its second
+    argument); else None."""
+    if isinstance(first, int) and isinstance(last, int):
+        return grew(first, last)
+    if isinstance(first, int) and grew(first, last_floor):
+        return True
+    return None
+
+
 def within_limit(value, floor, limit):
     """Whether a counter stayed at most ``limit``: decided by ``value`` when it is an
     int (it was read), by ``floor`` (``lower_bound``) when that is already over the

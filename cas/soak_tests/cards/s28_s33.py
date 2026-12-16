@@ -236,25 +236,33 @@ class S30(Scenario):
         result.observations["per_batch"] = per_batch
         if len(per_batch) >= 2:
             first, last = per_batch[0], per_batch[-1]
-            grew_get = (
-                isinstance(first.get("CASRootGet"), int)
-                and isinstance(last.get("CASRootGet"), int)
-                and last["CASRootGet"] > first["CASRootGet"]
-            )
+            grew_get = C.root_gets_grew(first, last, lambda a, b: b > a)
             grew_dirs = (
                 isinstance(first.get("root_dirs"), int)
                 and isinstance(last.get("root_dirs"), int)
                 and last["root_dirs"] > first["root_dirs"]
             )
-            result.add(
-                Verdict.check(
-                    "GC fanout bounded across ever-created namespaces (D1 registry removal)",
-                    "CASRootGet and root_dirs must NOT grow with iteration count",
-                    f"CASRootGet {first.get('CASRootGet')}->{last.get('CASRootGet')} "
-                    f"root_dirs {first.get('root_dirs')}->{last.get('root_dirs')}",
-                    not grew_get and not grew_dirs,
-                )
+            observed = (
+                f"CASRootGet {first.get('CASRootGet')}->{last.get('CASRootGet')} "
+                f"root_dirs {first.get('root_dirs')}->{last.get('root_dirs')}"
             )
+            if grew_get is None and not grew_dirs:
+                result.add(
+                    Verdict.inconclusive(
+                        "GC fanout bounded across ever-created namespaces (D1 registry removal)",
+                        "CASRootGet and root_dirs must NOT grow with iteration count",
+                        observed,
+                    )
+                )
+            else:
+                result.add(
+                    Verdict.check(
+                        "GC fanout bounded across ever-created namespaces (D1 registry removal)",
+                        "CASRootGet and root_dirs must NOT grow with iteration count",
+                        observed,
+                        not grew_get and not grew_dirs,
+                    )
+                )
         else:
             result.add(
                 Verdict.inconclusive(
