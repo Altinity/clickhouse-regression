@@ -16,8 +16,10 @@ from cas.tests.steps import (
     assert_replicas_agree,
     cas_event,
     cas_event_grew,
+    cas_event_if_counted,
     cas_event_unchanged,
     cas_metrics,
+    check_event_grew,
     collect_garbage,
     create_cas_merge_tree_table,
     create_replicated_cas_table,
@@ -27,6 +29,7 @@ from cas.tests.steps import (
     stop_garbage_collection,
     sync_replica,
 )
+from cas.tests.steps.compat import server_shape
 
 
 @TestScenario
@@ -37,18 +40,19 @@ from cas.tests.steps import (
 def cas_metric_registry_matches_binary(self):
     """Fail if this binary added or removed a CAS* event or gauge.
 
-    Update ``CAS_PROFILE_EVENTS`` / ``CAS_CURRENT_METRICS`` when that happens.
+    Update ``compat.PROFILE_EVENTS`` / ``CAS_CURRENT_METRICS`` when that happens.
     """
     node = self.context.node
     events, gauges = cas_metrics(node)
+    expected_events = CAS_PROFILE_EVENTS[server_shape(node)]
     note(
         f"binary: {len(events)} events, {len(gauges)} gauges; "
-        f"list: {len(CAS_PROFILE_EVENTS)} events, {len(CAS_CURRENT_METRICS)} gauges"
+        f"list: {len(expected_events)} events, {len(CAS_CURRENT_METRICS)} gauges"
     )
 
     with Then("system.events CAS* names match CAS_PROFILE_EVENTS"):
-        extra = sorted(set(events) - set(CAS_PROFILE_EVENTS))
-        missing = sorted(set(CAS_PROFILE_EVENTS) - set(events))
+        extra = sorted(set(events) - set(expected_events))
+        missing = sorted(set(expected_events) - set(events))
         assert not extra and not missing, error(
             f"new in binary: {extra}; gone from binary: {missing}"
         )
@@ -86,14 +90,14 @@ def check_cas_metrics(self):
 
     with And("read write-path counters before the insert"):
         before_put = cas_event(node, "CASBlobPut")
-        before_fanout_batches = cas_event(node, "CASBlobUploadFanoutBatches")
-        before_fanout_tasks = cas_event(node, "CASBlobUploadFanoutTasks")
+        before_fanout_batches = cas_event_if_counted(node, "CASBlobUploadFanoutBatches")
+        before_fanout_tasks = cas_event_if_counted(node, "CASBlobUploadFanoutTasks")
         before_manifest = cas_event(node, "CASManifestPut")
-        before_meta_put = cas_event(node, "CASMetaPut")
-        before_meta_clean = cas_event(node, "CASMetaCreateClean")
+        before_meta_put = cas_event_if_counted(node, "CASMetaPut")
+        before_meta_clean = cas_event_if_counted(node, "CASMetaCreateClean")
         before_ref_mutations = cas_event(node, "CASRefBatchedMutations")
         before_ref_flushes = cas_event(node, "CASRefBatchFlushes")
-        before_cw_attempts = cas_event(node, "CASConditionalWriteAttempts")
+        before_cw_attempts = cas_event_if_counted(node, "CASConditionalWriteAttempts")
         before_cw_committed = cas_event(node, "CASConditionalWriteCommitted")
 
     with When("insert one small part"):
@@ -106,15 +110,15 @@ def check_cas_metrics(self):
     with And("CASBlobPut increased"):
         after_put = cas_event_grew(node, "CASBlobPut", before_put)
     with And("CASBlobUploadFanoutBatches increased"):
-        cas_event_grew(node, "CASBlobUploadFanoutBatches", before_fanout_batches)
+        check_event_grew(node, "CASBlobUploadFanoutBatches", before_fanout_batches)
     with And("CASBlobUploadFanoutTasks increased"):
-        cas_event_grew(node, "CASBlobUploadFanoutTasks", before_fanout_tasks)
+        check_event_grew(node, "CASBlobUploadFanoutTasks", before_fanout_tasks)
     with And("CASManifestPut increased"):
         after_manifest = cas_event_grew(node, "CASManifestPut", before_manifest)
     with And("CASMetaPut increased"):
-        cas_event_grew(node, "CASMetaPut", before_meta_put)
+        check_event_grew(node, "CASMetaPut", before_meta_put)
     with And("CASMetaCreateClean increased"):
-        cas_event_grew(node, "CASMetaCreateClean", before_meta_clean)
+        check_event_grew(node, "CASMetaCreateClean", before_meta_clean)
     with And("CASRefBatchedMutations increased"):
         after_ref_mutations = cas_event_grew(
             node, "CASRefBatchedMutations", before_ref_mutations
@@ -122,7 +126,7 @@ def check_cas_metrics(self):
     with And("CASRefBatchFlushes increased"):
         cas_event_grew(node, "CASRefBatchFlushes", before_ref_flushes)
     with And("CASConditionalWriteAttempts increased"):
-        cas_event_grew(node, "CASConditionalWriteAttempts", before_cw_attempts)
+        check_event_grew(node, "CASConditionalWriteAttempts", before_cw_attempts)
     with And("CASConditionalWriteCommitted increased"):
         cas_event_grew(node, "CASConditionalWriteCommitted", before_cw_committed)
 
@@ -141,21 +145,25 @@ def check_cas_metrics(self):
         cas_event_grew(node, "CASRefBatchedMutations", after_ref_mutations)
 
     with And("read GC counters before drop"):
-        before_condemned = cas_event(node, "CASGCRetiredCondemned")
-        before_graduated = cas_event(node, "CASGCRetiredGraduated")
+        before_condemned = cas_event_if_counted(node, "CASGCRetiredCondemned")
+        before_graduated = cas_event_if_counted(node, "CASGCRetiredGraduated")
         before_redeleted = cas_event(node, "CASGCRetiredRedeleted")
-        before_walks = cas_event(node, "CASGCRefWalkPlansBuilt")
+        before_walks = cas_event_if_counted(node, "CASGCRefWalkPlansBuilt")
 
     with When("drop the table and run GC until deletes can land"):
         node.query(f"DROP TABLE IF EXISTS {table} SYNC")
-        collect_garbage(disk=disk, nodes=[node], rounds=3)
+        gc_reports = collect_garbage(disk=disk, nodes=[node], rounds=3)
 
     with Then("CASGCRefWalkPlansBuilt increased"):
-        cas_event_grew(node, "CASGCRefWalkPlansBuilt", before_walks)
+        check_event_grew(node, "CASGCRefWalkPlansBuilt", before_walks)
     with And("CASGCRetiredCondemned increased"):
-        cas_event_grew(node, "CASGCRetiredCondemned", before_condemned)
+        check_event_grew(
+            node, "CASGCRetiredCondemned", before_condemned, gc_reports=gc_reports
+        )
     with And("CASGCRetiredGraduated increased"):
-        cas_event_grew(node, "CASGCRetiredGraduated", before_graduated)
+        check_event_grew(
+            node, "CASGCRetiredGraduated", before_graduated, gc_reports=gc_reports
+        )
     with And("CASGCRetiredRedeleted increased"):
         cas_event_grew(node, "CASGCRetiredRedeleted", before_redeleted)
 
@@ -193,8 +201,10 @@ def check_cas_replication_metrics(self):
             before_ref_mutations = cas_event(follower, "CASRefBatchedMutations")
             before_ref_flushes = cas_event(follower, "CASRefBatchFlushes")
             before_manifest = cas_event(follower, "CASManifestPut")
-            before_manifest_dedup = cas_event(follower, "CASManifestPutDeduplicated")
-            before_cw_attempts = cas_event(follower, "CASConditionalWriteAttempts")
+            before_manifest_dedup = cas_event_if_counted(
+                follower, "CASManifestPutDeduplicated"
+            )
+            before_cw_attempts = cas_event_if_counted(follower, "CASConditionalWriteAttempts")
             before_cw_committed = cas_event(follower, "CASConditionalWriteCommitted")
             before_confirm_mutation = cas_event(
                 follower, "CASRelinkConfirmRefusedRefMutationInFlight"
@@ -244,17 +254,19 @@ def check_cas_replication_metrics(self):
             cas_event_grew(follower, "CASRefBatchFlushes", before_ref_flushes)
         with And("the follower published a manifest"):
             after_manifest = cas_event(follower, "CASManifestPut")
-            after_manifest_dedup = cas_event(follower, "CASManifestPutDeduplicated")
-            assert (
-                after_manifest > before_manifest
-                or after_manifest_dedup > before_manifest_dedup
+            after_manifest_dedup = cas_event_if_counted(
+                follower, "CASManifestPutDeduplicated"
+            )
+            assert after_manifest > before_manifest or (
+                after_manifest_dedup is not None
+                and after_manifest_dedup > before_manifest_dedup
             ), error(
                 f"CASManifestPut before={before_manifest} after={after_manifest}; "
                 f"CASManifestPutDeduplicated before={before_manifest_dedup} "
                 f"after={after_manifest_dedup}"
             )
         with And("CASConditionalWriteAttempts increased on the follower"):
-            cas_event_grew(follower, "CASConditionalWriteAttempts", before_cw_attempts)
+            check_event_grew(follower, "CASConditionalWriteAttempts", before_cw_attempts)
         with And("CASConditionalWriteCommitted increased on the follower"):
             cas_event_grew(follower, "CASConditionalWriteCommitted", before_cw_committed)
         with And("CASBlobPut did not increase on the follower"):

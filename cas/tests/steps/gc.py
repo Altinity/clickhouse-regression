@@ -66,7 +66,8 @@ def parse_gc_run_report(output, disk):
     """Parse the one JSONEachRow object ``SYSTEM CAS GC RUN`` printed for ``disk``.
 
     Returns the same keys for every shape: ``disk``, ``shape``, ``status``
-    (one of ``GC_RUN_STATUSES``), ``blobs_deleted`` and ``manifests_deleted``.
+    (one of ``GC_RUN_STATUSES``), ``blobs_deleted`` and ``manifests_deleted``,
+    and the parsed row as ``row`` for columns that differ between shapes.
     """
     rows = []
     for line in output.splitlines():
@@ -104,6 +105,7 @@ def parse_gc_run_report(output, disk):
         }
 
     parsed["shape"] = shape
+    parsed["row"] = row
     parsed["manifests_deleted"] = int(row["manifests_deleted"])
     assert parsed["disk"] == disk, error(row)
     assert parsed["status"] in GC_RUN_STATUSES, error(row)

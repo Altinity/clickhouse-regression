@@ -121,6 +121,12 @@ class ParseGcRunReport(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_gc_run_report(json.dumps(row), "cas")
 
+    def test_report_keeps_the_row(self):
+        for shape in ("legacy", "typed"):
+            line = captured_lines(shape)[1]
+            report = parse_gc_run_report(line, "cas")
+            self.assertEqual(report["row"], json.loads(line))
+
     def test_empty_output_fails(self):
         with self.assertRaisesRegex(AssertionError, "did not return one row"):
             parse_gc_run_report("", "cas")

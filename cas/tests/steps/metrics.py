@@ -5,194 +5,13 @@ import re
 from testflows.core import *
 from testflows.asserts import error
 
+from cas.tests.steps import compat
+from cas.tests.steps.compat import EVENT, GC_RUN_COLUMN, server_shape
+
 BLOB_PUT = "CASBlobPut"
 
-
-CAS_PROFILE_EVENTS = (
-    "CASBlobPut",
-    "CASBlobPutDeduplicated",
-    "CASBlobOverwrite",
-    "CASBlobCompareSwap",
-    "CASBlobCompareSwapConflict",
-    "CASBlobHead",
-    "CASBlobHeadMiss",
-    "CASBlobBodyPutAvoided",
-    "CASBlobUploadFanoutBatches",
-    "CASBlobUploadFanoutTasks",
-    "CASRefBatchFlushes",
-    "CASRefBatchedMutations",
-    "CASRefBatchScopeCuts",
-    "CASRefQueueWaitMicroseconds",
-    "CASHotKeyQueueWaitMicroseconds",
-    "CASHotKeyCacheStarts",
-    "CASHotKeyReadStarts",
-    "CASHotKeyCacheVerdictsReread",
-    "CASRefRecoveryRestarts",
-    "CASRefRecoveryRetries",
-    "CASRefAppendWedged",
-    "CASRefAppendPreAttemptRefused",
-    "CASRefAppendUnwedged",
-    "CASRefAppendDefiniteFailure",
-    "CASRefAppendSealRejected",
-    "CASRefAppendOccupantUnreadable",
-    "CASRelinkConfirmRefusedRefMutationInFlight",
-    "CASRelinkConfirmRefusedLaneWedged",
-    "CASRelinkConfirmRefusedLaneBroken",
-    "CASRelinkConfirmRefusedStateLockBusy",
-    "CASRelinkConfirmRefusedMountCannotSpeak",
-    "CASRefNeedsRecovery",
-    "CASRefSweepDeferred",
-    "CASRefSweepRearmed",
-    "CASRefStalePrecommitsReclaimed",
-    "CASRefRollbackBestEffortDropFailed",
-    "CASRefTableEvictions",
-    "CASRefGlobalListPages",
-    "CASRefLogBodyGets",
-    "CASRefManifestBodyFoldGets",
-    "CASRefEmittedEdges",
-    "CASRefCleanupObjectsDeleted",
-    "CASRefSnapshotPutBytes",
-    "CASRefSnapshotTailLogs",
-    "CASRefSnapshotPublishDispatched",
-    "CASRefMaterializeInPlace",
-    "CASRefMaterializeCopy",
-    "CASRefSnapshotPublishBackoff",
-    "CASRefCheckpointPublished",
-    "CASRefCheckpointIdenticalSkip",
-    "CASRefCheckpointNotAdvanced",
-    "CASGCClampSuppressedPasses",
-    "CASGCDeadPrecommitSkipped",
-    "CASBlobGet",
-    "CASBlobGetStream",
-    "CASBlobDelete",
-    "CASBlobList",
-    "CASRefRepoint",
-    "CASManifestPut",
-    "CASManifestPutDeduplicated",
-    "CASManifestOverwrite",
-    "CASManifestCompareSwap",
-    "CASManifestCompareSwapConflict",
-    "CASManifestHead",
-    "CASManifestHeadMiss",
-    "CASManifestGet",
-    "CASManifestGetStream",
-    "CASManifestDelete",
-    "CASManifestList",
-    "CASRootPut",
-    "CASRootPutDeduplicated",
-    "CASRootOverwrite",
-    "CASRootCompareSwap",
-    "CASRootCompareSwapConflict",
-    "CASRootHead",
-    "CASRootHeadMiss",
-    "CASRootGet",
-    "CASRootGetStream",
-    "CASRootDelete",
-    "CASRootList",
-    "CASGCPut",
-    "CASGCPutDeduplicated",
-    "CASGCOverwrite",
-    "CASGCCompareSwap",
-    "CASGCRetireReplaced",
-    "CASGCCompareSwapConflict",
-    "CASGCHead",
-    "CASGCHeadMiss",
-    "CASGCGet",
-    "CASGCGetStream",
-    "CASGCDelete",
-    "CASGCList",
-    "CASGCReadAheadHit",
-    "CASGCReadAheadMiss",
-    "CASGCReadAheadWasted",
-    "CASServerPut",
-    "CASServerPutDeduplicated",
-    "CASServerOverwrite",
-    "CASServerCompareSwap",
-    "CASServerCompareSwapConflict",
-    "CASServerHead",
-    "CASServerHeadMiss",
-    "CASServerGet",
-    "CASServerGetStream",
-    "CASServerDelete",
-    "CASServerList",
-    "CASOtherPut",
-    "CASOtherPutDeduplicated",
-    "CASOtherOverwrite",
-    "CASOtherCompareSwap",
-    "CASOtherCompareSwapConflict",
-    "CASOtherHead",
-    "CASOtherHeadMiss",
-    "CASOtherGet",
-    "CASOtherGetStream",
-    "CASOtherDelete",
-    "CASOtherList",
-    "CASGCRetiredCondemned",
-    "CASGCRetiredSpared",
-    "CASGCRetiredSparedByReref",
-    "CASGCRetiredGraduated",
-    "CASGCRetiredRedeleted",
-    "CASGCUnmatchedRemoveDeltas",
-    "CASGCCondemnMarkerUnconfirmedCarry",
-    "CASGCHeartbeatFenceOuts",
-    "CASGCMetaWriteAnomaly",
-    "CASMetaPut",
-    "CASMetaCompareSwap",
-    "CASMetaDelete",
-    "CASMetaCreateClean",
-    "CASMetaAdoptBackfill",
-    "CASMetaResurrectClean",
-    "CASGCMetaOps",
-    "CASGCEnumerationPages",
-    "CASBulkDeleteRequests",
-    "CASGCRefWalkPlansBuilt",
-    "CASGCUnmatchedAdoptedParentLives",
-    "CASGCStuckRemovals",
-    "CASGCNamespaceCleanupLeaks",
-    "CASDetachedWorkDrainTimeouts",
-    "CASEventDroppedContextExpired",
-    "CASGCUnappliedFoldedTransactions",
-    "CASGCRebuildVirginByEnumeration",
-    "CASPartFolderViewHits",
-    "CASPartFolderViewValidationMismatches",
-    "CASPartFolderViewMisses",
-    "CASPartFolderViewOversizedBypasses",
-    "CASPartFolderViewInvalidations",
-    "CASPartFolderManifestGets",
-    "CASConditionalWriteAttempts",
-    "CASConditionalWriteCommitted",
-    "CASConditionalWriteDefiniteFailure",
-    "CASConditionalWriteUnresolved",
-    "CASConditionalWriteFenceLostPostWrite",
-    "CASRequestAttempt",
-    "CASRequestReissue",
-    "CASRequestConflictPause",
-    "CASRequestResolveRead",
-    "CASRequestGaveUp",
-    "CASRequestRefused",
-    "CASRequestFenceLostPostWrite",
-    "CASRequestConnectFailureHint",
-    "CASRequestFirstAttemptFuse",
-    "CASMountRenewalAttempts",
-    "CASMountRenewalRetries",
-    "CASMountRenewalResolved",
-    "CASMountRenewalRecovered",
-    "CASMountRenewalDeadlineExceeded",
-    "CASMountLeaseLost",
-    "CASRemountAttempts",
-    "CASRemountSucceeded",
-    "CASRemountFailed",
-    "CASMountReleaseSkippedForeignOccupant",
-    "CASMountExclusivityViolation",
-    "CASRemountHeldTransient",
-    "CASIdentityLost",
-    "CASDataRootVanished",
-    "CASRefRecoveryEpochSealed",
-    "CASRefRecoveryEpochSealAdopted",
-    "CASRefRecoveryStragglerAdopted",
-    "CASRefRecoveryCancelled",
-    "CASRefRecoveryStreamHole",
-    "CASBlobAdoptTrusted",
-)
+# Every CAS* ProfileEvent, keyed by ``compat`` shape.
+CAS_PROFILE_EVENTS = compat.PROFILE_EVENTS
 
 CAS_CURRENT_METRICS = (
     "CASPartFolderCacheBytes",
@@ -246,32 +65,101 @@ def _cas_name(name):
     return name
 
 
-def cas_event(node, name):
-    """Return one ProfileEvent from ``system.events``, including zero."""
-    name = _cas_name(name)
+def _event_value(node, server_event):
     result = node.query(
-        f"SELECT value FROM system.events WHERE event = '{name}' "
+        f"SELECT value FROM system.events WHERE event = '{_cas_name(server_event)}' "
         "SETTINGS system_events_show_zero_values = 1"
     )
     value = result.output.strip()
     assert value.lstrip("-").isdigit(), error(
-        f"{name} is not in system.events: {result.output}"
+        f"{server_event} is not in system.events: {result.output}"
     )
     return int(value)
+
+
+def _request_cells_value(node, cells):
+    requests = ", ".join(f"'{request}'" for request in cells.requests)
+    outcomes = ", ".join(f"'{outcome}'" for outcome in cells.outcomes)
+    # A cell appears at its first count, so no row means zero.
+    result = node.query(
+        "SELECT sum(value) FROM system.dimensional_metrics "
+        "WHERE metric = 'cas_requests_total' "
+        f"AND labels['request'] IN ({requests}) AND labels['outcome'] IN ({outcomes})"
+    )
+    return int(float(result.output.strip()))
+
+
+def cas_event(node, name):
+    """Return one CAS counter, including zero, by its name on old servers.
+
+    ``compat.NAMES`` gives the event or the ``cas_requests_total`` cells that
+    hold it on ``node``. Fails, naming the counter, when ``node`` has neither.
+    """
+    _cas_name(name)
+    shape = server_shape(node)
+    found = compat.lookup(shape, EVENT, name)
+    if isinstance(found, compat.RequestCells):
+        return _request_cells_value(node, found)
+    return _event_value(node, compat.server_name(shape, EVENT, name))
+
+
+def cas_event_if_counted(node, name):
+    """Return ``cas_event`` for ``name``, or None when ``node`` has no counter for it."""
+    found = compat.lookup(server_shape(node), EVENT, name)
+    if found is None or isinstance(found, compat.FromGcRunColumn):
+        return None
+    return cas_event(node, name)
+
+
+def _described(node, name):
+    shape = server_shape(node)
+    found = compat.lookup(shape, EVENT, name)
+    return name if found == name else f"{name} ({found} on {shape} servers)"
 
 
 def cas_event_grew(node, name, before):
     """Assert ``name`` is strictly larger than the saved baseline."""
     after = cas_event(node, name)
-    assert after > before, error(f"{name}: before={before} after={after}")
+    assert after > before, error(
+        f"{_described(node, name)}: before={before} after={after}"
+    )
     return after
 
 
 def cas_event_unchanged(node, name, before):
     """Assert ``name`` is still at the saved baseline."""
     after = cas_event(node, name)
-    assert after == before, error(f"{name}: before={before} after={after}")
+    assert after == before, error(
+        f"{_described(node, name)}: before={before} after={after}"
+    )
     return after
+
+
+def check_event_grew(node, name, before, gc_reports=()):
+    """Assert that the counter ``name`` grew since ``before`` and return its value.
+
+    When ``node`` reports the value in a column of the ``SYSTEM CAS GC RUN`` rows
+    instead, sums that column over ``gc_reports`` (from ``collect_garbage``). When
+    ``node`` has no source for it, skips the current step with the reason.
+    """
+    shape = server_shape(node)
+    found = compat.lookup(shape, EVENT, name)
+    if found is None:
+        skip(reason=compat.absence_reason(shape, EVENT, name))
+    if isinstance(found, compat.FromGcRunColumn):
+        assert gc_reports, error(
+            f"{name} is read from SYSTEM CAS GC RUN rows on {shape} servers; pass gc_reports"
+        )
+        total = sum(
+            int(compat.row_value(report["row"], shape, GC_RUN_COLUMN, found.column))
+            for report in gc_reports
+        )
+        column = compat.server_name(shape, GC_RUN_COLUMN, found.column)
+        assert total > 0, error(
+            f"{name}: {column} is 0 in every GC report: {[r['row'] for r in gc_reports]}"
+        )
+        return total
+    return cas_event_grew(node, name, before)
 
 
 def cas_gauge(node, name):
@@ -283,6 +171,14 @@ def cas_gauge(node, name):
         f"{name} is not in system.metrics: {result.output}"
     )
     return int(value)
+
+
+class CasEvents(dict):
+    """``CAS*`` ProfileEvents of one server, with the ``compat`` shape of that server."""
+
+    def __init__(self, values, shape):
+        super().__init__(values)
+        self.shape = shape
 
 
 def cas_events_snapshot(node):
@@ -298,7 +194,17 @@ def cas_events_snapshot(node):
         "FORMAT TabSeparated "
         "SETTINGS system_events_show_zero_values = 1"
     )
-    return _int_map(result.output)
+    shape = server_shape(node)
+    snapshot = CasEvents(_int_map(result.output), shape)
+    # A delta has no row for an unchanged counter, so check here that the
+    # counters the delta helpers read exist.
+    for name in (BLOB_PUT,) + _AVOIDED_OR_DEDUPED:
+        server_event = compat.lookup(shape, EVENT, name)
+        assert server_event is None or server_event in snapshot, error(
+            f"{name} is {server_event} on {shape} servers, but system.events has no "
+            f"such counter: {sorted(snapshot)}"
+        )
+    return snapshot
 
 
 def cas_current_metrics(node):
@@ -319,9 +225,16 @@ def cas_metrics(node):
     return cas_events_snapshot(node), cas_current_metrics(node)
 
 
+# Summed: a blob that one server shape counts in two events, the other counts in one.
+_AVOIDED_OR_DEDUPED = ("CASBlobPutDeduplicated", "CASBlobBodyPutAvoided")
+
+
 def cas_events_delta(before, after):
-    """Positive deltas of CAS counters between two snapshots."""
-    delta = {}
+    """Positive deltas of CAS counters between two ``cas_events_snapshot`` results."""
+    assert before.shape == after.shape, error(
+        f"snapshots of two server shapes: {before.shape} and {after.shape}"
+    )
+    delta = CasEvents({}, after.shape)
     for name, value in after.items():
         change = value - before.get(name, 0)
         if change > 0:
@@ -329,16 +242,24 @@ def cas_events_delta(before, after):
     return delta
 
 
+def _shape_of(delta):
+    assert isinstance(delta, CasEvents), error(
+        "pass a delta of cas_events_snapshot results, which carry the server shape"
+    )
+    return delta.shape
+
+
 def blob_body_puts(delta):
     """Large blob body uploads in a CAS events delta."""
-    return int(delta.get(BLOB_PUT, 0))
+    shape = _shape_of(delta)
+    return int(delta.get(compat.server_name(shape, EVENT, BLOB_PUT), 0))
 
 
 def blob_puts_avoided_or_deduped(delta):
     """Dedup / body-put-avoided signal that a fetch reused existing blobs."""
-    return int(delta.get("CASBlobPutDeduplicated", 0)) + int(
-        delta.get("CASBlobBodyPutAvoided", 0)
-    )
+    shape = _shape_of(delta)
+    names = {compat.lookup(shape, EVENT, name) for name in _AVOIDED_OR_DEDUPED}
+    return sum(int(delta.get(name, 0)) for name in names if name is not None)
 
 
 @TestStep(Then)
@@ -351,11 +272,12 @@ def assert_blob_bodies_were_uploaded(self, delta):
     absence of uploads on the writer is a harness failure, not a pass.
     """
     puts = blob_body_puts(delta)
-    note(f"writer {BLOB_PUT}={puts}")
+    uploads = compat.server_name(delta.shape, EVENT, BLOB_PUT)
+    note(f"writer {uploads}={puts}")
     assert puts > 0, error(
-        f"expected blob bodies to be published but {BLOB_PUT}={puts}. Either the "
+        f"expected blob bodies to be published but {uploads}={puts}. Either the "
         f"payload was too small to create blob bodies or this build does not "
-        f"report {BLOB_PUT}, in which case counter-based proofs are not "
+        f"report {uploads}, in which case counter-based proofs are not "
         f"meaningful here. Observed CAS counters: {sorted(delta)}"
     )
     return puts
@@ -370,11 +292,12 @@ def assert_no_blob_reupload_on_fetch(self, delta, writer_puts, tolerance=0.25):
     that re-published the same content would approach ``writer_puts``.
     """
     puts = blob_body_puts(delta)
+    uploads = compat.server_name(delta.shape, EVENT, BLOB_PUT)
     avoided = blob_puts_avoided_or_deduped(delta)
     limit = max(1, int(writer_puts * tolerance))
-    note(f"reader {BLOB_PUT}={puts} (limit {limit}), avoided/deduped={avoided}")
+    note(f"reader {uploads}={puts} (limit {limit}), avoided/deduped={avoided}")
     assert puts <= limit, error(
-        f"reader re-uploaded blob bodies during fetch: {BLOB_PUT}={puts} "
+        f"reader re-uploaded blob bodies during fetch: {uploads}={puts} "
         f"against a writer that uploaded {writer_puts}; fetch should relink "
         f"shared content instead of copying it. Reader delta: {delta}"
     )
