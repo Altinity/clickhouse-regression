@@ -185,8 +185,8 @@ class CasEvents(dict):
         self.shape = shape
 
 
-def cas_events_snapshot(node):
-    """All ``CAS*`` ProfileEvents on ``node``, including zeros.
+def cas_server_events(node):
+    """All ``CAS*`` ProfileEvents on ``node`` under the server's own names, including zeros.
 
     ``system.events`` omits a counter that has never incremented unless
     ``system_events_show_zero_values = 1``. Without that, "not in the binary"
@@ -198,8 +198,13 @@ def cas_events_snapshot(node):
         "FORMAT TabSeparated "
         "SETTINGS system_events_show_zero_values = 1"
     )
+    return _int_map(result.output)
+
+
+def cas_events_snapshot(node):
+    """``cas_server_events`` plus the ``compat.NAMES`` counters under their old names."""
     shape = server_shape(node)
-    events = _int_map(result.output)
+    events = cas_server_events(node)
     cells = _request_cells(node) if shape == compat.NEW else {}
     snapshot = CasEvents(events, shape)
     snapshot.update(compat.suite_event_values(shape, events, cells))
@@ -224,10 +229,11 @@ def cas_current_metrics(node):
 def cas_metrics(node):
     """All CAS ProfileEvents and CurrentMetrics on ``node``.
 
-    Returns ``(events, gauges)``. Events are cumulative counters; gauges are
-    the live cache / thread-pool sizes from ``system.metrics``.
+    Returns ``(events, gauges)`` under the server's own names. Events are
+    cumulative counters; gauges are the live cache / thread-pool sizes from
+    ``system.metrics``.
     """
-    return cas_events_snapshot(node), cas_current_metrics(node)
+    return cas_server_events(node), cas_current_metrics(node)
 
 
 _AVOIDED_OR_DEDUPED = ("CASBlobPutDeduplicated", "CASBlobBodyPutAvoided")

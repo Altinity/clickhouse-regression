@@ -55,6 +55,8 @@ class FakeServer:
             return Result(
                 "".join(f"{name}\t{value}\n" for name, value in self.events.items())
             )
+        if "FROM system.metrics WHERE metric LIKE 'CAS%'" in sql:
+            return Result("")
         if "FROM system.events WHERE event = '" in sql:
             name = sql.split("event = '")[1].split("'")[0]
             return Result(f"{self.events[name]}\n" if name in self.events else "")
@@ -91,6 +93,13 @@ class CounterHelpers(unittest.TestCase):
         for shape in compat.SHAPES:
             snapshot = metrics.cas_events_snapshot(self.server(shape))
             self.assertEqual(snapshot.shape, shape)
+
+    def test_registry_lists_the_server_names(self):
+        # The registry check compares these names with the server's own list, so
+        # suite names added for counter checks must not be in it.
+        for shape in compat.SHAPES:
+            events, _ = metrics.cas_metrics(self.server(shape))
+            self.assertEqual(sorted(events), sorted(compat.PROFILE_EVENTS[shape]))
 
     def test_blob_uploads_of_old_server(self):
         node = self.server(compat.OLD)
