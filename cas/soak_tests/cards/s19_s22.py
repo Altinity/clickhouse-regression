@@ -249,7 +249,9 @@ class S20(Scenario):
             )
         )
         cas = int(follower.get("CASRootCompareSwap", 0) or 0)
-        if cas > 0:
+        if C.skip_if_removed(result, cl, "CASRootCompareSwap", "follower publishes its own refs"):
+            pass
+        elif cas > 0:
             result.add(Verdict.check("follower publishes its own refs", "CASRootCompareSwap > 0", cas, True))
         else:
             result.add(
@@ -362,7 +364,9 @@ class S21(Scenario):
         all_cols = " + ".join(f"length(c{i})" for i in range(ncols))
         cl.node1.query(f"SELECT sum({all_cols}) FROM {table} FORMAT Null")
         all_get = int(cw2().get("_total", {}).get("CASBlobGet", 0) or 0)
-        if all_get == 0 and one_get == 0:
+        if C.skip_if_removed(result, cl, "CASBlobGet", "column-subset fetches only required blobs"):
+            pass
+        elif all_get == 0 and one_get == 0:
             result.add(
                 Verdict.inconclusive(
                     "column-subset fetches only required blobs",

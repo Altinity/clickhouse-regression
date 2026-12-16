@@ -387,6 +387,33 @@ def removed_event_reason(cluster, name):
     return compat.absence_reason(server_shape(cluster.node1), compat.EVENT, name)
 
 
+def per_query_absence_reason(cluster, names):
+    """Why the query ``ProfileEvents`` of ``cluster`` lack some of ``names``; empty when they have all.
+
+    New servers count backend requests only in the server-wide ``cas_requests_total``.
+    """
+    shape = server_shape(cluster.node1)
+    missing = [n for n in names if not isinstance(compat.lookup(shape, compat.EVENT, n), str)]
+    if not missing:
+        return ""
+    return (
+        f"{', '.join(missing)} not counted per query on {shape} servers: "
+        "cas_requests_total is server-wide"
+    )
+
+
+def skip_if_removed(result, cluster, name, check_name):
+    """Record ``check_name`` as skipped when the servers have no counter for ``name``.
+
+    A delta reads such a counter as zero, so a check of it would pass vacuously.
+    Returns True when the check is skipped.
+    """
+    reason = removed_event_reason(cluster, name)
+    if reason:
+        result.add(Verdict.skipped(check_name, reason))
+    return bool(reason)
+
+
 def cluster_events_snapshot(cluster) -> dict:
     return {n.container: events_snapshot(n) for n in cluster.nodes()}
 

@@ -492,11 +492,15 @@ class S41(Scenario):
             "CASBlobBodyPutAvoided": body_avoided,
             "head_trace_pct_of_real": head_time_pct,
         }
-        result.add(Verdict(
-            "(d) HEAD-before-PUT dedup-gate share",
-            "count of dedup HEADs + their share of Real trace time",
-            f"CASBlobHeadFirst={head_first}, body-avoided={body_avoided}; "
-            f"HEAD-gate Real trace share={head_time_pct}%", "pass"))
+        per_query_d = C.per_query_absence_reason(cl, ("CASBlobPut", "CASBlobBodyPutAvoided"))
+        if per_query_d:
+            result.add(Verdict.skipped("(d) HEAD-before-PUT dedup-gate share", per_query_d))
+        else:
+            result.add(Verdict(
+                "(d) HEAD-before-PUT dedup-gate share",
+                "count of dedup HEADs + their share of Real trace time",
+                f"CASBlobHeadFirst={head_first}, body-avoided={body_avoided}; "
+                f"HEAD-gate Real trace share={head_time_pct}%", "pass"))
 
         # (e) S3 op budget: PUT/HEAD/GET per part and per GiB (CA leg).
         n_parts = (ca.get("parts") or {}).get("new_parts") or (ca.get("parts") or {}).get("active") or 0
@@ -523,11 +527,15 @@ class S41(Scenario):
         budget["plain_s3_puts"] = _opp("S3PutObject", "DiskS3PutObject")
         budget["plain_s3_heads"] = _opp("S3HeadObject", "DiskS3HeadObject")
         result.observations["s3_op_budget"] = budget
-        result.add(Verdict(
-            "(e) S3 op budget (CA leg)", "PUT/HEAD/GET per part and per GiB",
-            f"{puts} PUT / {heads} HEAD / {gets} GET over {n_parts} parts "
-            f"({budget['puts_per_part']} PUT/part, {budget['heads_per_part']} HEAD/part); "
-            f"plain S3: {budget['plain_s3_puts']} PUT / {budget['plain_s3_heads']} HEAD", "pass"))
+        per_query_e = C.per_query_absence_reason(cl, ("CASBlobPut", "CASManifestPut", "CASBlobHead", "CASRootGet"))
+        if per_query_e:
+            result.add(Verdict.skipped("(e) S3 op budget (CA leg)", per_query_e))
+        else:
+            result.add(Verdict(
+                "(e) S3 op budget (CA leg)", "PUT/HEAD/GET per part and per GiB",
+                f"{puts} PUT / {heads} HEAD / {gets} GET over {n_parts} parts "
+                f"({budget['puts_per_part']} PUT/part, {budget['heads_per_part']} HEAD/part); "
+                f"plain S3: {budget['plain_s3_puts']} PUT / {budget['plain_s3_heads']} HEAD", "pass"))
 
         # Ledger batch-size sanity (design cites measured batch 1.0 on the serial commit path).
         flushes = pe_ca.get("CASRefBatchFlushes", 0)

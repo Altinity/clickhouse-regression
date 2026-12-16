@@ -94,6 +94,44 @@ def removed_counter_reason(self):
 
 
 @TestScenario
+@Name("check of a removed counter is skipped only on new servers")
+def check_of_removed_counter_is_skipped(self):
+    fresh_shapes()
+    new = FakeCluster(FakeHttpNode("new5", compat.NEW, []))
+    result = ScenarioResult(scenario="S99", title="t", priority="P0", seed=1)
+    assert C.skip_if_removed(result, new, "CASRefRepoint", "repoints == 0") is True, error()
+    assert result.verdicts[-1].status == SKIPPED, error()
+    assert "CASRefRepoint" in result.verdicts[-1].note, error()
+    old = FakeCluster(FakeHttpNode("old5", compat.OLD, []))
+    result = ScenarioResult(scenario="S99", title="t", priority="P0", seed=1)
+    assert C.skip_if_removed(result, old, "CASRefRepoint", "repoints == 0") is False, error()
+    assert C.skip_if_removed(result, new, "CASBlobPut", "puts > 0") is False, error()
+    assert result.verdicts == [], error()
+
+
+@TestScenario
+@Name("per-query request counters are missing only on new servers")
+def per_query_request_counters(self):
+    fresh_shapes()
+    new = FakeCluster(FakeHttpNode("new6", compat.NEW, []))
+    old = FakeCluster(FakeHttpNode("old6", compat.OLD, []))
+    reason = C.per_query_absence_reason(new, ("CASBlobPut", "CASRefBatchFlushes", "CASBlobBodyPutAvoided"))
+    assert reason.startswith("CASBlobPut not counted per query"), error(reason)
+    assert C.per_query_absence_reason(new, ("CASRefBatchFlushes",)) == "", error()
+    assert C.per_query_absence_reason(old, ("CASBlobPut",)) == "", error()
+
+
+@TestScenario
+@Name("disk state of a new server reads as the old lifecycle")
+def disk_state_query(self):
+    sql = compat.DISK_LIFECYCLE_QUERY[compat.NEW].format(disk="ca")
+    assert "FROM system.cas_disks WHERE disk_name = 'ca'" in sql, error(sql)
+    assert "state = 'PoolForgotten', 'vanished(forgotten)'" in sql, error(sql)
+    assert "state = 'PoolReplaced', 'vanished(replaced)'" in sql, error(sql)
+    assert "FROM system.cas_mounts WHERE disk = 'ca'" in compat.DISK_LIFECYCLE_QUERY[compat.OLD].format(disk="ca"), error()
+
+
+@TestScenario
 @Name("cas_log counts of a new server use the old types")
 def cas_log_counts_new_server(self):
     fresh_shapes()

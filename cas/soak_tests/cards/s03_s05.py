@@ -150,14 +150,15 @@ class S03(Scenario):
             )
         )
         repoints = int(delta.get("CASRefRepoint", 0))
-        result.add(
-            Verdict.check(
-                "CASRefRepoint == 0 on the non-transactional profile",
-                "0",
-                repoints,
-                repoints == 0,
+        if not C.skip_if_removed(result, cl, "CASRefRepoint", "CASRefRepoint == 0 on the non-transactional profile"):
+            result.add(
+                Verdict.check(
+                    "CASRefRepoint == 0 on the non-transactional profile",
+                    "0",
+                    repoints,
+                    repoints == 0,
+                )
             )
-        )
         peak = C.record_peak_memory(result, smp, label="peak MemoryResident during idle GC")
         if peak is not None:
             result.add(
@@ -331,14 +332,15 @@ class S04(Scenario):
                 replaced == 0 and spared == 0,
             )
         )
-        result.add(
-            Verdict.check(
-                "CASRefRepoint == 0 on the non-transactional profile",
-                "0",
-                int(delta.get("CASRefRepoint", 0)),
-                int(delta.get("CASRefRepoint", 0)) == 0,
+        if not C.skip_if_removed(result, cl, "CASRefRepoint", "CASRefRepoint == 0 on the non-transactional profile"):
+            result.add(
+                Verdict.check(
+                    "CASRefRepoint == 0 on the non-transactional profile",
+                    "0",
+                    int(delta.get("CASRefRepoint", 0)),
+                    int(delta.get("CASRefRepoint", 0)) == 0,
+                )
             )
-        )
         if keep_tables:
             C.assert_replicas_agree(
                 result, cl, C.table_checksum_query(keep_tables[0]), name="S04 surviving-table replica agreement"
@@ -439,7 +441,9 @@ class S05(Scenario):
         rounds = max(1, len(durs))
         log_body_gets = int(delta.get("CASRefLogBodyGets", 0))
         get_per_round = log_body_gets / rounds
-        if durs:
+        if C.skip_if_removed(result, cl, "CASRefLogBodyGets", "idle tables don't dominate GC GETs"):
+            pass
+        elif durs:
             result.add(
                 Verdict.check(
                     "idle tables don't dominate GC GETs",
@@ -464,14 +468,15 @@ class S05(Scenario):
                 int(delta.get("CASBlobList", 0)) == 0,
             )
         )
-        result.add(
-            Verdict.check(
-                "CASRefRepoint == 0 on the non-transactional profile",
-                "0",
-                int(delta.get("CASRefRepoint", 0)),
-                int(delta.get("CASRefRepoint", 0)) == 0,
+        if not C.skip_if_removed(result, cl, "CASRefRepoint", "CASRefRepoint == 0 on the non-transactional profile"):
+            result.add(
+                Verdict.check(
+                    "CASRefRepoint == 0 on the non-transactional profile",
+                    "0",
+                    int(delta.get("CASRefRepoint", 0)),
+                    int(delta.get("CASRefRepoint", 0)) == 0,
+                )
             )
-        )
         peak = C.record_peak_memory(result, smp, label="peak MemoryResident with many idle tables")
         if peak is not None:
             result.add(

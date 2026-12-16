@@ -184,7 +184,9 @@ class S06(Scenario):
             all_gets = cw2().get("_total", {}).get("CASBlobGet", 0)
             result.observations["s06_subset_CasBlobGet"] = subset_gets
             result.observations["s06_allcol_CasBlobGet"] = all_gets
-            if all_gets > 0:
+            if C.skip_if_removed(result, cl, "CASBlobGet", "column-subset avoids full fetch"):
+                pass
+            elif all_gets > 0:
                 result.add(
                     Verdict.check(
                         "column-subset avoids full fetch",
@@ -400,7 +402,9 @@ class S08(Scenario):
                     "pool shape unavailable at peak",
                 )
             )
-        if cas_total > 0:
+        if C.skip_if_removed(result, cl, "CASRootCompareSwap", "CAS contention bounded"):
+            pass
+        elif cas_total > 0:
             ratio = cas_conflict / cas_total
             result.add(
                 Verdict.check(
