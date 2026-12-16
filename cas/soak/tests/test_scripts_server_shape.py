@@ -94,3 +94,18 @@ def test_relink_smoke_compares_blob_puts_without_defaults():
     text = (_SCRIPTS / "smoke_relink_validate.sh").read_text()
     assert '|| echo "0"' not in text
     assert 'blob_put_after" != "$blob_put_before"' in text
+
+
+def test_readme_counter_table_follows_the_name_table():
+    import re
+
+    readme = (_SCRIPTS.parent / "scenarios" / "README.md").read_text()
+    rows = re.findall(r"^\| `(CAS\w+)` \| (.*) \|$", readme, re.M)
+    assert rows
+    for name, text in rows:
+        found = compat.lookup(compat.NEW, compat.EVENT, name)
+        if found is None:
+            reason = compat.absence_reason(compat.NEW, compat.EVENT, name)
+            assert text == "not counted: " + reason.split(" is removed: ", 1)[1], name
+        else:
+            assert not text.startswith("not counted"), name
