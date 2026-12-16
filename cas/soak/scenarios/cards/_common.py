@@ -100,6 +100,13 @@ def skip_if_removed(result, cluster, name, check_name):
     return bool(reason)
 
 
+def per_query_value(cluster, profile_events, name):
+    """`name` in a query's `ProfileEvents`, or "not counted per query: ..." when the servers do
+    not count it per query."""
+    reason = per_query_absence_reason(cluster, (name,))
+    return f"not counted per query: {reason}" if reason else profile_events.get(name, 0)
+
+
 def per_query_absence_reason(cluster, names):
     """Why the per-query `ProfileEvents` of the servers lack some of the old events `names`; empty
     when they have all. New servers count backend requests only in the server-wide

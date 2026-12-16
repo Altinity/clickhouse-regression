@@ -317,6 +317,17 @@ def per_query_request_counters(self):
 
 
 @TestScenario
+@Name("a per-query value a new server does not count is not zero")
+def per_query_value_not_counted(self):
+    fresh_shapes()
+    new = FakeCluster(FakeHttpNode("new7", compat.NEW, []))
+    old = FakeCluster(FakeHttpNode("old7", compat.OLD, []))
+    assert C.per_query_value(new, {}, "CASBlobPut").startswith("not counted per query: CASBlobPut"), error()
+    assert C.per_query_value(new, {"CASRefBatchFlushes": 2}, "CASRefBatchFlushes") == 2, error()
+    assert C.per_query_value(old, {}, "CASBlobBodyPutAvoided") == 0, error()
+
+
+@TestScenario
 @Name("disk state of a new server reads as the old lifecycle")
 def disk_state_query(self):
     sql = compat.DISK_LIFECYCLE_QUERY[compat.NEW].format(disk="ca")

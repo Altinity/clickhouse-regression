@@ -469,6 +469,13 @@ def removed_event_reason(cluster, name):
     return compat.absence_reason(cluster_shape(cluster), compat.EVENT, name)
 
 
+def per_query_value(cluster, profile_events, name):
+    """``name`` in a query's ``ProfileEvents``, or "not counted per query: ..." when the
+    servers do not count it per query."""
+    reason = per_query_absence_reason(cluster, (name,))
+    return f"not counted per query: {reason}" if reason else profile_events.get(name, 0)
+
+
 def per_query_absence_reason(cluster, names):
     """Why the query ``ProfileEvents`` of ``cluster`` lack some of ``names``; empty when they have all.
 

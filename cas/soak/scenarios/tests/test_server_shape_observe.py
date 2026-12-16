@@ -229,6 +229,17 @@ def test_per_query_counts_of_request_events_exist_only_on_old_servers():
     assert reason.startswith("CASBlobPut, CASBlobBodyPutAvoided, CASBlobGet not counted per query")
 
 
+def test_a_per_query_value_a_new_server_does_not_count_is_not_zero():
+    from scenarios.cards import _common
+
+    compat._shapes.clear()
+    new = Cluster(Node(compat.NEW, {}))
+    assert _common.per_query_value(new, {}, "CASBlobPut").startswith("not counted per query: CASBlobPut")
+    assert _common.per_query_value(new, {"CASRefBatchFlushes": 2}, "CASRefBatchFlushes") == 2
+    compat._shapes.clear()
+    assert _common.per_query_value(Cluster(Node(compat.OLD, {})), {}, "CASBlobBodyPutAvoided") == 0
+
+
 def test_observed_counter_values_say_what_was_not_counted():
     from scenarios.cards import _common
 

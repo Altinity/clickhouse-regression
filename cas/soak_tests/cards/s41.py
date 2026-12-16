@@ -483,8 +483,8 @@ class S41(Scenario):
 
         # (d) HEAD-before-PUT dedup-gate share.
         head_first = pe_ca.get("CASBlobHeadFirst", 0)
-        blob_put = pe_ca.get("CASBlobPut", 0)
-        body_avoided = pe_ca.get("CASBlobBodyPutAvoided", 0)
+        blob_put = C.per_query_value(cl, pe_ca, "CASBlobPut")
+        body_avoided = C.per_query_value(cl, pe_ca, "CASBlobBodyPutAvoided")
         head_bucket = rb.get("dedup_head_gate", 0)
         head_time_pct = round(100.0 * head_bucket / rb_total, 1) if rb_total else None
         result.observations["dedup_head_gate"] = {
