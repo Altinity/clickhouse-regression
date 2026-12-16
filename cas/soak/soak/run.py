@@ -814,6 +814,9 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
 
         if already_deleted_count > 0:
             log(f"dryrun: {already_deleted_count} keys already deleted, pending fold — tolerated")
+        if dr.get("unavailable"):
+            note_skipped_fsck_gate("dryrun-subset assert", f"preview incomplete, printed rows only: {dr['unavailable']}")
+            _detail_fsck_skipped = True
 
     # --- TRACK (do NOT hard-fail): residual unreachable is fold BACKLOG, not debris ----------
     # The label used to read "M-F debris, pending Full GC / B140". That attribution is WRONG and was

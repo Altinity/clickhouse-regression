@@ -159,6 +159,21 @@ def dryrun_unavailable(reason: str) -> dict:
     return {"count": None, "entries": None, "unavailable": reason}
 
 
+def dryrun_partial(reason: str, text: str) -> dict:
+    """A dry-run that failed: `count` is None; `entries` holds the rows it printed before failing,
+    or None when it printed no count line (no preview at all). A row there is a real candidate,
+    but the list may miss some."""
+    result = dryrun_unavailable(reason)
+    lines = [raw.strip() for raw in text.splitlines()]
+    if any(line.startswith(tuple(f"{key}=" for key in compat.DRYRUN_COUNT_KEYS.values())) for line in lines):
+        result["entries"] = [
+            {"reason": parts[0], "key": parts[1], "size": int(parts[2])}
+            for parts in (line.split("\t") for line in lines)
+            if len(parts) == 3 and parts[2].isdigit()
+        ]
+    return result
+
+
 def parse_dryrun(text: str) -> dict:
     """Parse the full stdout of `clickhouse-disks cas-gc-dryrun`.
 
@@ -315,7 +330,7 @@ def run_dryrun(container: str, disk: str = "ca_ro", timeout_s: float = 600.0) ->
     except subprocess.TimeoutExpired:
         raise FsckTimeout(f"cas-gc-dryrun exceeded {timeout_s}s on {container}")
     if p.returncode != 0:
-        result = dryrun_unavailable(f"cas-gc-dryrun exited with {p.returncode}: {p.stderr.strip()[:300]}")
+        result = dryrun_partial(f"cas-gc-dryrun exited with {p.returncode}: {p.stderr.strip()[:300]}", p.stdout)
     else:
         result = parse_dryrun(p.stdout)
     result["exit_code"] = p.returncode

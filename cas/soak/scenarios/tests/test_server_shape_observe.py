@@ -491,3 +491,19 @@ def test_s38_seal_on_a_node_that_did_not_answer_is_not_decided():
     sealed = NodeOneCluster(Node(compat.OLD, {"system.events": "CASRefRecoveryEpochSealed\t1"}, container="ch1"))
     compat._shapes.clear()
     assert s38._sealed(sealed) == (True, 1)
+
+
+def test_an_incomplete_dryrun_fails_on_a_printed_violation_and_never_passes():
+    fsck_detail = {"detail": [{"key": "pool/blobs/aa", "class": "unreachable"},
+                              {"key": "pool/blobs/bb", "class": "reachable"}]}
+    partial = {"count": None, "unavailable": "cas-gc-dryrun exited with 1: CORRUPTED_DATA"}
+
+    result = ScenarioResult("S99", "t", "P1", 1)
+    [v] = assertions.assert_dryrun_subset(result, fsck_detail, {**partial, "entries": [{"key": "pool/blobs/bb"}]})
+    assert v.status == "fail"
+    result = ScenarioResult("S99", "t", "P1", 1)
+    [v] = assertions.assert_dryrun_subset(result, fsck_detail, {**partial, "entries": [{"key": "pool/blobs/aa"}]})
+    assert v.status == "inconclusive" and "incomplete" in v.note
+    result = ScenarioResult("S99", "t", "P1", 1)
+    [v] = assertions.assert_dryrun_subset(result, fsck_detail, {"count": 1, "entries": [{"key": "pool/blobs/aa"}]})
+    assert v.status == "pass"

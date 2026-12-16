@@ -15,7 +15,7 @@ from cas.soak_tests.oracle.checker import (
     require_clean_stale_edge,
     wait_for_pool_consistent,
 )
-from cas.soak_tests.oracle.fsck import fsck_count, parse_dryrun, parse_fsck_stdout
+from cas.soak_tests.oracle.fsck import dryrun_partial, fsck_count, parse_dryrun, parse_fsck_stdout
 
 FSCK_CONFIG = "/etc/clickhouse-server/fsck-only.xml"
 FSCK_DISK = "ca_ro"
@@ -427,11 +427,7 @@ def cas_gc_dryrun(*, node=None, disk=FSCK_DISK, timeout=600):
         timeout,
     )
     if r.exitcode != 0:
-        result = {
-            "count": None,
-            "entries": None,
-            "unavailable": f"cas-gc-dryrun exited with {r.exitcode}",
-        }
+        result = dryrun_partial(f"cas-gc-dryrun exited with {r.exitcode}", r.output)
     else:
         result = parse_dryrun(r.output)
     result["exit_code"] = r.exitcode
@@ -590,6 +586,8 @@ def assert_pool_is_clean(fsck_result, dryrun_result, *, detail=True):
                     dryrun_result["entries"],
                     log_fn=note,
                 )
+                if dryrun_result.get("unavailable"):
+                    note(f"dryrun subset incomplete, the printed rows only: {dryrun_result['unavailable']}")
             else:
                 note(f"dryrun subset skipped: {why}")
     except CheckpointFailure as e:

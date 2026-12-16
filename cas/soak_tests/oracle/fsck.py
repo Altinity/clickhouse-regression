@@ -174,6 +174,21 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
     )
 
 
+def dryrun_partial(reason: str, text: str) -> dict:
+    """A dry-run that failed: ``count`` is None; ``entries`` holds the rows it printed
+    before failing, or None when it printed no count line (no preview at all). A row
+    there is a real candidate, but the list may miss some."""
+    result = {"count": None, "entries": None, "unavailable": reason}
+    lines = [raw.strip() for raw in text.splitlines()]
+    if any(line.startswith(tuple(f"{key}=" for key in compat.DRYRUN_COUNT_KEYS.values())) for line in lines):
+        result["entries"] = [
+            {"reason": parts[0], "key": parts[1], "size": int(parts[2])}
+            for parts in (line.split("\t") for line in lines)
+            if len(parts) == 3 and parts[2].isdigit()
+        ]
+    return result
+
+
 def parse_dryrun(text: str) -> dict:
     """Parse stdout of ``clickhouse disks cas-gc-dryrun``.
 

@@ -44,11 +44,27 @@ def test_parse_dryrun_refuses_output_it_cannot_trust(out):
         parse_dryrun(out)
 
 
-def test_failed_dryrun_has_no_count(monkeypatch):
+@pytest.mark.parametrize("stdout", [
+    # Old servers: rows of the healthy shards, then the refused ones.
+    "preview_deletes=1\nsnapshot=adopted\nunreachable\tpool/blobs/ab/abcd\t100\n"
+    "refused_shards=1\nrefused\tshard 1\n",
+    # New servers: one line per shard, then the rows.
+    "blobs_previewed=1\nis_snapshot_adopted=1\ngc_shard=0 blobs_previewed=1 status=Ok reason_code=None\n"
+    "gc_shard=1 blobs_previewed=NULL status=Failed reason_code=GCRunCorrupted detail=bad run\n"
+    "unreachable\tpool/blobs/ab/abcd\t100\n",
+])
+def test_failed_dryrun_keeps_the_rows_it_printed(monkeypatch, stdout):
     # A refused shard prints the rest of the preview, then fails.
-    stdout = "preview_deletes=0\nsnapshot=adopted\nrefused_shards=1\nrefused\tshard 1\n"
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(
         a[0], 1, stdout=stdout, stderr="CORRUPTED_DATA"))
     r = fsck.run_dryrun("ch1")
-    assert r["count"] is None and r["entries"] is None
+    assert r["count"] is None
+    assert r["entries"] == [{"reason": "unreachable", "key": "pool/blobs/ab/abcd", "size": 100}]
     assert "CORRUPTED_DATA" in r["unavailable"]
+
+
+def test_dryrun_that_failed_before_its_preview_has_no_rows(monkeypatch):
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(
+        a[0], 1, stdout="", stderr="ABORTED"))
+    r = fsck.run_dryrun("ch1")
+    assert r["count"] is None and r["entries"] is None

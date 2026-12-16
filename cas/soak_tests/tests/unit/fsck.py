@@ -270,6 +270,38 @@ def parse_dryrun_new_server(self):
     assert [e["reason"] for e in r["entries"]] == ["Unreachable", "Standing", "Pending", "Candidate"], error()
 
 
+@TestScenario
+@Name("a failed dryrun keeps the rows it printed")
+def failed_dryrun_keeps_printed_rows(self):
+    from types import SimpleNamespace
+
+    from cas.soak_tests.steps.checkpoint import cas_gc_dryrun
+
+    class Node:
+        name = "ch1"
+
+        def __init__(self, output):
+            self.output = output
+
+        def command(self, cmd, timeout=None, no_checks=False):
+            return SimpleNamespace(exitcode=1, output=self.output)
+
+    old = (
+        "preview_deletes=1\nsnapshot=adopted\nunreachable\tpool/blobs/ab/abcd\t100\n"
+        "refused_shards=1\nrefused\tshard 1\n"
+    )
+    new = (
+        "blobs_previewed=1\nis_snapshot_adopted=1\n"
+        "gc_shard=1 blobs_previewed=NULL status=Failed reason_code=GCRunCorrupted detail=bad run\n"
+        "Unreachable\tpool/blobs/ab/abcd\t100\n"
+    )
+    for out in (old, new):
+        r = cas_gc_dryrun(node=Node(out))
+        assert r["count"] is None and r["unavailable"], error(r)
+        assert [e["key"] for e in r["entries"]] == ["pool/blobs/ab/abcd"], error(r)
+    assert cas_gc_dryrun(node=Node(""))["entries"] is None, error()
+
+
 @TestFeature
 @Name("fsck")
 def feature(self):

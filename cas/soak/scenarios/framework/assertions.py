@@ -111,9 +111,15 @@ def assert_dryrun_subset(result, fsck_detail_res: dict, dryrun_res: dict):
     by_key = {r["key"]: r.get("class") for r in fsck_detail_res["detail"]}
     leaked_classes = {k: by_key.get(k, "NOT-IN-FSCK") for k in leaked}
     note = "" if ok else f"{len(leaked)} candidate(s) not deletable, classes={sorted(set(leaked_classes.values()))}, e.g. {leaked[:3]}"
-    v = result.add(Verdict.check("dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset",
-                                 f"{len(candidate_keys)} candidates / {len(deletable_keys)} deletable",
-                                 ok, note))
+    if ok and dryrun_res.get("unavailable"):
+        v = result.add(Verdict.inconclusive(
+            "dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset",
+            f"the {len(candidate_keys)} printed candidates are deletable, but the preview is incomplete: "
+            f"{dryrun_res['unavailable']}"))
+    else:
+        v = result.add(Verdict.check("dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset",
+                                     f"{len(candidate_keys)} candidates / {len(deletable_keys)} deletable",
+                                     ok, note))
     if leaked:
         result.note_anomaly(f"GC dry-run proposed deleting {len(leaked)} key(s) NOT in the deletable "
                             f"set (classes={leaked_classes}): {leaked[:10]}")
