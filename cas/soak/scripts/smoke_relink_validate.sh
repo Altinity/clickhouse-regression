@@ -26,14 +26,22 @@ Q1_fmt() { curl -sf "http://localhost:8123/?output_format_pretty_single_large_nu
 Q2_fmt() { curl -sf "http://localhost:8124/?output_format_pretty_single_large_number_tip_threshold=0" --data-binary "$1"; }
 source scripts/cas_server_shape.sh
 # Blob PUTs on ch2: the `CASBlobPut` event on old servers, the blob/put/ok cell of
-# `cas_requests_total` on new ones. Fails unless the answer is a number.
+# `cas_requests_total` on new ones. The count is only printed, so a query ch2 does not answer
+# prints "not read"; a shape that is neither old nor new, or an answer that is not a number, fails.
 ch2_blob_puts() {
-    local shape value
-    shape=$(cas_server_shape Q2) || return 1
+    local shape value status=0
+    shape=$(cas_server_shape Q2) || status=$?
+    if [ "$status" -eq 2 ]; then
+        echo "not read: ch2 did not answer the shape probe"
+        return 0
+    fi
+    [ "$status" -eq 0 ] || return 1
     if [ "$shape" = new ]; then
-        value=$(Q2 "SELECT sum(value) FROM system.dimensional_metrics WHERE metric = 'cas_requests_total' AND labels['object'] = 'blob' AND labels['request'] = 'put' AND labels['outcome'] = 'ok' FORMAT TabSeparated") || return 1
+        value=$(Q2 "SELECT sum(value) FROM system.dimensional_metrics WHERE metric = 'cas_requests_total' AND labels['object'] = 'blob' AND labels['request'] = 'put' AND labels['outcome'] = 'ok' FORMAT TabSeparated") \
+            || { echo "not read: ch2 did not answer"; return 0; }
     else
-        value=$(Q2 "SELECT sum(value) FROM system.events WHERE event = 'CASBlobPut' FORMAT TabSeparated") || return 1
+        value=$(Q2 "SELECT sum(value) FROM system.events WHERE event = 'CASBlobPut' FORMAT TabSeparated") \
+            || { echo "not read: ch2 did not answer"; return 0; }
     fi
     [[ "$value" =~ ^[0-9]+$ ]] || { echo "ch2 blob puts: not a number: '$value'" >&2; return 1; }
     echo "$value"

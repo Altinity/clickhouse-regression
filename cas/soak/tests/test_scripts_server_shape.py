@@ -106,6 +106,42 @@ def test_relink_smoke_reads_blob_puts_without_defaults():
     assert 'blob_put_after" != "$blob_put_before"' not in text
 
 
+def _ch2_blob_puts(probe_status, answer, answer_status=0, shape=compat.OLD):
+    """Run `ch2_blob_puts` of `scripts/smoke_relink_validate.sh` against a `Q2` that answers the
+    shape probe with the markers of `shape` and `probe_status`, and the count query with `answer`."""
+    import re
+    import shlex
+    import subprocess
+
+    text = (_SCRIPTS / "smoke_relink_validate.sh").read_text()
+    function = re.search(r"^ch2_blob_puts\(\) \{\n.*?^\}\n", text, re.S | re.M).group(0)
+    script = (
+        f"source {_SCRIPTS / 'cas_server_shape.sh'}\n"
+        f"Q2() {{ case \"$1\" in *system_events_show_zero_values*) "
+        f"printf '%s' {shlex.quote(_markers(shape))}; return {probe_status};; esac; "
+        f"printf '%s' {shlex.quote(answer)}; return {answer_status}; }}\n"
+        f"{function}"
+        "ch2_blob_puts\n"
+    )
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+
+
+def test_relink_smoke_prints_not_read_when_ch2_does_not_answer():
+    p = _ch2_blob_puts(0, "7\n")
+    assert (p.returncode, p.stdout) == (0, "7\n"), p.stderr
+    p = _ch2_blob_puts(0, "7\n", shape=compat.NEW)
+    assert (p.returncode, p.stdout) == (0, "7\n"), p.stderr
+    for probe_status, answer_status in ((7, 0), (0, 7)):
+        p = _ch2_blob_puts(probe_status, "", answer_status)
+        assert p.returncode == 0 and p.stdout.startswith("not read: ch2 did not answer"), p
+    assert _ch2_blob_puts(0, "x\n").returncode != 0
+
+
+def test_shell_shape_probe_tells_a_failed_query_from_an_unknown_shape():
+    assert _shape_of(_markers(compat.NEW), 7).returncode == 2
+    assert _shape_of("table:cas_disks\n").returncode == 1
+
+
 def test_readme_counter_table_follows_the_name_table():
     import re
 
