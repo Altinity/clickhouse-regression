@@ -1,0 +1,215 @@
+name: 🧊 IcebergBench
+run-name: 🧊 IcebergBench | ${{ inputs.custom_run_name || format('{0} | {1} | {2} rows', inputs.version, inputs.engines, inputs.rows) }}
+
+# Tier-1 (hermetic) IcebergBench: MinIO + Iceberg REST catalog + a 2-replica ClickHouse cluster
+# (and optionally Trino / StarRocks) in docker compose on one runner. It checks correctness and
+# stability of the package under test on Iceberg. The timings are NOT performance numbers.
+#
+# Altinity/iceberg-bench is a private repository, so checking it out needs the repository secret
+# ICEBERG_BENCH_TOKEN: a token with read access to Contents on Altinity/iceberg-bench.
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "📦 ClickHouse image: 'docker://<image>:<tag>'. Example: 'docker://altinity/clickhouse-server:26.6.8.20002.altinityantalya'"
+        required: true
+        type: string
+      version:
+        description: "🎯 Expected ClickHouse version (checked with SELECT version(); the tag prefix is enough)"
+        required: true
+        type: string
+      engines:
+        description: "🔧 Engines to benchmark ('all' adds Trino and StarRocks for cross-engine checksums)"
+        type: choice
+        options:
+          - clickhouse
+          - all
+        default: clickhouse
+      rows:
+        description: "🔢 Rows to generate (anchor table). 1000000 is enough for correctness."
+        type: string
+        default: "1000000"
+      cache_mode:
+        description: "🧊 Cache behavior for latency repetitions"
+        type: choice
+        options:
+          - default
+          - cold
+        default: default
+      diagnostics_mode:
+        description: "🩺 Compact summaries or every matching ClickHouse system-log row"
+        type: choice
+        options:
+          - compact
+          - raw
+        default: compact
+      clickhouse_settings:
+        description: "🎛️ Optional ClickHouse settings, e.g. 'object_storage_cluster=bench,object_storage_cluster_join_mode=global'"
+        type: string
+        default: ""
+      ref:
+        description: "🏷 Commit SHA of clickhouse-regression to checkout. Default: current (empty string)."
+        type: string
+        default: ""
+      iceberg_bench_ref:
+        description: "🏷 Branch, tag or SHA of Altinity/iceberg-bench"
+        type: string
+        default: main
+      custom_run_name:
+        description: "📝 Custom run name (optional)"
+        required: false
+
+env:
+  DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+  DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+  ROWS: ${{ inputs.rows }}
+  DEFAULT_CLICKHOUSE_IMAGE: clickhouse/clickhouse-server:26.4
+  COMPOSE: docker compose -f ci/compose.cluster.yml --env-file ci/.env
+
+jobs:
+  bench:
+    name: 🧊 ${{ matrix.engine }} x86
+    runs-on: [self-hosted, x86, type-cx53, image-x86-app-docker-ce]
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false # one engine failing must not cancel the others
+      matrix:
+        engine: ${{ fromJSON(inputs.engines == 'all' && '["clickhouse","trino","starrocks"]' || '["clickhouse"]') }}
+    defaults:
+      run:
+        working-directory: iceberg-bench
+    env:
+      CLICKHOUSE_CLUSTER: ${{ matrix.engine == 'clickhouse' && 'bench' || '' }}
+      CLICKHOUSE_SETTINGS: ${{ inputs.clickhouse_settings }}
+      TRINO_FILE_CACHE_ENABLED: "0"
+    steps:
+      - name: ⤵️ Checkout iceberg-bench
+        uses: actions/checkout@v7
+        with:
+          repository: Altinity/iceberg-bench
+          ref: ${{ inputs.iceberg_bench_ref }}
+          token: ${{ secrets.ICEBERG_BENCH_TOKEN }}
+          path: iceberg-bench
+
+      - name: 📦 Resolve the package under test
+        working-directory: .
+        run: |
+          package="${{ inputs.package }}"
+          case "$package" in
+            docker://*) ;;
+            *) echo "::error::package must be a 'docker://' image; got '$package'"; exit 1 ;;
+          esac
+          echo "CLICKHOUSE_IMAGE=${package#docker://}" >> "$GITHUB_ENV"
+
+      - name: 🛠️ Install uv
+        working-directory: .
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: 🐳 Docker login
+        working-directory: .
+        run: echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+
+      # compose.cluster.yml pins the ClickHouse image and has no variable for it, so rewrite the
+      # pin. The keeper keeps its own image: it is infrastructure, not the package under test.
+      - name: 🔁 Use the package under test as the ClickHouse server image
+        if: matrix.engine == 'clickhouse'
+        run: |
+          test "$(grep -c "image: $DEFAULT_CLICKHOUSE_IMAGE\$" ci/compose.cluster.yml)" = 1
+          sed -i "s|image: $DEFAULT_CLICKHOUSE_IMAGE\$|image: $CLICKHOUSE_IMAGE|" ci/compose.cluster.yml
+          grep -n "image:" ci/compose.cluster.yml
+
+      - name: 🚀 Bring up ${{ matrix.engine }} + catalog
+        run: $COMPOSE --profile ${{ matrix.engine }} up -d --wait
+
+      - name: 🎯 Verify the server version
+        if: matrix.engine == 'clickhouse'
+        run: |
+          actual="$(curl -sS 'http://localhost:8123/' --data-binary 'SELECT version()')"
+          echo "server version: $actual, expected: ${{ inputs.version }}"
+          case "$actual" in
+            "${{ inputs.version }}"*) ;;
+            *) echo "::error::server is $actual, expected ${{ inputs.version }}"; exit 1 ;;
+          esac
+
+      - name: 🔗 Register catalog on ${{ matrix.engine }}
+        run: uv run register.py --engine ${{ matrix.engine }}
+
+      - name: 🗄️ Generate and load data
+        run: uv run datagen.py --rows "$ROWS"
+
+      - name: 🧪 Benchmark ${{ matrix.engine }}
+        run: >
+          uv run bench.py --engines ${{ matrix.engine }}
+          --cache-mode "${{ inputs.cache_mode }}"
+          --diagnostics "${{ inputs.diagnostics_mode }}"
+          --run-id "regression-${{ github.run_id }}"
+          --out results/ci_${{ matrix.engine }}.json
+
+      - name: 📋 Dump container logs on failure
+        if: failure()
+        run: $COMPOSE --profile ${{ matrix.engine }} logs --no-color --tail 300
+
+      - name: 📋 Dump StarRocks FE log on failure
+        if: failure() && matrix.engine == 'starrocks'
+        run: |
+          docker cp ci-starrocks-fe-1:/opt/starrocks/fe/log ./fe-log || docker ps -a
+          tail -n 120 ./fe-log/fe.log ./fe-log/fe.out
+
+      - name: 📤 Upload result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: result-${{ matrix.engine }}
+          path: |
+            iceberg-bench/results/ci_${{ matrix.engine }}.json
+            iceberg-bench/results/ci_${{ matrix.engine }}_artifacts/
+
+      - name: 🧹 Teardown
+        if: always()
+        run: $COMPOSE --profile ${{ matrix.engine }} down -v
+
+  report:
+    name: 📊 Report
+    needs: bench
+    if: always()
+    runs-on: [self-hosted, x86, type-cx53, image-x86-app-docker-ce]
+    defaults:
+      run:
+        working-directory: iceberg-bench
+    steps:
+      - name: ⤵️ Checkout iceberg-bench
+        uses: actions/checkout@v7
+        with:
+          repository: Altinity/iceberg-bench
+          ref: ${{ inputs.iceberg_bench_ref }}
+          token: ${{ secrets.ICEBERG_BENCH_TOKEN }}
+          path: iceberg-bench
+
+      - name: 🛠️ Install uv
+        working-directory: .
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: 📥 Collect engine results
+        uses: actions/download-artifact@v7
+        with:
+          pattern: result-*
+          path: iceberg-bench/results
+          merge-multiple: true
+
+      - name: 📊 Build report
+        run: uv run dashboard/report.py --all
+
+      - name: 📝 Publish report to the job summary
+        run: cat results/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 📤 Upload report
+        uses: actions/upload-artifact@v7
+        with:
+          name: report
+          path: |
+            iceberg-bench/results/report.md
+            iceberg-bench/results/fig_*.png
