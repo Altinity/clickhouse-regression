@@ -379,13 +379,21 @@ class S13(Scenario):
         reclaimed = precommit_events.get("precommit_reclaim", 0) + precommit_events.get(
             "precommit_removed", 0)
         added = precommit_events.get("precommit", 0)
-        result.add(Verdict(
-            "abandoned precommits reclaimed", "precommit_reclaim/removed observed when precommits added",
-            f"added={added} reclaimed/removed={reclaimed}",
-            "pass" if (added == 0 or reclaimed > 0) else "inconclusive",
-            "" if (added == 0 or reclaimed > 0) else
-            "precommits added but none reclaimed/removed in-window — kill may have missed publish "
-            "windows; the bounded-residual check below is the authoritative safety verdict"))
+        if ca_counts["rows_total"] == 0:
+            result.add(Verdict.inconclusive(
+                "abandoned precommits reclaimed",
+                "precommit_reclaim/removed observed when precommits added",
+                "system.cas_log gave no rows on any node; the counts are not read"))
+        else:
+            result.add(Verdict(
+                "abandoned precommits reclaimed",
+                "precommit_reclaim/removed observed when precommits added",
+                f"added={added} reclaimed/removed={reclaimed}",
+                "pass" if (added == 0 or reclaimed > 0) else "inconclusive",
+                "" if (added == 0 or reclaimed > 0) else
+                "precommits added but none reclaimed/removed in-window — kill may have missed "
+                "publish windows; the bounded-residual check below is the authoritative safety "
+                "verdict"))
 
         # GC lease/fence safety: a stolen lease (steal) is allowed; what must NOT happen is a stale
         # leader's delete after losing the fence — that surfaces as a fsck dangling ref, asserted by

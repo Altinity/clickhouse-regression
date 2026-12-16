@@ -64,6 +64,27 @@ def counters_not_counted_on_new_servers(self):
 
 
 @TestScenario
+@Name("S13 cas_log sums say what was not read")
+def s13_cas_log_sums_say_what_was_not_read(self):
+    from cas.soak_tests.cards import s13
+
+    fresh_shapes()
+
+    def refused():
+        raise ConnectionRefusedError("connection refused")
+
+    down = FakeCluster(FakeHttpNode("ch1", compat.NEW, [("system.cas_log", refused)]))
+    assert s13._ca_event_sum(down, None, ("precommit",)) is None, error()
+    fresh_shapes()
+    up = FakeCluster(
+        FakeHttpNode("ch1", compat.NEW, [("system.cas_log", "PrecommitAdd\tOk\t\t2")])
+    )
+    sums = s13._ca_event_sum(up, None, ("precommit", "gc_recheck_verdict"))
+    assert sums["precommit"] == 2, error(sums)
+    assert sums["gc_recheck_verdict"].startswith("not counted: gc_recheck_verdict"), error(sums)
+
+
+@TestScenario
 @Name("a node that went away gives no counter values")
 def events_snapshot_of_a_node_that_went_away(self):
     fresh_shapes()
