@@ -555,7 +555,7 @@ class SignalTracker:
         parts = []
         for node_name in sorted(self.latest):
             vals = self.latest[node_name]
-            body = " ".join(f"{e}={vals.get(e)}" for e in self.events)
+            body = " ".join(f"{e}={vals.get(e, 'not-read')}" for e in self.events)
             parts.append(f"{node_name}: {body}")
         return " | ".join(parts) if parts else "(no reading yet)"
 

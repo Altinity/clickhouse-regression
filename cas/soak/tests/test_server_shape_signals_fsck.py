@@ -102,6 +102,8 @@ def test_reports_say_a_counter_was_not_read_instead_of_zero():
     assert any("CASRefAppendSealRejected not read: CASRefAppendSealRejected is removed" in ln
                for ln in lines)
     assert not any("CASRefAppendSealRejected peak=" in ln for ln in lines)
+    tracker.observe("Node(new)", {"CASRefNeedsRecovery": 0})
+    assert "CASRefAppendSealRejected=not-read" in tracker.format_latest()
     fencing = LatePutFencing(unavailable=unavailable)
     text = "\n".join(fencing.report_lines())
     assert "CASRefAppendSealRejected=not-read" in text
