@@ -24,6 +24,15 @@ Q1() { curl -sf "http://localhost:8123/" --data-binary "$1"; }
 Q2() { curl -sf "http://localhost:8124/" --data-binary "$1"; }
 Q1_fmt() { curl -sf "http://localhost:8123/?output_format_pretty_single_large_number_tip_threshold=0" --data-binary "$1"; }
 Q2_fmt() { curl -sf "http://localhost:8124/?output_format_pretty_single_large_number_tip_threshold=0" --data-binary "$1"; }
+# Blob PUTs on ch2: the `CASBlobPut` event on old servers, the blob/put/ok cell of
+# `cas_requests_total` on servers that have `system.cas_disks`.
+ch2_blob_puts() {
+    if [ "$(Q2 "SELECT count() FROM system.tables WHERE database = 'system' AND name = 'cas_disks'")" = "1" ]; then
+        Q2 "SELECT sum(value) FROM system.dimensional_metrics WHERE metric = 'cas_requests_total' AND labels['object'] = 'blob' AND labels['request'] = 'put' AND labels['outcome'] = 'ok' FORMAT TabSeparated"
+    else
+        Q2 "SELECT sum(value) FROM system.events WHERE event = 'CASBlobPut' FORMAT TabSeparated"
+    fi
+}
 
 # Mark log position before the relink operations for targeted grep
 mark_log_position() {
@@ -55,7 +64,7 @@ echo ""
 echo "--- Step 2: Capture blob-upload baseline on ch2 ---"
 # Capture CASBlobPut metrics BEFORE fetch so we can check they stay flat.
 # system.events counts are cumulative per-server-start so a snapshot delta works.
-blob_put_before=$(Q2 "SELECT value FROM system.events WHERE name LIKE '%CASBlobPut%' LIMIT 1 FORMAT TabSeparated" 2>/dev/null || echo "0")
+blob_put_before=$(ch2_blob_puts 2>/dev/null || echo "0")
 echo "ch2 blob puts before: $blob_put_before"
 
 # Mark ch2 log position right before the fetch
@@ -127,7 +136,7 @@ echo ""
 echo "--- Step 7: Assertion 3 - Blobs NOT re-uploaded (flat CASBlobPut counter) ---"
 # Sleep briefly to let any async operations complete
 sleep 2
-blob_put_after=$(Q2 "SELECT value FROM system.events WHERE name LIKE '%CASBlobPut%' LIMIT 1 FORMAT TabSeparated" 2>/dev/null || echo "0")
+blob_put_after=$(ch2_blob_puts 2>/dev/null || echo "0")
 echo "ch2 blob puts before: $blob_put_before"
 echo "ch2 blob puts after: $blob_put_after"
 

@@ -30,8 +30,10 @@ import time
 from scenarios.framework import gc as gc_mod
 from scenarios.framework import observe
 from scenarios.framework.observe import RUSTFS_CONTAINER, POOL_DIR
+from soak import compat
 from soak.cluster import Cluster
 from soak.fsck import run_fsck
+from soak.shape import server_shape
 
 _CATALOG_S3_URL = "http://rustfs1:11121/test/soak_pool/cas/ref_catalog"
 _ENTRY_RE = re.compile(r'\{"k":"ent","ns":"([^"]*)","st":"([^"]*)","inc":"([0-9a-f]+)"')
@@ -72,15 +74,21 @@ def catalog_snapshot(label, node, incarnation_ids):
 
 
 def gc_log_rows_for_window(node, since_s=600):
+    """GC log rows of the window; on new servers `round`, `outcome` and the phase carry their old
+    names."""
+    shape = server_shape(node)
     q = f"""
-    SELECT event_type, phase, round, outcome, phase_metrics, error
+    SELECT event_type, phase, {compat.gc_log_columns(shape, ("round", "outcome"))}, phase_metrics, error
     FROM system.cas_gc_log
     WHERE event_time >= now() - {since_s}
     ORDER BY event_time
     FORMAT JSONEachRow
     """
     out = node.query(q)
-    return [json.loads(line) for line in out.strip().splitlines() if line.strip()]
+    rows = [json.loads(line) for line in out.strip().splitlines() if line.strip()]
+    for row in rows:
+        row["phase"] = compat.old_gc_phase(row["phase"])
+    return rows
 
 
 def main():

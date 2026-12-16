@@ -70,7 +70,7 @@ raw = subprocess.run(
     capture_output=True, text=True,
 )
 summary_line = next(
-    (ln for ln in raw.stdout.splitlines() if ln.startswith("reachable=")), "<not found>"
+    (ln for ln in raw.stdout.splitlines() if ln.startswith(("reachable=", "status="))), "<not found>"
 )
 print(f"REAL fsck summary line: {summary_line!r}")
 

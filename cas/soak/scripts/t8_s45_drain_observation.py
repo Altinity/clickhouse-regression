@@ -15,19 +15,31 @@ import sys
 import time
 
 from scenarios.framework import gc as gc_mod
+from soak import compat
 from soak.cluster import Cluster
 from soak.fsck import run_fsck
+from soak.shape import server_shape
 
 
 def gc_log_summary(node, since_s=600):
+    """Per event type and phase sums; on new servers the columns, phases and keys carry their old
+    names."""
+    shape = server_shape(node)
+
+    def column(name):
+        return name if shape == compat.OLD else compat.GC_LOG_COLUMNS.get(name, name)
+
+    def janitor(key):
+        return compat.gc_phase_metric_key(shape, "namespace_cleanup", key)
+
     q = f"""
     SELECT event_type, phase, count() AS n,
-        sum(candidates_marked) marked, sum(objects_deleted) deleted,
-        sum(objects_absent) absent, sum(entries_condemned) condemned,
-        sum(entries_graduated) graduated, sum(entries_redeleted) redeleted,
-        sum(phase_metrics['janitor_pages']) janitor_pages,
-        sum(phase_metrics['janitor_keys']) janitor_keys,
-        sum(phase_metrics['janitor_deleted']) janitor_deleted
+        sum({column('candidates_marked')}) marked, sum({column('objects_deleted')}) deleted,
+        sum({column('objects_absent')}) absent, sum({column('entries_condemned')}) condemned,
+        sum({column('entries_graduated')}) graduated, sum({column('entries_redeleted')}) redeleted,
+        sum(phase_metrics['{janitor('janitor_pages')}']) janitor_pages,
+        sum(phase_metrics['{janitor('janitor_keys')}']) janitor_keys,
+        sum(phase_metrics['{janitor('janitor_deleted')}']) janitor_deleted
     FROM system.cas_gc_log
     WHERE event_time >= now() - {since_s}
     GROUP BY event_type, phase
@@ -35,7 +47,10 @@ def gc_log_summary(node, since_s=600):
     FORMAT JSONEachRow
     """
     out = node.query(q)
-    return [json.loads(line) for line in out.strip().splitlines() if line.strip()]
+    rows = [json.loads(line) for line in out.strip().splitlines() if line.strip()]
+    for row in rows:
+        row["phase"] = compat.old_gc_phase(row["phase"])
+    return rows
 
 
 def fsck_snapshot(label):
