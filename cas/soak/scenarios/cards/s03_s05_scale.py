@@ -547,15 +547,20 @@ class S05(Scenario):
         # reads by EVERY consumer (writer recovery, sweeps, folds). It was replaced here not because
         # it is vacuous but because it CONFLATES consumers: this check asserts a property of the GC
         # FOLD specifically, and CASRefLogBodyGets isolates exactly the fold's body reads.
-        log_body_gets = int(delta.get("CASRefLogBodyGets", 0))
-        get_per_round = log_body_gets / rounds
-        result.observations["log_body_gets_per_round_avg"] = round(get_per_round, 1)
+        log_body_gets = _common.counter_values(cl, delta, ("CASRefLogBodyGets",))["CASRefLogBodyGets"]
+        get_per_round = log_body_gets / rounds if isinstance(log_body_gets, int) else None
+        result.observations["log_body_gets_per_round_avg"] = (
+            round(get_per_round, 1) if get_per_round is not None else log_body_gets)
         # Each table's fold reads only the logs newer than its own persisted cursor, so an idle table
         # (no new logs since its last fold) contributes ~0 body GETs to a round; the O(tables) fanout
         # floor this guards against is what a per-table cursor REGRESSION would cause (every table's
         # already-folded logs re-read every round), not a token-diff/shard-skip mechanism (removed).
         if _common.skip_if_removed(result, cl, "CASRefLogBodyGets", "idle tables don't dominate GC GETs"):
             pass
+        elif get_per_round is None:
+            result.add(Verdict.inconclusive(
+                "idle tables don't dominate GC GETs", "CASRefLogBodyGets/round << tables",
+                log_body_gets))
         elif durs:
             ok_get = get_per_round < ntables  # not O(tables) body GETs per round
             result.add(Verdict.check(

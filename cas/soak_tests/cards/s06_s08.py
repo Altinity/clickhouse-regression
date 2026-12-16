@@ -158,7 +158,9 @@ class S06(Scenario):
                 )
             )
             result.note_anomaly("S06 wide-part write failed without LIMIT_EXCEEDED")
-        if committed:
+        if committed and not C.skip_if_removed(
+            result, cl, "CASBlobGet", "column-subset avoids full fetch"
+        ):
             cl.node1.command("SYSTEM DROP MARK CACHE")
             cl.node1.command("SYSTEM DROP UNCOMPRESSED CACHE")
             sub_cols = ", ".join(f"c{i}" for i in range(subset_cols))
@@ -170,7 +172,7 @@ class S06(Scenario):
                 )
             except Exception as e:
                 ctx.log(f"S06: subset scan raised: {e}")
-            subset_gets = cw().get("_total", {}).get("CASBlobGet", 0)
+            subset_gets = C.counter_values(cl, cw().get("_total", {}), ("CASBlobGet",))["CASBlobGet"]
             cl.node1.command("SYSTEM DROP MARK CACHE")
             cl.node1.command("SYSTEM DROP UNCOMPRESSED CACHE")
             cw2 = C.counters_window(cl)
@@ -181,11 +183,17 @@ class S06(Scenario):
                 )
             except Exception as e:
                 ctx.log(f"S06: all-column scan raised: {e}")
-            all_gets = cw2().get("_total", {}).get("CASBlobGet", 0)
+            all_gets = C.counter_values(cl, cw2().get("_total", {}), ("CASBlobGet",))["CASBlobGet"]
             result.observations["s06_subset_CasBlobGet"] = subset_gets
             result.observations["s06_allcol_CasBlobGet"] = all_gets
-            if C.skip_if_removed(result, cl, "CASBlobGet", "column-subset avoids full fetch"):
-                pass
+            if not isinstance(subset_gets, int) or not isinstance(all_gets, int):
+                result.add(
+                    Verdict.inconclusive(
+                        "column-subset avoids full fetch",
+                        "subset << all-column",
+                        f"subset={subset_gets} all={all_gets}",
+                    )
+                )
             elif all_gets > 0:
                 result.add(
                     Verdict.check(
