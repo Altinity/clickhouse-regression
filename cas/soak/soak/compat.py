@@ -14,20 +14,33 @@ OLD = "old"
 NEW = "new"
 SHAPES = (OLD, NEW)
 
-# One marker per shape from each of two surfaces, taken from different changes of
-# the series, so a build with only part of the series matches neither shape.
+# Markers of each shape, from separate changes of the series, so a build with only
+# part of the series matches neither shape. On new servers: ``system.cas_disks``,
+# the ``phases_in_round`` column, the ``LowCardinality`` status column of the last
+# renames, and the event of the ``cas-fsck`` rework. A check that reads a surface
+# with no marker here (for example the ``cas-fsck`` keys) relies on these changes
+# having landed together.
 SHAPE_MARKERS = {
     OLD: frozenset({"table:cas_mounts", "event:CASEventDroppedContextExpired"}),
-    NEW: frozenset({"table:cas_disks", "column:cas_gc.phases_in_round"}),
+    NEW: frozenset(
+        {
+            "table:cas_disks",
+            "column:cas_gc.phases_in_round",
+            "column:cas_gc.last_round_status:LowCardinality(Nullable(String))",
+            "event:CASFsckRunsFailed",
+        }
+    ),
 }
 
 SHAPE_PROBE = (
     "SELECT concat('table:', name) FROM system.tables "
     "WHERE database = 'system' AND name IN ('cas_mounts', 'cas_disks') "
     "UNION ALL SELECT concat('event:', event) FROM system.events "
-    "WHERE event = 'CASEventDroppedContextExpired' "
-    "UNION ALL SELECT concat('column:', table, '.', name) FROM system.columns "
-    "WHERE database = 'system' AND table = 'cas_gc' AND name = 'phases_in_round'"
+    "WHERE event IN ('CASEventDroppedContextExpired', 'CASFsckRunsFailed') "
+    "UNION ALL SELECT concat('column:', table, '.', name, "
+    "if(name = 'last_round_status', concat(':', type), '')) FROM system.columns "
+    "WHERE database = 'system' AND table = 'cas_gc' "
+    "AND name IN ('phases_in_round', 'last_round_status')"
 )
 
 # Kinds of items in ``NAMES``.

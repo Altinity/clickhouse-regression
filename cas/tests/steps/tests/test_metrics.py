@@ -21,7 +21,10 @@ ROWS = os.path.join(os.path.dirname(__file__), "gc_run_rows")
 
 MARKERS = {
     compat.OLD: "table:cas_mounts\nevent:CASEventDroppedContextExpired\n",
-    compat.NEW: "table:cas_disks\ncolumn:cas_gc.phases_in_round\n",
+    compat.NEW: (
+        "table:cas_disks\nevent:CASFsckRunsFailed\ncolumn:cas_gc.phases_in_round\n"
+        "column:cas_gc.last_round_status:LowCardinality(Nullable(String))\n"
+    ),
 }
 
 

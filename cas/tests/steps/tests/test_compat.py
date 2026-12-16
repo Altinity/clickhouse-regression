@@ -31,6 +31,15 @@ class ProbedServer:
         return Result(self.output)
 
 
+# What the probe returns on a new server.
+NEW_PROBE_ANSWER = (
+    "table:cas_disks\n"
+    "event:CASFsckRunsFailed\n"
+    "column:cas_gc.phases_in_round\n"
+    "column:cas_gc.last_round_status:LowCardinality(Nullable(String))\n"
+)
+
+
 def captured_row(file, index):
     with open(os.path.join(ROWS, f"{file}.jsonl")) as rows:
         return json.loads(rows.read().splitlines()[index])
@@ -54,13 +63,40 @@ class ShapeProbe(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 compat.shape_from_markers(markers)
 
+    # Markers of builds between the two shapes, read from their source: tables
+    # attached in attachSystemTables.cpp, events in ProfileEvents.cpp, columns of
+    # StorageSystemCasGc.cpp (the Enum8 values are left out).
+    INTERMEDIATE_BUILDS = {
+        "2d5e75b8db1e": {"table:cas_disks", "column:cas_gc.phases_in_round"},
+        "18f0ce4f300c": {
+            "table:cas_disks",
+            "column:cas_gc.phases_in_round",
+            "column:cas_gc.last_round_status:Nullable(Enum8(...))",
+        },
+        "3eefba8b32b8": {
+            "table:cas_disks",
+            "column:cas_gc.phases_in_round",
+            "column:cas_gc.last_round_status:LowCardinality(Nullable(String))",
+        },
+        "77f3fda44ee6": {
+            "table:cas_disks",
+            "column:cas_gc.phases_in_round",
+            "event:CASFsckRunsFailed",
+        },
+    }
+
+    def test_intermediate_builds_fail_naming_their_markers(self):
+        for build, markers in self.INTERMEDIATE_BUILDS.items():
+            with self.assertRaisesRegex(AssertionError, "found .*cas_gc.phases_in_round", msg=build):
+                compat.shape_from_markers(markers)
+
     def test_extra_marker_fails(self):
         markers = set(compat.SHAPE_MARKERS[NEW]) | {"table:cas_mounts"}
         with self.assertRaises(AssertionError):
             compat.shape_from_markers(markers)
 
     def test_server_is_probed_once(self):
-        node = ProbedServer("n1", "table:cas_disks\ncolumn:cas_gc.phases_in_round\n")
+        node = ProbedServer("n1", NEW_PROBE_ANSWER)
         self.assertEqual(compat.server_shape(node), NEW)
         self.assertEqual(compat.server_shape(node), NEW)
         self.assertEqual(len(node.calls), 1)
@@ -73,13 +109,14 @@ class ShapeProbe(unittest.TestCase):
         node = ProbedServer("n2", "event:CASEventDroppedContextExpired\ntable:cas_mounts\n")
         self.assertEqual(compat.server_shape(node), OLD)
         compat.forget_server_shape(node)
-        node.output = "table:cas_disks\ncolumn:cas_gc.phases_in_round\n"
+        node.output = NEW_PROBE_ANSWER
         self.assertEqual(compat.server_shape(node), NEW)
 
     def test_probe_names_every_marker(self):
         for markers in compat.SHAPE_MARKERS.values():
             for marker in markers:
-                self.assertIn(marker.split(":", 1)[1].split(".")[-1], compat.SHAPE_PROBE)
+                name = marker.split(":")[1].split(".")[-1]
+                self.assertIn(f"'{name}'", compat.SHAPE_PROBE)
 
 
 class NameTable(unittest.TestCase):
