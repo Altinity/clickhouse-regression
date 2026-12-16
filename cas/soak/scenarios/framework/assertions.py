@@ -44,12 +44,13 @@ def assert_fsck_clean(result, fsck: dict, *, name="fsck dangling", expected="0",
         return [result.add(Verdict.inconclusive(
             name, expected,
             "fsck summary unavailable (timeout, parse failure, or missing container)"))]
-    # A PARTIAL scan (deadline hit, `--partial`) is a lower bound: dangling>0 is a real finding,
-    # but dangling==0 proves nothing about the unwalked remainder — never let a partial clean pass.
+    # A PARTIAL scan (deadline hit, `--partial`, or on new servers unchecked namespaces) is a lower
+    # bound: dangling>0 is a real finding, but dangling==0 proves nothing about the unwalked
+    # remainder — never let a partial clean pass.
     if fsck.get("partial") and dangling == 0:
         return [result.add(Verdict.inconclusive(
             name, expected,
-            f"fsck partial (deadline): walked subset clean, remainder unproven ({fsck.get('reason', '')})"))]
+            f"fsck incomplete: walked subset clean, remainder unproven ({fsck.get('reason', '')})"))]
     note = "" if dangling == 0 else (fail_note or f"dangling={dangling}")
     v = result.add(Verdict.check(name, expected, dangling, dangling == 0, note))
     if name == "fsck dangling":

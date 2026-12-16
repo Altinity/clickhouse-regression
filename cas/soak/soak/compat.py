@@ -186,8 +186,8 @@ NAMES = _REQUEST_NAMES + (
         "CASRefLogBodyGets",
         "CASRefLogBodyGets",
         None,
-        "CASRefLogBodyGets is removed: the ReadRefChanges phase row of system.cas_gc_log "
-        "counts it as ref_log_reads_used",
+        "CASRefLogBodyGets is removed: no counter of new servers counts the ref log body "
+        "reads alone",
     ),
     Name(
         EVENT,
@@ -274,7 +274,7 @@ NAMES = _REQUEST_NAMES + (
         "CASGCClampSuppressedPasses",
         "CASGCClampSuppressedPasses",
         "CASGCFoldsSuppressed",
-        "CASGCFoldsSuppressed also counts folds suppressed by an anomaly",
+        "",
     ),
     Name(
         EVENT,
@@ -541,7 +541,8 @@ FSCK_DETAIL_CLASSES = {
 DRYRUN_COUNT_KEYS = {OLD: "preview_deletes", NEW: "blobs_previewed"}
 
 # The state of one disk as old servers spelled it in ``system.cas_mounts``:
-# ``lifecycle(lifecycle_reason)``.
+# ``lifecycle(lifecycle_reason)``. New servers give no reason for ``WritesPaused``,
+# which covers old ``not_live(lease_expired)`` and a transient loss of liveness.
 DISK_LIFECYCLE_QUERY = {
     OLD: "SELECT lifecycle || '(' || lifecycle_reason || ')' FROM system.cas_mounts "
     "WHERE disk = '{disk}'",

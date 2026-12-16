@@ -41,6 +41,24 @@ class GcPhaseFixtures(unittest.TestCase):
                 self.assertIn(new_key, published[compat.GC_PHASES[phase]], (phase, key))
 
 
+class ReasonFixtures(unittest.TestCase):
+    phases = fixture("gc_phases")
+
+    def test_reasons_name_only_published_phase_keys(self):
+        # A reason that sends the reader to a phase_metrics key must name one the
+        # server publishes.
+        published = {k for keys in self.phases["new_published_phase_keys"].values() for k in keys}
+        for item in compat.NAMES:
+            for token in re.findall(r"\b([a-z]+(?:_[a-z]+)+)\b", item.reason):
+                if token.startswith(("ref_log_", "checkpoint_", "manifest_reads")):
+                    self.assertIn(token, published, item.suite_name)
+
+    def test_folds_suppressed_counts_the_same_folds(self):
+        # Both builds increment it under suppress_destructive, which includes an
+        # unconfirmed parent as well as intake suppression.
+        self.assertEqual(compat.NAMES_BY_KEY[(compat.EVENT, "CASGCClampSuppressedPasses")].reason, "")
+
+
 class ProfileEventFixtures(unittest.TestCase):
     events = fixture("profile_events")
 

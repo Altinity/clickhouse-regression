@@ -81,3 +81,11 @@ def test_unreachable_probe_raises_when_the_scan_did_not_measure_it(monkeypatch):
         probe()
     monkeypatch.setattr(lifecycle, "fsck_summary", lambda container, disk: {"unreachable": 3})
     assert probe() == 3
+
+
+def test_incomplete_scan_is_not_called_a_deadline():
+    # New servers set is_partial for unchecked namespaces too, not only at the deadline.
+    result = ScenarioResult(scenario="S99", title="t", priority="P0", seed=1)
+    assert_fsck_clean(result, {"dangling": 0, "partial": 1}, name="fsck dangling", expected="0")
+    assert "incomplete" in result.verdicts[-1].note
+    assert "(deadline)" not in result.verdicts[-1].note
