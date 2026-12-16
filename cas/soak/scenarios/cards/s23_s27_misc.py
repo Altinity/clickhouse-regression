@@ -318,10 +318,10 @@ class S24(Scenario):
                    f"randomString({blob_b}) AS payload FROM numbers({rows})")
             sql.insert_values(cl.node1, table, gen, timeout=600)
         fill_delta = fill_counters().get("_total", {})
-        result.observations["fill_counters"] = {
-            k: int(fill_delta.get(k, 0)) for k in (
+        result.observations["fill_counters"] = _common.counter_values(
+            cl, fill_delta, (
                 "CASBlobPut", "CASBlobDeduplicationCacheHit", "CASBlobHeadFirst",
-                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated")}
+                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated"))
 
         # --- phase 2: re-insert a hot subset with a FIXED payload (deterministic blob hash) ----
         # We use a FIXED string (not randomString) for the hot subset so the blob hash is stable.
@@ -335,23 +335,21 @@ class S24(Scenario):
                        f"repeat('x', {blob_b}) AS payload FROM numbers({rows})")
                 sql.insert_values(cl.node1, table, gen, timeout=600)
         hot_delta = hot_counters().get("_total", {})
-        result.observations["hot_reinsert_counters"] = {
-            k: int(hot_delta.get(k, 0)) for k in (
+        result.observations["hot_reinsert_counters"] = _common.counter_values(
+            cl, hot_delta, (
                 "CASBlobPut", "CASBlobDeduplicationCacheHit", "CASBlobHeadFirst",
-                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated")}
+                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated"))
 
         # --- VERDICT: correctness — dedup still avoids body re-uploads despite cache misses -----
         hot_body_puts = int(hot_delta.get("CASBlobPut", 0))
         hot_avoided = (int(hot_delta.get("CASBlobBodyPutAvoided", 0)) +
-                       int(hot_delta.get("CASBlobPutDeduplicated", 0)) +
-                       int(hot_delta.get("CASBlobDeduplicationCacheHit", 0)))
-        hot_head_first = int(hot_delta.get("CASBlobHeadFirst", 0))
+                       int(hot_delta.get("CASBlobPutDeduplicated", 0)))
         # The hot payload is fixed (same content every re-insert), so even without a cache hit
         # the remote HEAD must detect the blob as already present and avoid the body upload.
         result.add(Verdict.check(
             "dedup avoids body re-upload despite small cache",
-            "CASBlobBodyPutAvoided/Dedup/DeduplicationCacheHit > 0 on hot re-inserts",
-            f"body_puts={hot_body_puts} avoided={hot_avoided} head_first={hot_head_first}",
+            "CASBlobBodyPutAvoided/Dedup > 0 on hot re-inserts",
+            f"body_puts={hot_body_puts} avoided={hot_avoided}",
             hot_avoided > 0 or hot_body_puts == 0,
             "" if (hot_avoided > 0 or hot_body_puts == 0) else
             "hot re-inserts re-uploaded blob bodies despite the same content already being in "
@@ -359,34 +357,11 @@ class S24(Scenario):
             "is not engaged; investigate CASBlobHeadFirst / CASBlobBodyPutAvoided"))
 
         # --- VERDICT: cache misses ARE observed (the working set exceeded the 1 MiB bound) ------
-        # With a 1 MiB cache and a working set of distinct * blob_b bytes >> 1 MiB, the cache must
-        # have evicted entries.  We expect some hot re-inserts to go through the remote HEAD path
-        # (CASBlobHeadFirst > 0) rather than all hitting the in-memory cache (CASBlobDeduplicationCacheHit
-        # == hot * hot_reinserts would mean the cache never evicted anything, which is impossible
-        # at dev-scale working set ~10 MiB >> 1 MiB cache).
-        fill_cache_hits = int(fill_delta.get("CASBlobDeduplicationCacheHit", 0))
-        hot_cache_hits = int(hot_delta.get("CASBlobDeduplicationCacheHit", 0))
-        total_hot_ops = hot * hot_reinserts
-        result.observations["cache_hit_rate"] = {
-            "fill_CasBlobDeduplicationCacheHit": fill_cache_hits,
-            "hot_CasBlobDeduplicationCacheHit": hot_cache_hits,
-            "hot_CasBlobHeadFirst": hot_head_first,
-            "hot_total_ops": total_hot_ops,
-        }
-        # Either CASBlobHeadFirst > 0 (cache evicted, remote HEAD was used) or cache hit rate is
-        # < 100 % (some ops missed).  If the cache never evicted anything at all (all ops were
-        # in-memory hits and no HeadFirst), the working-set test did not exercise the intended path.
-        eviction_observed = hot_head_first > 0 or hot_cache_hits < total_hot_ops
-        result.add(Verdict(
+        # Neither build counts cache hits or HEAD-first probes, so eviction cannot be observed.
+        result.add(Verdict.skipped(
             "cache eviction observed",
-            "CASBlobHeadFirst > 0 or cache-hit rate < 100% (working set > 1 MiB bound)",
-            f"HeadFirst={hot_head_first} cache_hits={hot_cache_hits}/{total_hot_ops}",
-            "pass" if eviction_observed else "inconclusive",
-            "" if eviction_observed else
-            "no cache eviction observed (all re-inserts hit the in-memory cache); the 1 MiB "
-            "cache may not be configured correctly or the working set was not large enough to "
-            "trigger eviction at this scale — check deduplication_cache_bytes in "
-            "configs/storage_conf_small_dedup_cache_ch*.xml"))
+            "CASBlobHeadFirst and CASBlobDeduplicationCacheHit are not server counters on "
+            "either build"))
 
         # --- replica agreement oracle -----------------------------------------------------------
         _common.assert_replicas_agree(result, cl, sql.table_checksum_query(table),
@@ -657,8 +632,7 @@ class S26(Scenario):
 
         # Identical inserts must dedup (no unbounded new blob bodies for repeated content).
         body_puts = cas_blob["CASBlobPut"]
-        avoided = cas_blob["CASBlobBodyPutAvoided"] + cas_blob["CASBlobPutDeduplicated"] \
-            + cas_blob["CASBlobDeduplicationCacheHit"]
+        avoided = cas_blob["CASBlobBodyPutAvoided"] + cas_blob["CASBlobPutDeduplicated"]
         result.add(Verdict.check(
             "identical inserts dedup (no blob churn)",
             "repeated identical inserts avoid re-uploading the same blob body",

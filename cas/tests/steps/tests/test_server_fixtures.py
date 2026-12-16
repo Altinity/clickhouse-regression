@@ -7,6 +7,8 @@ names its source files and revisions in ``source``.
 
 import json
 import os
+import re
+import subprocess
 import unittest
 
 from cas.tests.steps import compat
@@ -37,6 +39,33 @@ class GcPhaseFixtures(unittest.TestCase):
             self.assertIn(key, self.phases["old_phase_metric_keys"], (phase, key))
             if new_key is not None:
                 self.assertIn(new_key, published[compat.GC_PHASES[phase]], (phase, key))
+
+
+class ProfileEventFixtures(unittest.TestCase):
+    events = fixture("profile_events")
+
+    def test_registry_is_the_server_list(self):
+        for shape, key in ((compat.OLD, "old"), (compat.NEW, "new")):
+            self.assertEqual(sorted(compat.PROFILE_EVENTS[shape]), self.events[key], shape)
+
+    def test_counters_the_suites_read_exist_or_have_a_row(self):
+        # A CAS counter name that no build has and no row covers is read as zero.
+        root = os.path.join(FIXTURES, "..", "..", "..", "..", "..")
+        files = subprocess.run(
+            ["git", "-C", root, "ls-files", "cas/soak_tests", "cas/soak/scenarios", "cas/soak/soak",
+             "cas/tests"],
+            check=True, capture_output=True, text=True,
+        ).stdout.split()
+        rows = {n.suite_name for n in compat.NAMES if n.kind == compat.EVENT}
+        unknown = {}
+        for path in files:
+            if not path.endswith(".py") or "/tests/" in path or path.endswith("compat.py"):
+                continue
+            with open(os.path.join(root, path)) as f:
+                for name in re.findall(r"[\"'](CAS[A-Z][A-Za-z0-9]+)[\"']", f.read()):
+                    if name not in self.events["old"] and name not in rows:
+                        unknown.setdefault(name, set()).add(path)
+        self.assertEqual(unknown, {})
 
 
 if __name__ == "__main__":

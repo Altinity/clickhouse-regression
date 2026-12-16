@@ -139,6 +139,20 @@ _REQUEST_NAMES = tuple(_request_names())
 NAMES = _REQUEST_NAMES + (
     Name(
         EVENT,
+        "CASBlobHeadFirst",
+        None,
+        None,
+        "CASBlobHeadFirst is not a server counter on either build",
+    ),
+    Name(
+        EVENT,
+        "CASBlobDeduplicationCacheHit",
+        None,
+        None,
+        "CASBlobDeduplicationCacheHit is not a server counter on either build",
+    ),
+    Name(
+        EVENT,
         "CASBlobGet",
         "CASBlobGet",
         None,
