@@ -90,6 +90,17 @@ _EVENTS_OF_INTEREST = (
 _POISON_LOG_NEEDLE = "NEEDS RECOVERY at"
 
 
+def _fsck_clean_verdict(label: str, rep: dict) -> Verdict:
+    keys = ("dangling", "unaccounted")
+    clean = compat.fsck_zero_check(rep or {}, keys)
+    name = f"fsck {label}: dangling == 0 and unaccounted == 0"
+    shown = compat.fsck_counts_text(rep or {}, keys)
+    if clean is None:
+        return Verdict.inconclusive(
+            name, "0 / 0", f"fsck did not print it (timeout, parse failure, or not measured): {shown}")
+    return Verdict.check(name, "0 / 0", shown, clean)
+
+
 def _events(node) -> dict:
     """Absolute values of `_EVENTS_OF_INTEREST` on one node. `system.events` omits zero-valued rows,
     so a missing key means zero — never "unknown". A counter the server has no successor for is left
@@ -455,15 +466,7 @@ class S42(Scenario):
                     "" if int(rep.get("stale_edge") or 0) == 0 else
                     "blobs whose every source edge names a manifest that no longer exists: their "
                     "in-degree can never reach zero, so the incremental GC will never reclaim them"))
-            if "dangling" not in rep or "unaccounted" not in rep:
-                result.add(Verdict.inconclusive(
-                    f"fsck {label}: dangling == 0 and unaccounted == 0", "0 / 0",
-                    "fsck summary unavailable (timeout, parse failure, or missing container)"))
-            else:
-                result.add(Verdict.check(
-                    f"fsck {label}: dangling == 0 and unaccounted == 0", "0 / 0",
-                    f"dangling={rep.get('dangling')} unaccounted={rep.get('unaccounted')}",
-                    int(rep.get("dangling")) == 0 and int(rep.get("unaccounted")) == 0))
+            result.add(_fsck_clean_verdict(label, rep))
 
         # ---- Poison: the targeted signal ----------------------------------------------------------
         ev_post = _cluster_events(cl)

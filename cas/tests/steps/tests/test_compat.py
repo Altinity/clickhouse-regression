@@ -542,6 +542,17 @@ class FsckSummary(unittest.TestCase):
         self.assertNotIn("stale_edge", summary)
         self.assertNotIn("pending_gc", summary)
 
+    def test_a_printed_finding_fails_a_zero_check_with_an_unmeasured_sum(self):
+        # New servers print a finding whenever they found one, measured in full or not.
+        found = compat.fsck_summary_as_old({"blobs_missing": 1})
+        self.assertNotIn("dangling", found)
+        self.assertIs(compat.fsck_zero_check(found, ("dangling", "unaccounted")), False)
+        unmeasured = compat.fsck_summary_as_old({"blobs_missing": 0})
+        self.assertIsNone(compat.fsck_zero_check(unmeasured, ("dangling", "unaccounted")))
+        clean = {"dangling": 0, "unaccounted": 0}
+        self.assertIs(compat.fsck_zero_check(clean, ("dangling", "unaccounted")), True)
+        self.assertIs(compat.fsck_zero_check({"dangling": "2"}, ("dangling", "unaccounted")), False)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -259,6 +259,18 @@ def test_card_bad_event_checks_skip_the_types_a_new_server_cannot_count():
     assert len(result.verdicts) == 1
 
 
+def test_s42_dangling_finding_of_a_new_server_fails_the_fsck_verdict():
+    from scenarios.cards import s42_alloc_faults as s42
+
+    found = compat.fsck_summary_as_old({"blobs_missing": 1, "keys_unparsable": 0})
+    verdict = s42._fsck_clean_verdict("post-restart", found)
+    assert verdict.status == "fail" and "blobs_missing=1" in verdict.observed, verdict
+    unmeasured = compat.fsck_summary_as_old({"blobs_missing": 0, "keys_unparsable": 0})
+    assert s42._fsck_clean_verdict("post-restart", unmeasured).status == "inconclusive"
+    assert s42._fsck_clean_verdict("pre-restart", {}).status == "inconclusive"
+    assert s42._fsck_clean_verdict("pre-restart", {"dangling": 0, "unaccounted": 0}).status == "pass"
+
+
 def test_s42_reads_its_counters_by_the_server_name():
     from scenarios.cards import s42_alloc_faults as s42
 

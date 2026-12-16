@@ -54,6 +54,16 @@ def _fsck_once_unaccounted_settles(cluster, log, polls=_UNACCOUNTED_POLLS):
         log(f"S42 unaccounted poll {len(samples)}: {samples[-1]}")
 
 
+def _fsck_clean_verdict(label, rep):
+    keys = ("dangling", "unaccounted")
+    clean = compat.fsck_zero_check(rep or {}, keys)
+    name = f"fsck {label}: dangling == 0 and unaccounted == 0"
+    shown = compat.fsck_counts_text(rep or {}, keys)
+    if clean is None:
+        return Verdict.inconclusive(name, "0 / 0", f"fsck did not measure it: {shown}")
+    return Verdict.check(name, "0 / 0", shown, clean)
+
+
 def _events(node):
     names = "','".join(_EVENTS)
     try:
@@ -382,24 +392,7 @@ class S42(Scenario):
         fsck_post, post_samples = _fsck_once_unaccounted_settles(cl, ctx.log)
         result.observations["unaccounted_polls_post"] = post_samples
         for label, rep in (("pre-restart", fsck_pre), ("post-restart", fsck_post)):
-            dangling, unaccounted = fsck_count(rep, "dangling"), fsck_count(rep, "unaccounted")
-            if dangling is None or unaccounted is None:
-                result.add(
-                    Verdict.inconclusive(
-                        f"fsck {label}: dangling == 0 and unaccounted == 0",
-                        "0 / 0",
-                        f"fsck did not measure it: dangling={dangling} unaccounted={unaccounted}",
-                    )
-                )
-            else:
-                result.add(
-                    Verdict.check(
-                        f"fsck {label}: dangling == 0 and unaccounted == 0",
-                        "0 / 0",
-                        f"dangling={dangling} unaccounted={unaccounted}",
-                        dangling == 0 and unaccounted == 0,
-                    )
-                )
+            result.add(_fsck_clean_verdict(label, rep))
         ev_post = _cluster_events(cl)
         poison_total = int(armed_delta.get("CASRefNeedsRecovery", 0)) + _event_total(ev_post, "CASRefNeedsRecovery")
         result.add(

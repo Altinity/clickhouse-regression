@@ -1227,6 +1227,29 @@ def fsck_summary_as_old(new_summary):
     return out
 
 
+def fsck_zero_check(summary, old_keys):
+    """Whether every ``old_keys`` count of an old-keyed ``cas-fsck`` summary is 0:
+    True, False, or None when one is not printed and no count is positive.
+
+    A positive new key fails the check even when the rest of its sum is missing:
+    new servers print a finding whenever they found one.
+    """
+    measured = True
+    for old_key in old_keys:
+        for key in (old_key,) + FSCK_SUMMARY_KEYS.get(old_key, ()):
+            if int(summary.get(key) or 0) > 0:
+                return False
+        if summary.get(old_key) in (None, ""):
+            measured = False
+    return True if measured else None
+
+
+def fsck_counts_text(summary, old_keys):
+    """The printed counts behind ``old_keys``, for a verdict's observed value."""
+    keys = [k for old in old_keys for k in (old,) + FSCK_SUMMARY_KEYS.get(old, ())]
+    return " ".join(f"{k}={summary.get(k)}" for k in dict.fromkeys(keys) if k in summary) or "none"
+
+
 _OLD_GC_PHASES = {new: old for old, new in GC_PHASES.items()}
 
 
