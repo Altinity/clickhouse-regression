@@ -461,7 +461,8 @@ class FsckSummary(unittest.TestCase):
     NEW_LINE = (
         "status=Ok first_failure_reason= is_partial=0 blobs_missing=0 "
         "manifests_missing_or_mismatched=1 blobs_reachable=10 blobs_unreferenced=3 "
-        "manifests_unreferenced=2 blobs_listed_stored_bytes=100 intents_stored_bytes=5"
+        "manifests_unreferenced=2 blobs_listed_stored_bytes=100 intents_stored_bytes=5 "
+        "keys_unparsable=0"
     )
 
     def test_values_keep_their_type(self):
@@ -476,6 +477,23 @@ class FsckSummary(unittest.TestCase):
         self.assertEqual(summary["unreachable"], 5)
         self.assertEqual(summary["physical_bytes"], 105)
         self.assertEqual(summary["partial"], 0)
+
+    def test_unparsable_keys_leave_the_counts_they_change_missing(self):
+        # Old servers counted a key they could not parse as unreachable and
+        # unaccounted, and its bytes; new servers count it in keys_unparsable.
+        changed = ("unreachable", "unaccounted", "lifeless_keys", "physical_bytes")
+        for tail in (" keys_unparsable=2", ""):
+            line = self.NEW_LINE.replace(" keys_unparsable=0", tail) + " blobs_unaccounted=0"
+            summary = compat.fsck_summary_as_old(compat.parse_key_values(line))
+            for key in changed:
+                self.assertNotIn(key, summary, (tail, key))
+            self.assertEqual(summary["dangling"], 1)
+        summary = compat.fsck_summary_as_old(
+            compat.parse_key_values(self.NEW_LINE + " blobs_unaccounted=0")
+        )
+        self.assertEqual(
+            [summary[k] for k in changed], [5, 0, 0, 105]
+        )
 
     def test_unmeasured_count_stays_missing(self):
         summary = compat.fsck_summary_as_old(compat.parse_key_values(self.NEW_LINE))

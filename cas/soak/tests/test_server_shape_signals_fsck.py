@@ -178,7 +178,7 @@ NEW_SUMMARY = ("status=Ok first_failure_reason='' is_partial=0 blobs_reachable=1
                "manifests_missing_or_mismatched=2 blobs_unreferenced=3 manifests_unreferenced=4 "
                "blobs_unreferenced_scheduled_for_deletion=0 blobs_awaiting_fold=0 blobs_unaccounted=0 "
                "blobs_listed_stored_bytes=100 intents_stored_bytes=5 blobs_referenced=7 "
-               "blob_references=9 blob_references_payload_bytes=80")
+               "blob_references=9 blob_references_payload_bytes=80 keys_unparsable=0")
 
 
 def test_new_fsck_summary_gets_the_old_keys():
@@ -191,6 +191,10 @@ def test_new_fsck_summary_gets_the_old_keys():
     assert r["partial"] == 0
     # Printed only by a --detail scan; not measured here, so not zero.
     assert "stale_edge" not in r
+    # An unparsable key changes what the old counts count.
+    r = fsck.parse_fsck_summary(NEW_SUMMARY.replace("keys_unparsable=0", "keys_unparsable=1"))
+    assert "unreachable" not in r and "physical_bytes" not in r
+    assert r["dangling"] == 3
 
 
 def test_new_fsck_summary_scan_without_stale_edge_is_unchecked_not_absent():

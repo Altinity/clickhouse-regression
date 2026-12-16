@@ -512,6 +512,13 @@ FSCK_SUMMARY_KEYS = {
     "total_blob_refs": ("blob_references",),
     "partial": ("is_partial",),
 }
+# Old keys that count a key the server cannot parse differently on the two
+# builds: old servers count it as unreachable and unaccounted, and its bytes;
+# new servers count it in ``keys_unparsable`` only. They are derived only from a
+# summary with ``keys_unparsable=0``.
+FSCK_KEYS_WITHOUT_UNPARSABLE = frozenset(
+    {"unreachable", "unaccounted", "lifeless_keys", "physical_bytes"}
+)
 # The first key of a new summary line; an old line starts with ``reachable=``.
 FSCK_NEW_SUMMARY_START = "status="
 # ``cas-fsck --detail`` row classes renamed by new servers.
@@ -1188,7 +1195,10 @@ def fsck_summary_as_old(new_summary):
     unmeasured count stays missing instead of reading as zero.
     """
     out = dict(new_summary)
+    no_unparsable = new_summary.get("keys_unparsable") == 0
     for old_key, new_keys in FSCK_SUMMARY_KEYS.items():
+        if old_key in FSCK_KEYS_WITHOUT_UNPARSABLE and not no_unparsable:
+            continue
         if all(k in new_summary for k in new_keys):
             out[old_key] = sum(int(new_summary[k]) for k in new_keys)
     return out
