@@ -242,6 +242,7 @@ class S23(Scenario):
                 "" if not bad_total else f"idle pool emitted CA bad events: {bad_total}",
             )
         )
+        O.skip_unmapped_bad_types(result, ca_events, "no noisy CA exceptions while idle")
 
         mem_after = C.cluster_memory(cl)
         result.observations["server_memory_after"] = mem_after

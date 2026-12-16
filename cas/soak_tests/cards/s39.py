@@ -13,6 +13,7 @@ from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
 from cas.soak_tests.steps import observe as O
+from cas.tests.steps import compat
 
 _TABLE = "s39_lease"
 _CTL = "http://localhost:8474"
@@ -73,9 +74,9 @@ def _watermark_renew_count(node, since: str, outcome: str) -> int:
     """Count cas_log watermark_renew rows with this outcome at or after since. Probe failure is -1."""
     try:
         node.command("SYSTEM FLUSH LOGS")
+        condition = compat.cas_log_condition(O.server_shape(node), "watermark_renew", outcome)
         v = node.scalar(
-            f"SELECT count() FROM system.cas_log WHERE event_time >= '{since}' "
-            f"AND event_type = 'watermark_renew' AND outcome = '{outcome}'"
+            f"SELECT count() FROM system.cas_log WHERE event_time >= '{since}' AND {condition}"
         )
         return int(v or 0)
     except Exception:

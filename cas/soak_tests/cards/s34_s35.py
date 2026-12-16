@@ -128,6 +128,7 @@ class S35(Scenario):
                 not bad,
             )
         )
+        O.skip_unmapped_bad_types(result, ca_events, "no bad CA-log events during rapid same-name rotation")
         result.add(
             Verdict.check(
                 "no CREATE/INSERT errors during rapid rotation",

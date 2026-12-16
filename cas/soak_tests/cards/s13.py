@@ -8,34 +8,23 @@ from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
 from cas.soak_tests.steps.chaos import apply_fault
-from cas.soak_tests.steps.observe import wait_cluster_healthy
+from cas.soak_tests.steps.observe import ca_event_counts, wait_cluster_healthy
 
 _S13_PRECOMMIT_EVENTS = ("precommit", "precommit_removed", "precommit_reclaim")
 _S13_GC_EVENTS = ("gc_lease_acquire", "gc_lease_steal", "gc_recheck_verdict", "blob_delete")
 
 
 def _ca_event_sum(cluster, since, names):
+    """Row counts by old event type; a type with no successor on the server stays 0."""
     out = {n: 0 for n in names}
-    where = "1"
-    if since:
-        where = f"event_time >= '{since}'"
     for node in cluster.nodes():
         try:
-            txt = node.query(
-                f"SELECT event_type, count() FROM system.cas_log WHERE {where} "
-                f"GROUP BY event_type FORMAT TabSeparated"
-            )
+            counts = ca_event_counts(node, since)["by_event_type"]
         except Exception:
             continue
-        for line in (txt or "").splitlines():
-            if "\t" not in line:
-                continue
-            et, c = line.split("\t", 1)
+        for et, c in counts.items():
             if et in out:
-                try:
-                    out[et] += int(c)
-                except ValueError:
-                    pass
+                out[et] += c
     return out
 
 
