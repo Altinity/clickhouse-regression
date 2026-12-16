@@ -183,10 +183,10 @@ def new_summary_gets_the_old_keys(self):
 def new_partial_summary_reason(self):
     line = NEW_SUMMARY_LINE.replace(
         "status=Ok first_failure_reason= is_partial=0",
-        "status=Partial first_failure_reason=DeadlineExceeded is_partial=1",
+        "status=Failed first_failure_reason=ScanPartial is_partial=1",
     )
     r = parse_fsck_summary(line)
-    assert r["partial"] == 1 and r["reason"] == "DeadlineExceeded", error()
+    assert r["partial"] == 1 and r["reason"] == "ScanPartial", error()
 
 
 @TestScenario

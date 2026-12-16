@@ -41,6 +41,31 @@ class GcPhaseFixtures(unittest.TestCase):
                 self.assertIn(new_key, published[compat.GC_PHASES[phase]], (phase, key))
 
 
+def sql_columns(sql):
+    """The identifiers of ``sql`` that are not functions, keywords or literals."""
+    sql = re.sub(r"'[^']*'", "", sql)
+    words = set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b(?!\s*\()", sql))
+    return words - {"AND", "OR", "IN", "NULL", "AS"}
+
+
+class GcLogFixtures(unittest.TestCase):
+    log = fixture("gc_log_columns")
+    run_columns = fixture("gc_run_columns")
+
+    def test_gc_log_columns_exist_on_their_build(self):
+        for old, sql in {**compat.GC_LOG_COLUMNS, **compat.GC_LOG_PHASE_COLUMNS}.items():
+            self.assertIn(old, self.log["old"] + self.log["old_aliases"])
+            for column in sql_columns(sql):
+                self.assertIn(column, self.log["new"], old)
+
+    def test_gc_run_columns_exist_on_their_build(self):
+        rows = [n for n in compat.NAMES if n.kind == compat.GC_RUN_COLUMN]
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertIn(row.old, self.run_columns["old"])
+            self.assertIn(row.new, self.run_columns["new"])
+
+
 class ReasonFixtures(unittest.TestCase):
     phases = fixture("gc_phases")
 
