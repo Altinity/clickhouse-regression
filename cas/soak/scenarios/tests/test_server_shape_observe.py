@@ -443,3 +443,11 @@ def test_a_counter_limit_is_decided_by_what_the_nodes_that_answered_measured():
     assert _common.counter_at_most({"CASBlobList": 3}, "CASBlobList", 16) == (True, 3)
     assert _common.counter_at_least(over, "CASBlobList", 1) == (True, f"at least 17 ({gap})")
     assert _common.counter_at_least({"CASBlobList": "not counted: x"}, "CASBlobList", 1)[0] is None
+
+
+def test_s42_totals_skip_a_node_that_did_not_answer():
+    from scenarios.cards import s42_alloc_faults as s42
+
+    snap = {"ch1": {"CASRefNeedsRecovery": 2}, "ch2": compat.UnmeasuredCounters("ch2: connection refused")}
+    assert s42._event_total(snap, "CASRefNeedsRecovery") == 2
+    assert s42._not_read(snap) == ["not read: ch2: connection refused"]

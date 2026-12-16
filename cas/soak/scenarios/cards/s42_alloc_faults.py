@@ -132,7 +132,15 @@ def _cluster_events(cluster) -> dict:
 
 
 def _event_total(snap: dict, name: str) -> int:
-    return sum(int(per.get(name, 0)) for per in snap.values())
+    """Sum of `name` over the nodes that answered: a lower bound when one did not."""
+    return sum(int(per.get(name, 0)) for per in snap.values()
+               if not isinstance(per, compat.UnmeasuredCounters))
+
+
+def _not_read(*snaps) -> list:
+    """The "not read" texts of the nodes in `snaps` that did not answer."""
+    return [str(per) for snap in snaps for per in snap.values()
+            if isinstance(per, compat.UnmeasuredCounters)]
 
 
 def _text_log_count(node, since: str, needle: str) -> int:
@@ -346,8 +354,11 @@ class S42(Scenario):
         hung += [t for t in burst if t.is_alive()]
 
         ev_armed = _cluster_events(cl)
-        armed_delta = {k: _event_total(ev_armed, k) - _event_total(ev_before, k)
-                       for k in _EVENTS_OF_INTEREST}
+        armed = compat.cluster_counters_delta(ev_before, ev_armed)["_total"]
+        armed_delta = {k: compat.lower_bound(armed, k) for k in _EVENTS_OF_INTEREST}
+        armed_not_read = _not_read(ev_before, ev_armed)
+        if armed_not_read:
+            armed_delta["not read"] = "; ".join(armed_not_read)
         armed_delta.update({k: v for k, v in _common.counter_values(
             cl, {}, _EVENTS_OF_INTEREST).items() if isinstance(v, str)})
         result.observations["events_delta_armed_window"] = armed_delta
@@ -481,14 +492,22 @@ class S42(Scenario):
         poison_log_lines = _text_log_count(node, since, _POISON_LOG_NEEDLE)
         failpoint_hits, failpoint_why = _post_put_failpoint_hits()
 
-        result.add(Verdict.check(
-            "CASRefNeedsRecovery == 0 (no durable transaction lost from a writer cache)",
-            "0 poison transitions",
-            f"armed_window={poison_armed} post_restart={poison_post} log_lines={poison_log_lines}",
-            poison_total == 0,
-            "" if poison_total == 0 else
-            "an install failed although its ref-log object may already be durable — §A1's "
-            "allocation-free install regions did not hold"))
+        poison_not_read = armed_not_read + _not_read(ev_post)
+        poison_shown = (f"armed_window={poison_armed} post_restart={poison_post} log_lines={poison_log_lines}"
+                        + (f" (at least; not read: {'; '.join(poison_not_read)})" if poison_not_read else ""))
+        poison_ok = compat.within_limit(
+            "not read" if poison_not_read else poison_total, poison_total, 0)
+        if poison_ok is None:
+            result.add(Verdict.inconclusive(
+                "CASRefNeedsRecovery == 0 (no durable transaction lost from a writer cache)",
+                "0 poison transitions", poison_shown))
+        else:
+            result.add(Verdict.check(
+                "CASRefNeedsRecovery == 0 (no durable transaction lost from a writer cache)",
+                "0 poison transitions", poison_shown, poison_ok,
+                "" if poison_ok else
+                "an install failed although its ref-log object may already be durable — §A1's "
+                "allocation-free install regions did not hold"))
 
         # ---- Soundness guard (step 5) -------------------------------------------------------------
         generic = int(injected_client_failures[0]) + int(armed_delta.get("QueryMemoryLimitExceeded", 0))

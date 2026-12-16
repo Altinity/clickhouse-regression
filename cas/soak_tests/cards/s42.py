@@ -88,7 +88,15 @@ def _cluster_events(cluster):
 
 
 def _event_total(snap, name):
-    return sum(int(per.get(name, 0)) for per in snap.values())
+    """Sum of ``name`` over the nodes that answered: a lower bound when one did not."""
+    return sum(
+        int(per.get(name, 0)) for per in snap.values() if not isinstance(per, compat.UnmeasuredCounters)
+    )
+
+
+def _not_read(*snaps):
+    """The "not read" texts of the nodes in ``snaps`` that did not answer."""
+    return [str(per) for snap in snaps for per in snap.values() if isinstance(per, compat.UnmeasuredCounters)]
 
 
 def _join_after_window(threads, stop_deadline, slack_s):
@@ -327,7 +335,9 @@ class S42(Scenario):
             t.start()
         hung += _join_after_window(burst, burst_end, p["join_bound_s"])
         ev_armed = _cluster_events(cl)
-        armed_delta = {k: _event_total(ev_armed, k) - _event_total(ev_before, k) for k in _EVENTS}
+        armed = compat.cluster_counters_delta(ev_before, ev_armed)["_total"]
+        armed_delta = {k: compat.lower_bound(armed, k) for k in _EVENTS}
+        armed_not_read = _not_read(ev_before, ev_armed)
         result.observations["leg_a"] = {
             "acked_blocks": len(acked_blocks),
             "injected_client_failures": injected_client_failures[0],
@@ -395,11 +405,12 @@ class S42(Scenario):
             result.add(_fsck_clean_verdict(label, rep))
         ev_post = _cluster_events(cl)
         poison_total = int(armed_delta.get("CASRefNeedsRecovery", 0)) + _event_total(ev_post, "CASRefNeedsRecovery")
+        not_read = armed_not_read + _not_read(ev_post)
         result.add(
             Verdict.reported(
                 "CASRefNeedsRecovery (recovery latch after a durable append)",
                 "recorded; lost rows, checksum, and fsck gate the run",
-                poison_total,
+                f"at least {poison_total} ({'; '.join(not_read)})" if not_read else poison_total,
                 "checkpoint publication still allocates after the ref-log PUT, so a fault there "
                 "enters NeedsRecovery and replays",
             )
@@ -410,7 +421,9 @@ class S42(Scenario):
                 Verdict.inconclusive(
                     "allocation faults were actually injected (generic anti-vacuity)",
                     "> 0 injected allocation failures",
-                    "0 injected failures — the arming path itself did not work",
+                    f"0 injected failures counted, not read: {'; '.join(armed_not_read)}"
+                    if armed_not_read
+                    else "0 injected failures — the arming path itself did not work",
                 )
             )
         else:

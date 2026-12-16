@@ -217,6 +217,17 @@ def counter_limit_with_a_node_down(self):
 
 
 @TestScenario
+@Name("S42 totals skip a node that did not answer")
+def s42_totals_with_a_node_down(self):
+    from cas.soak_tests.cards import s42
+
+    gap = compat.UnmeasuredCounters("ch2: connection refused")
+    snap = {"ch1": {"CASRefNeedsRecovery": 2}, "ch2": gap}
+    assert s42._event_total(snap, "CASRefNeedsRecovery") == 2, error()
+    assert s42._not_read(snap) == ["not read: ch2: connection refused"], error()
+
+
+@TestScenario
 @Name("S13 cas_log sums do not probe a node that is down")
 def s13_cas_log_sums_with_node1_down(self):
     fresh_shapes()
