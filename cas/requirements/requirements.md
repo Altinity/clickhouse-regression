@@ -255,6 +255,10 @@ by the live backlog in the product docs.
   peer manifest instead of transferring part bytes.
 * **GC** — background garbage collection that reclaims objects with no live
   ownership, without deleting objects still named by a committed reference.
+* **Earlier builds**, **later builds** — builds before and after Altinity/ClickHouse
+  pull requests 3121 to 3144, which renamed [CAS] system tables, columns, command
+  results and events. Both report the same version string. Where a requirement
+  lists names for both, it says which list belongs to which.
 
 ## Requirements
 
@@ -732,7 +736,8 @@ a rename costs no additional manifest write and no ref drop. A ref log that
 carries a `Move` SHALL be stamped manifest format generation 2 per
 [RQ.SRS-048.CAS.ObjectModel.FormatGeneration](#rqsrs-048casobjectmodelformatgeneration).
 An ownership conflict raised on that path SHALL use `CAS_OWNERSHIP_CONFLICT`
-and SHALL be counted in `CASOwnershipConflict`.
+and SHALL be counted in `CASOwnershipConflict` on earlier builds. Later builds
+count it only as the `CAS_OWNERSHIP_CONFLICT` row of `system.errors`.
 
 #### RQ.SRS-048.CAS.Write.HashCollision
 version: 1.0
@@ -1680,12 +1685,22 @@ SYSTEM CAS GC RUN [ON CLUSTER cluster_name] [disk_name];
 When `disk_name` is omitted, one round SHALL run on every [CAS] disk on the
 node. A manual run SHALL execute even if `SYSTEM CAS GC STOP` has paused the
 background scheduler. It MAY acquire or renew GC leadership but SHALL NOT steal
-leadership from a live leader. The command SHALL return one row per disk with
-`disk`, `acquired_lease`, `deferred`, `round`, `candidates_marked`,
-`objects_deleted`, `objects_absent`, `objects_replaced`, `objects_spared`,
-`manifests_deleted`, `entries_condemned`, `entries_graduated`,
+leadership from a live leader. The command SHALL return one row per disk.
+
+Earlier builds return `disk`, `acquired_lease`, `deferred`, `round`,
+`candidates_marked`, `objects_deleted`, `objects_absent`, `objects_replaced`,
+`objects_spared`, `manifests_deleted`, `entries_condemned`, `entries_graduated`,
 `entries_redeleted`, `entries_redelete_failed`, `fence_outs`, `anomalies`, and
 `pending_candidates`, `pending_condemned`, and `pending_retired`.
+
+Later builds return the columns of `system.cas_gc_log`: `disk_name`,
+`gc_round_attempt_id`, `gc_round_number`, `status` (`Ok`, `NotLeader`,
+`TooFewChanges`; a failed or cancelled round raises an error),
+`duration_microseconds`, `blobs_newly_condemned`,
+`blobs_scheduled_for_deletion`, `blobs_deleted`, `blobs_already_absent`,
+`blobs_replaced`, `blobs_spared`, `blob_delete_failures`,
+`blob_deletes_answered`, `manifests_deleted`, `mounts_fenced`, `anomalies`, and
+`blobs_pending_delete`.
 
 #### RQ.SRS-048.CAS.GC.Rebuild
 version: 1.0
@@ -1742,8 +1757,9 @@ SHALL reject a decommissioned or uncertain pool with a typed error.
 #### RQ.SRS-048.CAS.GC.Phases
 version: 1.0
 
-[ClickHouse] SHALL expose the current GC pipeline through ordered `Phase` rows
-using these documented phase values:
+[ClickHouse] SHALL expose the current GC pipeline through ordered phase rows
+(`Phase` on earlier builds, `PhaseFinish` on later builds). Earlier builds use
+these phase values:
 
 1. `lease`
 2. `pre_fold_ref_drain`
@@ -1764,7 +1780,18 @@ using these documented phase values:
 17. `ref_object_cleanup`
 18. `orphan_sweep`
 
-A follower SHALL emit only the phases it reaches and stop after `lease`. A
+Later builds use `AcquireLease`, `ReconcileNamespaceCatalog`,
+`CheckMountLeases`, `PlanFold`, `LoadParentRuns`, `GroupRefObjects`,
+`LoadFoldState`, `ReadRefChanges`, `ListDeletionIntents`,
+`ReduceBlobReferences`, `WriteFoldSeal`, `WritePoolStatistics`,
+`DeleteScheduledBlobs`, `CommitRound`, `ReclaimUnusedGenerations`,
+`DeleteRemovedPartManifests`, `DeleteOrphanManifests`,
+`DeleteRemovedNamespaceObjects`, `DeleteFoldedRefObjects`, and `ReplayOwners`.
+`docs/en/antalya/cas/operations/migration.md#cas-gc-log-columns` maps the
+earlier phases to the later ones.
+
+A follower SHALL emit only the phases it reaches and stop after `lease`
+(`AcquireLease`). A
 deferred leader round SHALL still drain eligible pre-fold work and run one
 suppressed namespace-cleanup page, but SHALL not publish a fold generation.
 
@@ -1800,7 +1827,7 @@ concurrently. Read-ahead SHALL hint only ref-log ids that the round's own
 `LIST` returned, so it SHALL NOT request the positions past an epoch seal,
 which never exist. A log written after that `LIST` SHALL be taken inline, with
 the same decision. Wasted hints SHALL be counted in `CASGCReadAheadWasted` and
-useful ones in `CASGCReadAheadHit`.
+useful ones in `CASGCReadAheadHit` (`CASGCReadAheadHits` on later builds).
 
 A namespace's mount floor SHALL be resolved only from the server roots the
 caller already listed under `gc/server-roots/`, instead of probing every `/`
@@ -1830,7 +1857,10 @@ round progress on an unreadable key, and a crash mid-page SHALL leave debris for
 its next page rather than lose a live object. Its outstanding work SHALL be
 observable as the `janitor-pending` state in `cas-fsck` and the
 `namespace_janitor_pending`, `namespace_janitor_pending_bytes`, and
-`namespace_janitor_pending_lives` counters of
+`namespace_janitor_pending_lives` counters (on later builds
+`namespace_objects_pending_cleanup`,
+`namespace_objects_pending_cleanup_stored_bytes`, and
+`namespace_lives_pending_cleanup`) of
 [RQ.SRS-048.CAS.Fsck.Online](#rqsrs-048casfsckonline).
 
 #### RQ.SRS-048.CAS.GC.DeleteAuthority
@@ -1883,12 +1913,26 @@ SYSTEM CAS FSCK [ON CLUSTER cluster_name] disk_name;
 
 `disk_name` SHALL be required. The scan SHALL re-validate findings against a
 fresh authoritative read and SHALL need no quiesce. The command SHALL return
-one summary row including at least `reachable`, `dangling`, `unreachable`,
+one summary row.
+
+Earlier builds return at least `reachable`, `dangling`, `unreachable`,
 `pending_gc`, `awaiting_gc`, `unaccounted`, `stale_edge`, `corrupted_runs`,
 `chain_broken`, `unchecked`, `lifeless_keys`, `namespace_janitor_pending`,
 `namespace_janitor_pending_bytes`, `namespace_janitor_pending_lives`,
 `ref_records_walked`, `physical_bytes`, `referenced_logical_bytes`,
 `distinct_blobs`, and `total_blob_refs`.
+
+Later builds return at least `disk_name`, `status`, `is_partial`,
+`blobs_reachable`, `blobs_missing` and `manifests_missing_or_mismatched` (for
+`dangling`), `blobs_unreferenced` and `manifests_unreferenced` (for
+`unreachable`), `blobs_unreferenced_scheduled_for_deletion`,
+`blobs_awaiting_fold`, `blobs_unaccounted`, `blobs_with_stale_references`,
+`gc_runs_corrupted`, `namespaces_chain_broken`, `namespaces_unchecked`,
+`keys_unparsable`, `namespace_objects_pending_cleanup`,
+`namespace_objects_pending_cleanup_stored_bytes`,
+`namespace_lives_pending_cleanup`, `ref_records_walked`,
+`blobs_listed_stored_bytes` and `intents_stored_bytes` (for `physical_bytes`),
+`blob_references_payload_bytes`, `blobs_referenced`, and `blob_references`.
 
 ### Day-2 Operations
 
@@ -1930,8 +1974,12 @@ The operation SHALL be resumable and SHALL return `server_root_id`,
 `namespaces_removed`, `namespaces_already_removed`, `committed_refs_removed`,
 `precommits_removed`, `manifest_debris_removed`, `staging_objects_removed`,
 `mountpoint_objects_removed`, `member_retired`, `warnings`, and
-`namespaces_pending_gc`. `member_retired` SHALL be true only for a verified
-mark; an owner that moved on to a later unretired life SHALL report false with
+`namespaces_pending_gc`. Later builds return `disk_name`, `server_root_id`,
+`status` (`Ok` or `RetirementUnverified`, for `member_retired`), `warnings`,
+`namespaces_removed`, `namespaces_already_removed`, `namespaces_pending_gc`,
+`refs_removed`, `precommits_removed`, `manifests_deleted`,
+`staging_objects_deleted`, and `mount_objects_deleted`. `member_retired` SHALL
+be true, and `status` SHALL be `Ok`, only for a verified mark; an owner that moved on to a later unretired life SHALL report false with
 its own warning. Rows still removing after the drain SHALL be reported in
 `namespaces_pending_gc`, which [GC] clears without a rerun. Non-empty
 `warnings` SHALL leave the slot as a resumable anchor. A rerun SHALL be
@@ -2009,8 +2057,11 @@ version: 1.0
 [ClickHouse] SHALL support composing a filesystem cache disk over a [CAS]
 object-storage disk. Cache-over-[CAS] is the supported wrapper shape (see
 [RQ.SRS-048.CAS.Disk.Configuration](#rqsrs-048casdiskconfiguration)).
-`system.cas_mounts` SHALL list a row per configured disk name, so a cache
-layered in front MAY appear twice under the same `cas_server_root_id`.
+On earlier builds `system.cas_mounts` SHALL list a row per configured disk
+name, so a cache layered in front MAY appear twice under the same
+`cas_server_root_id`. On later builds a cache disk has no rows of its own in
+`system.cas_disks`, `system.cas_gc` and `system.cas_pool_members`: rows name
+the [CAS] disk.
 
 #### RQ.SRS-048.CAS.Cache.Hits
 version: 1.0
@@ -2034,10 +2085,16 @@ version: 1.0
 
 [ClickHouse] SHALL provide:
 
-* `system.cas_mounts` — live per-mount view of every `cas_server_root_id` in
-  the pool (not only the local server), including lease and lifecycle state.
+* `system.cas_mounts` (earlier builds) — live per-mount view of every
+  `cas_server_root_id` in the pool (not only the local server), including
+  lease and lifecycle state. Later builds split it into
+  `system.cas_pool_members` (one row per mount slot), `system.cas_disks` (this
+  server's state of each disk) and `system.cas_gc` (this server's GC scheduler
+  of each disk).
 * `system.cas_gc_log` — per-round `Start` / `Finish` / `Phase` rows correlated
   by `round_id`, for both scheduled and manual (`SYSTEM CAS GC RUN`) rounds.
+  Later builds: `RoundStart` / `RoundFinish` / `PhaseFinish` rows correlated by
+  `gc_round_attempt_id`.
 * `system.cas_log` — per-decision event log (blob puts, dedup adoptions, ref
   transitions, GC retire decisions, dangling-access findings).
 
@@ -2068,13 +2125,27 @@ A decommissioned member SHALL read as `retired`, with `retirement_verified`
 reporting 1 once the retirement is verified and 0 otherwise. There SHALL be no
 `retiring` state.
 
+Later builds carry these facts in other tables, as
+`docs/en/antalya/cas/operations/migration.md#cas-mounts-columns` lists:
+`system.cas_pool_members` has `state` (`Live`, `Expired`, `Terminated`,
+`Fenced`, `Retired`, `Corrupt`), `is_fenced` and `is_retirement_verified`;
+`system.cas_disks` has `state` (`Live`, `WritesPaused`, `IdentityLost`,
+`PoolReplaced`, `PoolForgotten`, `Constructing`, `Shutdown`), `state_detail`,
+`non_live_start_time`, `namespaces_wedged`, `is_lease_renewal_in_progress`,
+`lease_renewal_attempts` and `last_lease_renewal_error`; `system.cas_gc` has
+`is_leader` and `last_success_time`. `pending_reclaim` has no successor: the
+pool-wide `blobs_condemned` of `system.cas_gc` replaces it.
+
 #### RQ.SRS-048.CAS.Observability.GCLog
 version: 1.0
 
 `system.cas_gc_log` SHALL expose outcomes `Unknown`, `Success`, `NotALeader`,
 `Deferred`, `Aborted`, `Stopped`, and `Error`; correlate rows with `round_id`;
 and expose `phase`, `phase_duration_microseconds`, `phase_metrics`, and
-per-row `ProfileEvents`. Monitoring SHALL key failures on `error_code` rather
+per-row `ProfileEvents`. On later builds the outcome is `status` (`Ok`,
+`NotLeader`, `TooFewChanges`, `Failed`, `Cancelled`; `Aborted` and `Error` read
+`Failed`), rows correlate on `gc_round_attempt_id`, and the duration is
+`duration_microseconds`. Monitoring SHALL key failures on `error_code` rather
 than parsing `error` text. Work performed by helper threads MAY be absent from
 one phase row's `ProfileEvents` and SHALL remain attributable through the
 documented phase metrics and finish-row totals.
@@ -2087,6 +2158,13 @@ version: 1.0
 `gc_recheck_verdict`, `blob_delete`, `dangling_access`, `corrupt_dangle`,
 `watermark_renew`, and `mount_remount`, with the relevant pool, namespace,
 object, token, and decision context.
+
+On later builds `event_type` names the object first and the action second, and
+`status` and `reason` carry the decision. Events include `BlobWrite`,
+`BlobReuse`, `ManifestRelease`, `BlobCondemn`, `BlobSpare`,
+`BlobDeleteSchedule`, `BlobDelete`, `ManifestRead`, `BlobRead`,
+`MountLeaseRenew`, and `MountRemount`. `indegree_zero`, `gc_retire_decision`,
+`dangling_access` and `corrupt_dangle` have no later event.
 
 #### RQ.SRS-048.CAS.Observability.ProfileEvents
 version: 2.0
@@ -2108,6 +2186,11 @@ The surface SHALL include at least `CASMetaAbsentRepublish`
 ([RQ.SRS-048.CAS.GC.ReadAhead](#rqsrs-048casgcreadahead)), and `CASRefMove`
 and `CASOwnershipConflict`
 ([RQ.SRS-048.CAS.Write.PartRename](#rqsrs-048caswritepartrename)).
+On later builds `CASGCReadAheadHit` is `CASGCReadAheadHits`; a part rename is
+the `RefMove` row of `system.cas_log`, and an ownership conflict the
+`CAS_OWNERSHIP_CONFLICT` row of `system.errors`. Per-object request counts
+such as `CASBlobPut` are the cells of `cas_requests_total` in
+`system.dimensional_metrics`, without a per-query split.
 `CASMetaAdoptBackfill` SHALL be gone; a dashboard that read it SHALL read
 `CASMetaAbsentRepublish` instead.
 
