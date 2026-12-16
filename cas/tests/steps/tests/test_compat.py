@@ -367,6 +367,48 @@ class RequestCells(unittest.TestCase):
         values = compat.suite_event_values(NEW, {}, cells)
         self.assertEqual(values[compat.GC_DELETES_AT_MOST], 7)
 
+    def test_avoided_body_puts_are_bounded_by_reused_blobs(self):
+        values = compat.suite_event_values(NEW, {"CASBlobsReused": 3}, {})
+        self.assertEqual(values[compat.BODY_PUTS_AVOIDED_AT_MOST], 3)
+        self.assertEqual(compat.suite_event_values(NEW, {}, {})[compat.BODY_PUTS_AVOIDED_AT_MOST], 0)
+        self.assertEqual(
+            compat.UPPER_BOUNDS,
+            {
+                "CASGCDelete": compat.GC_DELETES_AT_MOST,
+                "CASBlobBodyPutAvoided": compat.BODY_PUTS_AVOIDED_AT_MOST,
+            },
+        )
+
+    def test_a_window_with_a_node_down_keeps_what_the_others_measured(self):
+        before = {"ch1": {"CASBlobList": 2}, "ch2": {"CASBlobList": 5}}
+        after = {
+            "ch1": {"CASBlobList": 19},
+            "ch2": compat.UnmeasuredCounters("ch2: connection refused"),
+        }
+        total = compat.cluster_counters_delta(before, after)["_total"]
+        self.assertIsInstance(total, compat.UnmeasuredCounters)
+        self.assertIn("ch2: connection refused", str(total))
+        self.assertEqual(compat.lower_bound(total, "CASBlobList"), 17)
+        self.assertEqual(compat.lower_bound(total, "CASBlobGet"), 0)
+        self.assertEqual(compat.lower_bound({"CASBlobList": 4}, "CASBlobList"), 4)
+
+    def test_a_lower_bound_decides_only_what_it_proves(self):
+        gap = "not read: ch2: connection refused"
+        self.assertIs(compat.within_limit(17, 17, 16), False)
+        self.assertIs(compat.within_limit(3, 3, 16), True)
+        self.assertIs(compat.within_limit(gap, 17, 16), False)
+        self.assertIsNone(compat.within_limit(gap, 16, 16))
+        self.assertIsNone(compat.within_limit("not counted: removed", 0, 16))
+        self.assertIs(compat.reaches(0, 0, 1), False)
+        self.assertIs(compat.reaches(gap, 1, 1), True)
+        self.assertIsNone(compat.reaches(gap, 0, 1))
+        self.assertIsNone(compat.reaches("not counted: removed", 0, 1))
+
+    def test_all_of_checks_fails_on_one_failure_and_waits_for_a_gap(self):
+        self.assertIs(compat.all_of(True, None, False), False)
+        self.assertIsNone(compat.all_of(True, None))
+        self.assertIs(compat.all_of(True, True), True)
+
 
 class GcLog(unittest.TestCase):
     def test_old_columns_are_selected_unchanged(self):

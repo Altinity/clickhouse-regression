@@ -67,6 +67,17 @@ GC_DELETE_CELLS = RequestCells(
     ("ok", "exists", "conflict", "miss", "error"),
 )
 
+# New servers count in ``CASBlobsReused`` both the bodies found by HEAD (the old
+# ``CASBlobBodyPutAvoided``) and the blobs adopted by trust in a manifest. So 0
+# there proves that no body put was avoided; a positive value proves nothing.
+BODY_PUTS_AVOIDED_AT_MOST = "CASBlobBodyPutAvoided upper bound"
+
+# Old counters that new servers do not have, and the key of their upper bound.
+UPPER_BOUNDS = {
+    "CASGCDelete": GC_DELETES_AT_MOST,
+    "CASBlobBodyPutAvoided": BODY_PUTS_AVOIDED_AT_MOST,
+}
+
 # The value a check reads from a column of the ``SYSTEM CAS GC RUN`` rows instead.
 FromGcRunColumn = namedtuple("FromGcRunColumn", "column")
 
@@ -1017,11 +1028,13 @@ class UnmeasuredCounters:
 
     Every read raises ``CountersUnavailable``, so a gap is never read as zero.
     Not a ``dict``: a report that stores one prints ``str()``, the reason,
-    instead of an empty mapping.
+    instead of an empty mapping. ``measured`` holds the sums over the nodes that
+    answered; read it with ``lower_bound``.
     """
 
-    def __init__(self, reason):
+    def __init__(self, reason, measured=None):
         self.reason = reason
+        self.measured = dict(measured or {})
 
     def _refuse(self, *args, **kwargs):
         raise CountersUnavailable(f"counters not read: {self.reason}")
@@ -1056,18 +1069,49 @@ def cluster_counters_delta(before, after):
     """Per-node ``counters_delta`` plus ``_total``, which is a gap when any node's delta is."""
     per_node = {}
     total = {}
+    gap = ""
     for node, aft in after.items():
         d = counters_delta(before.get(node, {}), aft)
         per_node[node] = d
         if isinstance(d, UnmeasuredCounters):
-            if not isinstance(total, UnmeasuredCounters):
-                total = UnmeasuredCounters(f"{node}: {d.reason}")
+            gap = gap or f"{node}: {d.reason}"
             continue
-        if not isinstance(total, UnmeasuredCounters):
-            for k, v in d.items():
-                total[k] = total.get(k, 0) + v
-    per_node["_total"] = total
+        for k, v in d.items():
+            total[k] = total.get(k, 0) + v
+    per_node["_total"] = UnmeasuredCounters(gap, total) if gap else total
     return per_node
+
+
+def lower_bound(counters, name):
+    """``name`` in ``counters``; for ``UnmeasuredCounters``, its sum over the nodes
+    that answered. Per-node deltas are never negative, so that sum is a lower bound."""
+    if isinstance(counters, UnmeasuredCounters):
+        return int(counters.measured.get(name, 0))
+    return int(counters.get(name, 0))
+
+
+def within_limit(value, floor, limit):
+    """Whether a counter stayed at most ``limit``: decided by ``value`` when it is an
+    int (it was read), by ``floor`` (``lower_bound``) when that is already over the
+    limit, else None."""
+    if isinstance(value, int):
+        return value <= limit
+    return False if floor > limit else None
+
+
+def reaches(value, floor, minimum):
+    """Whether a counter reached ``minimum``: decided by ``value`` when it is an int,
+    by ``floor`` when that already reaches it, else None."""
+    if isinstance(value, int):
+        return value >= minimum
+    return True if floor >= minimum else None
+
+
+def all_of(*checks):
+    """False when a check is False, None when one is None (not decided), else True."""
+    if False in checks:
+        return False
+    return None if None in checks else True
 
 
 def request_cells_sum(cells, wanted):
@@ -1103,6 +1147,7 @@ def suite_event_values(shape, events, cells):
         elif isinstance(item.new, str) and item.new in events:
             values[item.suite_name] = events[item.new]
     values[GC_DELETES_AT_MOST] = request_cells_sum(cells, GC_DELETE_CELLS)
+    values[BODY_PUTS_AVOIDED_AT_MOST] = events.get("CASBlobsReused", 0)
     return values
 
 
