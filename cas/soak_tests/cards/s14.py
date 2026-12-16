@@ -165,10 +165,9 @@ class S14(Scenario):
                 )
             )
         delta = counters().get("_total", {})
-        startup_counters = {
-            k: delta.get(k, 0)
-            for k in ("CASRootList", "CASRootGet", "CASRootHead", "CASBlobList", "CASBlobHead", "CASBlobGet")
-        }
+        startup_counters = C.counter_values(
+            cl, delta, ("CASRootList", "CASRootGet", "CASRootHead", "CASBlobList", "CASBlobHead", "CASBlobGet")
+        )
         result.observations["startup_ca_counters"] = startup_counters
         result.add(
             Verdict(
