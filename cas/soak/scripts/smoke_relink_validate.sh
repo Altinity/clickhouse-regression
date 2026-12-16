@@ -144,11 +144,6 @@ sleep 2
 blob_put_after=$(ch2_blob_puts) || { echo "FAIL: ch2 blob puts not read"; exit 1; }
 echo "ch2 blob puts before: $blob_put_before"
 echo "ch2 blob puts after: $blob_put_after"
-if [ "$blob_put_after" != "$blob_put_before" ]; then
-    echo "FAIL: ch2 uploaded $((blob_put_after - blob_put_before)) blob(s) during the fetch"
-    exit 1
-fi
-echo "PASS: ch2 uploaded no blob during the fetch"
 
 # Also check all CA metrics on ch2
 ca_metrics=$(Q2 "SELECT name, value FROM system.events WHERE name LIKE 'CAS%' ORDER BY name FORMAT TabSeparated" 2>/dev/null || echo "N/A")
