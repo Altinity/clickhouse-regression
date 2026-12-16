@@ -14,6 +14,7 @@ REASON="20min-tick"
 
 q1(){ curl -s --max-time 10 "http://localhost:8123/" --data-binary "$1" 2>/dev/null; }
 q2(){ curl -s --max-time 10 "http://localhost:8124/" --data-binary "$1" 2>/dev/null; }
+source scripts/cas_server_shape.sh
 
 while :; do
   # (a) failure signals in the runner log
@@ -48,17 +49,20 @@ q1 "SYSTEM FLUSH LOGS cas_log" >/dev/null
 echo "rows/types: $(q1 'SELECT count(), uniqExact(event_type) FROM system.cas_log FORMAT TSV')"
 # Servers with `system.cas_disks` spell `system.cas_log` event types differently; the counts below
 # use the successor rows of each old type (`CAS_LOG_TYPES` in cas/soak/soak/compat.py).
-if [ "$(q1 "SELECT count() FROM system.tables WHERE database = 'system' AND name = 'cas_disks' FORMAT TSV")" = "1" ]; then
+shape=$(cas_server_shape q1) || shape=unknown
+if [ "$shape" = new ]; then
   echo "blob_delete so far: $(q1 "SELECT countIf(event_type = 'BlobDelete' AND status IN ('Ok', 'Conflict')) FROM system.cas_log FORMAT TSV")"
   echo "read_missing: $(q1 "SELECT countIf(event_type = 'ManifestRead' AND status = 'Failed' AND reason = 'ObjectAbsent') FROM system.cas_log FORMAT TSV")"
   echo "B171 precommit (precommit/removed/reclaim): $(q1 "SELECT countIf(event_type = 'PrecommitAdd'), countIf(event_type = 'PrecommitRemove' AND ((status = 'Ok' AND reason = '') OR status = 'Skipped')), countIf(event_type = 'PrecommitRemove' AND status = 'Ok' AND reason = 'WriterSuperseded') FROM system.cas_log FORMAT TSV")"
   echo "corrupt_decode: $(q1 "SELECT countIf((event_type = 'BlobHeaderValidate' AND status = 'Failed') OR (event_type = 'ManifestRead' AND status = 'Failed' AND reason IN ('ManifestIdMismatch', 'ManifestNamespaceMismatch'))) FROM system.cas_log FORMAT TSV")"
   echo "not counted on this server: tree_delete, root_remove, tree_strip, gc_retire_decision, fail_closed, snap_journal_incoherent, the frozen-reason reclaim signature"
-else
+elif [ "$shape" = old ]; then
   echo "reclaim-so-far (del/root_rm/strip/retire): $(q1 "SELECT countIf(event_type IN ('blob_delete','tree_delete')), countIf(event_type='root_remove'), countIf(event_type='tree_strip'), countIf(event_type='gc_retire_decision') FROM system.cas_log FORMAT TSV")"
   echo "anomalies (fail_closed/incoherent/corrupt/read_missing): $(q1 "SELECT countIf(event_type='fail_closed'), countIf(event_type='snap_journal_incoherent'), countIf(event_type='corrupt_decode'), countIf(event_type='read_missing') FROM system.cas_log FORMAT TSV")"
   echo "B171 precommit (precommit/removed/reclaim): $(q1 "SELECT countIf(event_type='precommit'), countIf(event_type='precommit_removed'), countIf(event_type='precommit_reclaim') FROM system.cas_log FORMAT TSV")"
   echo "B171 FALSE-RECLAIM signature (reclaim w/ 'frozen' reason — should be 0): $(q1 "SELECT count() FROM system.cas_log WHERE event_type='precommit_reclaim' AND reason ILIKE '%frozen%' FORMAT TSV")"
+else
+  echo "event-log counts not read: cannot tell the CAS server shape of ch1"
 fi
 echo "CORRUPTED_DATA / part-check (the B140-dangle symptom — should be 0): $(q1 "SELECT sum(value) FROM system.errors WHERE name='CORRUPTED_DATA' FORMAT TSV")"
 echo "---- last checkpoint lines ----"

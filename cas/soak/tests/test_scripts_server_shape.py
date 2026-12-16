@@ -62,3 +62,35 @@ def test_s44_window_rows_of_a_new_server():
     assert "status = 'TooFewChanges', gc_round_number - 1, NULL) AS round" in sql
     assert "AS outcome" in sql and "status = 'Ok'" in sql
     assert rows[0]["phase"] == "fold_ref_intake"
+
+
+def _shape_of(answer, status=0):
+    """Run `cas_server_shape` of `scripts/cas_server_shape.sh` against a query function that
+    prints `answer` and exits with `status`."""
+    import shlex
+    import subprocess
+
+    script = (
+        f"source {_SCRIPTS / 'cas_server_shape.sh'}\n"
+        f"Q() {{ printf '%s' {shlex.quote(answer)}; return {status}; }}\n"
+        "cas_server_shape Q\n"
+    )
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+
+
+def test_shell_shape_probe_names_one_shape():
+    assert _shape_of("cas_disks\n").stdout == "new\n"
+    assert _shape_of("cas_mounts\n").stdout == "old\n"
+
+
+def test_shell_shape_probe_refuses_what_it_cannot_tell():
+    for answer, status in (("", 0), ("cas_disks\ncas_mounts\n", 0), ("cas_disks\n", 7)):
+        p = _shape_of(answer, status)
+        assert p.returncode != 0 and p.stdout == "", (answer, status, p.stdout)
+    assert "cas_disks cas_mounts" in _shape_of("cas_disks\ncas_mounts\n").stderr
+
+
+def test_relink_smoke_compares_blob_puts_without_defaults():
+    text = (_SCRIPTS / "smoke_relink_validate.sh").read_text()
+    assert '|| echo "0"' not in text
+    assert 'blob_put_after" != "$blob_put_before"' in text
