@@ -93,11 +93,13 @@ _OLD_INTENT_OPERATIONS = {
 }
 _OTHER_WITH_INTENTS = ("Overwrite", "CompareSwapConflict", "Head", "HeadMiss")
 # Old counters whose cells on new servers count other calls too. New servers
-# count a streamed read, used only for the source-edge runs of ``gc/``, in the
-# get cells. They count a batch delete as one request, under ``other`` when its
-# keys are of more than one object, where old servers counted each key.
+# count a streamed read in the get cells: the source-edge runs of ``gc/`` and
+# the staged part files under ``staging/`` (object ``other``). They count a
+# batch delete as one request, under ``other`` when its keys are of more than
+# one object, where old servers counted each key.
 _NOT_COMPARABLE = {
     ("GC", "Get"): "the gc_state get cells also count the streamed source-edge runs",
+    ("Other", "Get"): "the other get cells also count the streamed staging reads",
 }
 _DELETE_REASON = (
     "the delete_batch cells count one request per batch, under other when its keys "

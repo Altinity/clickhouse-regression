@@ -24,6 +24,7 @@ GC_RUN_SHAPES = {
         "disk_name",
         "status",
         "blobs_deleted",
+        "blobs_already_absent",
         "manifests_deleted",
     ),
 }
@@ -98,10 +99,11 @@ def parse_gc_run_report(output, disk):
             "blobs_deleted": int(row["objects_deleted"]),
         }
     else:
+        # New servers count a blob found absent as deleted too; old ones did not.
         parsed = {
             "disk": row["disk_name"],
             "status": row["status"],
-            "blobs_deleted": int(row["blobs_deleted"]),
+            "blobs_deleted": int(row["blobs_deleted"]) - int(row["blobs_already_absent"]),
         }
 
     parsed["shape"] = shape

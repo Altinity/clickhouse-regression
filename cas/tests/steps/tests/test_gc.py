@@ -77,6 +77,13 @@ class ParseGcRunReport(unittest.TestCase):
         report = parse_gc_run_report(json.dumps(row), "cas")
         self.assertEqual((report["shape"], report["blobs_deleted"]), ("typed", 1))
 
+    def test_blobs_found_absent_are_not_deleted_blobs(self):
+        # Old servers counted absent blobs apart from deleted ones; new servers
+        # count them in both blobs_deleted and blobs_already_absent.
+        row = json.loads(captured_lines("typed")[2])
+        row["blobs_deleted"], row["blobs_already_absent"] = 3, 1
+        self.assertEqual(parse_gc_run_report(json.dumps(row), "cas")["blobs_deleted"], 2)
+
     def test_null_count_fails(self):
         row = json.loads(captured_lines("typed")[2])
         row["blobs_deleted"] = None

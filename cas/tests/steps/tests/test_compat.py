@@ -204,9 +204,10 @@ class NameTable(unittest.TestCase):
         self.assertEqual(compat.NAMES_BY_KEY[(EVENT, "CASRootGet")].reason, "")
 
     def test_requests_new_servers_count_differently_are_not_read(self):
-        # The gc get cells also count the streamed source-edge runs, and a batch
-        # delete is one request, in the other cells when its keys are mixed.
-        names = ["CASGCGet", "CASBlobIntentDelete"] + [
+        # The gc get cells also count the streamed source-edge runs, the other get
+        # cells the streamed staging reads, and a batch delete is one request, in
+        # the other cells when its keys are mixed.
+        names = ["CASGCGet", "CASOtherGet", "CASBlobIntentDelete"] + [
             f"CAS{kind}Delete" for kind in ("Blob", "Manifest", "Root", "GC", "Other")
         ]
         for name in names:
