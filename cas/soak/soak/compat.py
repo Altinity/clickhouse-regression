@@ -377,6 +377,9 @@ GC_PHASE_METRICS = {
     ("fold_ref_intake", "logs_applied"): "ref_logs_applied",
     ("fold_ref_group", "ref_folding_aborted"): "is_ref_folding_aborted",
     ("fold_reduce", "transactions_unapplied"): None,
+    ("namespace_cleanup", "janitor_pages"): "removed_namespace_pages",
+    ("namespace_cleanup", "janitor_keys"): "removed_namespace_objects_listed",
+    ("namespace_cleanup", "janitor_deleted"): "removed_namespace_objects_deleted",
 }
 GC_PHASE_METRIC_REASONS = {
     ("fold_reduce", "transactions_unapplied"): "fold_reduce.transactions_unapplied is removed: "
@@ -1054,13 +1057,13 @@ def fsck_summary_as_old(new_summary):
     return out
 
 
-def gc_phase_column(shape):
-    """Return SQL for the ``phase`` of ``system.cas_gc_log`` under its old name."""
-    if shape == OLD:
-        return "phase"
-    new = ", ".join(f"'{name}'" for name in GC_PHASES.values())
-    old = ", ".join(f"'{name}'" for name in GC_PHASES)
-    return f"transform(phase, [{new}], [{old}], phase)"
+_OLD_GC_PHASES = {new: old for old, new in GC_PHASES.items()}
+
+
+def old_gc_phase(phase):
+    """Return the old name of a ``system.cas_gc_log`` phase; a name without an
+    old one, or already old, is returned unchanged."""
+    return _OLD_GC_PHASES.get(phase, phase)
 
 
 def gc_phase_metric_key(shape, phase, key):

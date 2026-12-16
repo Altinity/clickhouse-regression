@@ -382,7 +382,6 @@ def parse_phase_summary(text: str, shape: str = compat.OLD) -> list:
 
     Phases carry their old names (`compat.GC_PHASES`); a detector column the `shape` has no key for
     is None. `metrics` keeps the server's own keys."""
-    old_phase = {new: old for old, new in compat.GC_PHASES.items()} if shape == compat.NEW else {}
     selected = {c for (phase, c) in DETECTOR_METRICS
                 if compat.gc_phase_metric_key(shape, phase, c) is not None}
     rows = []
@@ -391,7 +390,7 @@ def parse_phase_summary(text: str, shape: str = compat.OLD) -> list:
             continue
         r = json.loads(line)
         row = {
-            "phase": old_phase.get(r["phase"], r["phase"]),
+            "phase": compat.old_gc_phase(r["phase"]) if shape == compat.NEW else r["phase"],
             "rounds": _as_int(r["rounds"]),
             "calls": _as_int(r["calls"]),
             "total_us": _as_int(r["total_us"]),

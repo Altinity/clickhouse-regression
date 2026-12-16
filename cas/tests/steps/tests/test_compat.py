@@ -7,7 +7,6 @@ Run from the repository root:
 
 import json
 import os
-import re
 import unittest
 
 from cas.tests.steps import compat
@@ -285,16 +284,12 @@ class GcLog(unittest.TestCase):
 
 
 class GcPhases(unittest.TestCase):
-    def test_old_phase_column_is_unchanged(self):
-        self.assertEqual(compat.gc_phase_column(OLD), "phase")
-
     def test_new_phase_names_map_back_to_old_ones(self):
-        sql = compat.gc_phase_column(NEW)
-        match = re.fullmatch(r"transform\(phase, \[(.*)\], \[(.*)\], phase\)", sql)
-        self.assertIsNotNone(match, sql)
-        new_names, old_names = (re.findall(r"'(\w+)'", group) for group in match.groups())
-        self.assertEqual(dict(zip(old_names, new_names)), compat.GC_PHASES)
-        self.assertEqual(len(compat.GC_PHASES), 18)
+        for old, new in compat.GC_PHASES.items():
+            self.assertEqual(compat.old_gc_phase(new), old)
+            self.assertEqual(compat.old_gc_phase(old), old)
+        self.assertEqual(compat.old_gc_phase("WritePoolStatistics"), "WritePoolStatistics")
+        self.assertEqual(len(set(compat.GC_PHASES.values())), len(compat.GC_PHASES))
 
     def test_phase_metric_keys(self):
         self.assertEqual(
@@ -309,6 +304,10 @@ class GcPhases(unittest.TestCase):
         )
         self.assertIsNone(compat.gc_phase_metric_key(NEW, "fold_reduce", "transactions_unapplied"))
         self.assertEqual(compat.gc_phase_metric_key(NEW, "fold_reduce", "other_key"), "other_key")
+        self.assertEqual(
+            compat.gc_phase_metric_key(NEW, "namespace_cleanup", "janitor_keys"),
+            "removed_namespace_objects_listed",
+        )
 
     def test_removed_phase_metrics_have_a_reason_naming_them(self):
         for (phase, key), new in compat.GC_PHASE_METRICS.items():
