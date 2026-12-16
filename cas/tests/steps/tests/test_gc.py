@@ -83,6 +83,48 @@ class ParseGcRunReport(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "NULL in \\['blobs_deleted'\\]"):
             parse_gc_run_report(json.dumps(row), "cas")
 
+    def test_null_flag_fails(self):
+        row = json.loads(captured_lines("legacy")[5])
+        self.assertEqual(row["acquired_lease"], 0)
+        row["deferred"] = None
+        with self.assertRaisesRegex(AssertionError, "NULL in \\['deferred'\\]"):
+            parse_gc_run_report(json.dumps(row), "cas")
+
+    def test_row_of_two_shapes_fails(self):
+        row = json.loads(captured_lines("legacy")[2])
+        row.update(json.loads(captured_lines("typed")[0]))
+        with self.assertRaisesRegex(AssertionError, "matches the shapes"):
+            parse_gc_run_report(json.dumps(row), "cas")
+
+    def test_flags_as_strings_and_booleans(self):
+        for acquired, deferred, status in (
+            ("0", "0", "NotLeader"),
+            ("1", "1", "TooFewChanges"),
+            ("1", "0", "Ok"),
+            (False, False, "NotLeader"),
+            (True, False, "Ok"),
+        ):
+            row = json.loads(captured_lines("legacy")[0])
+            row["acquired_lease"] = acquired
+            row["deferred"] = deferred
+            report = parse_gc_run_report(json.dumps(row), "cas")
+            self.assertEqual(report["status"], status, (acquired, deferred))
+
+    def test_flag_that_is_not_0_or_1_fails(self):
+        for name, value in (("acquired_lease", 2), ("deferred", 2)):
+            row = json.loads(captured_lines("legacy")[0])
+            row[name] = value
+            with self.assertRaisesRegex(AssertionError, "is not 0 or 1"):
+                parse_gc_run_report(json.dumps(row), "cas")
+        row = json.loads(captured_lines("legacy")[5])
+        row["deferred"] = "invalid"
+        with self.assertRaises(ValueError):
+            parse_gc_run_report(json.dumps(row), "cas")
+
+    def test_empty_output_fails(self):
+        with self.assertRaisesRegex(AssertionError, "did not return one row"):
+            parse_gc_run_report("", "cas")
+
     def test_unknown_status_fails(self):
         row = json.loads(captured_lines("typed")[0])
         row["status"] = "Failed"

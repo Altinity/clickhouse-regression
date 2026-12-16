@@ -34,9 +34,18 @@ GC_RUN_STATUSES = ("Ok", "NotLeader", "TooFewChanges")
 
 def gc_run_shape(row):
     """Return the name of the ``GC_RUN_SHAPES`` entry whose columns ``row`` has."""
-    for name, columns in GC_RUN_SHAPES.items():
-        if all(column in row for column in columns):
-            return name
+    matching = [
+        name
+        for name, columns in GC_RUN_SHAPES.items()
+        if all(column in row for column in columns)
+    ]
+    # A row with the columns of two shapes has two outcomes; reading one of
+    # them would hide the other.
+    assert len(matching) <= 1, error(
+        f"SYSTEM CAS GC RUN row matches the shapes {matching}:\nrow: {row}"
+    )
+    if matching:
+        return matching[0]
 
     differences = "\n".join(
         f"  {name}: missing {[column for column in columns if column not in row]}"
@@ -45,6 +54,12 @@ def gc_run_shape(row):
     assert False, error(
         f"unknown SYSTEM CAS GC RUN row shape:\n{differences}\nrow: {row}"
     )
+
+
+def _flag(row, name):
+    value = int(row[name])
+    assert value in (0, 1), error(f"GC report flag {name} is not 0 or 1: {row}")
+    return value
 
 
 def parse_gc_run_report(output, disk):
@@ -68,9 +83,11 @@ def parse_gc_run_report(output, disk):
     empty = [name for name in GC_RUN_SHAPES[shape] if row[name] is None]
     assert not empty, error(f"GC report for {disk} has NULL in {empty}: {row}")
     if shape == "legacy":
-        if not int(row["acquired_lease"]):
+        acquired_lease = _flag(row, "acquired_lease")
+        deferred = _flag(row, "deferred")
+        if not acquired_lease:
             status = "NotLeader"
-        elif int(row["deferred"]):
+        elif deferred:
             status = "TooFewChanges"
         else:
             status = "Ok"
