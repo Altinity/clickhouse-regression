@@ -16,15 +16,19 @@ _S13_GC_EVENTS = ("gc_lease_acquire", "gc_lease_steal", "gc_recheck_verdict", "b
 
 
 def _ca_event_sum(cluster, since, names):
-    """Row counts by old event type, summed over the nodes that answered; None when
-    no node answered. A type the server cannot count maps to a "not counted" text."""
+    """Row counts by old event type, summed over the nodes that answered with rows;
+    None when no node did. A type the server cannot count maps to a "not counted" text."""
     out = {n: 0 for n in names}
     answered = False
     for node in cluster.nodes():
         try:
-            counts = ca_event_counts(node, since)["by_event_type"]
+            answer = ca_event_counts(node, since)
         except Exception:
             continue
+        # No rows at all is a missing or unflushed log, not an answer.
+        if not answer["rows"]:
+            continue
+        counts = answer["by_event_type"]
         answered = True
         for et, c in counts.items():
             if et in out:

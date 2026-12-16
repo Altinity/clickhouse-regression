@@ -303,6 +303,25 @@ def counter_values_of_unmeasured_window(self):
     }, error(values)
 
 
+@TestScenario
+@Name("S13 cas_log sums of nodes without rows are not read")
+def s13_cas_log_sums_without_rows(self):
+    from cas.soak_tests.cards import s13
+
+    fresh_shapes()
+
+    from cas.soak_tests.steps.http import QueryError
+
+    def missing():
+        raise QueryError("ch1", 404, "Code: 60. DB::Exception: Table system.cas_log does not exist.", "SELECT")
+
+    cluster = FakeCluster(FakeHttpNode("ch1", compat.OLD, [("system.cas_log", missing)]))
+    assert s13._ca_event_sum(cluster, None, ("precommit",)) is None, error()
+    fresh_shapes()
+    empty = FakeCluster(FakeHttpNode("ch1", compat.OLD, [("system.cas_log", "")]))
+    assert s13._ca_event_sum(empty, None, ("precommit",)) is None, error()
+
+
 @TestFeature
 @Name("names")
 def feature(self):
