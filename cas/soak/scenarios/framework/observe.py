@@ -142,16 +142,16 @@ def classify_pool_path(key: str) -> str:
 
 def events_snapshot(node) -> dict:
     """Snapshot the cumulative `Cas*`/`DiskS3*`/`S3*` counters from `system.events` on one node.
-    Returns {event_name: value}. On a legitimate probe gap (node unreachable) returns
-    `compat.UnmeasuredCounters`, which raises when a counter is read; any other
+    Returns {event_name: value}. On a legitimate probe gap (node unreachable, the shape probe
+    included) returns `compat.UnmeasuredCounters`, which raises when a counter is read; any other
     query failure RAISES (`_is_benign_probe_gap`) —
     `system.events` is a built-in table that always exists, so anything else here is a harness bug.
 
     On new servers the old CAS counter names are added from their successors (`compat.NAMES`), so a
     delta of two snapshots reads `CASBlobPut` and the other old names on both server shapes. A counter
     with no successor stays absent: check `shape.removed_event_reason` before reading one."""
-    shape = server_shape(node)
     try:
+        shape = server_shape(node)
         txt = node.query(
             "SELECT event, value FROM system.events "
             "WHERE event LIKE 'CAS%' OR event LIKE 'DiskS3%' OR event LIKE 'S3%' "

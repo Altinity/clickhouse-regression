@@ -28,7 +28,7 @@ from cas.soak_tests.steps.http import (
     retry_on_aborted,
     retry_on_transport,
 )
-from cas.soak_tests.steps.observe import gc_log_all, server_shape
+from cas.soak_tests.steps.observe import cluster_shape, gc_log_all, server_shape
 from cas.tests.steps import compat
 
 CLUSTER = "replicated_cluster"
@@ -392,13 +392,16 @@ def events_snapshot(node) -> dict:
     """Counters of ``node`` by name. On new servers the old CAS names are added from
     their successors, so a delta of two snapshots reads them by the old name.
 
-    A node that does not answer gives ``compat.UnmeasuredCounters``, which raises
-    when a counter is read.
+    A node that does not answer, the shape probe included, gives
+    ``compat.UnmeasuredCounters``, which raises when a counter is read. A shape the
+    suite does not know still raises ``AssertionError``.
     """
-    shape = server_shape(node)
     try:
+        shape = server_shape(node)
         txt = node.query(EVENTS_SQL)
         cells = node.query(compat.REQUEST_CELLS_QUERY) if shape == compat.NEW else ""
+    except AssertionError:
+        raise
     except Exception as e:
         return compat.UnmeasuredCounters(f"{node.container}: {e}")
     out = {}
@@ -415,7 +418,7 @@ def events_snapshot(node) -> dict:
 
 def removed_event_reason(cluster, name):
     """Why the servers of ``cluster`` have no counter for ``name``; empty when they have one."""
-    return compat.absence_reason(server_shape(cluster.node1), compat.EVENT, name)
+    return compat.absence_reason(cluster_shape(cluster), compat.EVENT, name)
 
 
 def per_query_absence_reason(cluster, names):
@@ -423,7 +426,7 @@ def per_query_absence_reason(cluster, names):
 
     New servers count backend requests only in the server-wide ``cas_requests_total``.
     """
-    shape = server_shape(cluster.node1)
+    shape = cluster_shape(cluster)
     missing = [n for n in names if not isinstance(compat.lookup(shape, compat.EVENT, n), str)]
     if not missing:
         return ""

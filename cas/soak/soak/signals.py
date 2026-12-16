@@ -34,7 +34,7 @@ import json
 
 from soak import compat
 from soak.cluster import QueryError, is_node_down
-from soak.shape import server_shape
+from soak.shape import cluster_shape, server_shape
 
 # ---------------------------------------------------------------------------
 # The watched counters
@@ -251,7 +251,7 @@ def watched_events(shape: str, events=CAS_SIGNAL_EVENTS) -> tuple:
 
 def unavailable_signals(cluster, events=CAS_SIGNAL_EVENTS) -> dict:
     """`{event: reason}` for the watched counters the servers of `cluster` do not have."""
-    return watched_events(server_shape(cluster.nodes()[0]), events)[1]
+    return watched_events(cluster_shape(cluster), events)[1]
 
 
 def _read_present_events(node, events, timeout):

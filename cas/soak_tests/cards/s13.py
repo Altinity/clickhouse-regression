@@ -20,6 +20,7 @@ def _ca_event_sum(cluster, since, names):
     None when no node did. A type the server cannot count maps to a "not counted" text."""
     out = {n: 0 for n in names}
     answered = False
+    shape = None
     for node in cluster.nodes():
         try:
             answer = ca_event_counts(node, since)
@@ -30,12 +31,13 @@ def _ca_event_sum(cluster, since, names):
             continue
         counts = answer["by_event_type"]
         answered = True
+        shape = C.server_shape(node)
         for et, c in counts.items():
             if et in out:
                 out[et] += c
     if not answered:
         return None
-    if C.server_shape(cluster.node1) == compat.NEW:
+    if shape == compat.NEW:
         counted = {old for (old, outcome) in compat.CAS_LOG_TYPES if outcome is None}
         for name in names:
             if name not in counted:

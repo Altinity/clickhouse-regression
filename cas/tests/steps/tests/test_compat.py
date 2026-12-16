@@ -116,6 +116,20 @@ class ShapeProbe(unittest.TestCase):
         # Without it a counter that never moved is not listed.
         self.assertIn(("system_events_show_zero_values", 1), settings)
 
+    def test_first_shape_skips_a_node_that_is_down(self):
+        def shape_of(node):
+            if node == "down":
+                raise ConnectionRefusedError("connection refused")
+            if node == "unknown":
+                raise AssertionError("the server matches no CAS name shape")
+            return NEW
+
+        self.assertEqual(compat.first_shape(["down", "up"], shape_of), NEW)
+        with self.assertRaises(ConnectionRefusedError):
+            compat.first_shape(["down", "down"], shape_of)
+        with self.assertRaises(AssertionError):
+            compat.first_shape(["unknown", "up"], shape_of)
+
     def test_forget_probes_again(self):
         node = ProbedServer("n2", "event:CASEventDroppedContextExpired\ntable:cas_mounts\n")
         self.assertEqual(compat.server_shape(node), OLD)

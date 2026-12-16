@@ -12,6 +12,11 @@ def server_shape(node) -> str:
         repr(node), lambda sql: node.query(sql, settings={"system_events_show_zero_values": 1}))
 
 
-def removed_event_reason(node, name: str) -> str:
-    """Why the server of `node` has no counter for the old event `name`; empty when it has one."""
-    return compat.absence_reason(server_shape(node), compat.EVENT, name)
+def cluster_shape(cluster) -> str:
+    """The shape of the first node of `cluster` that answers the probe (`compat.first_shape`)."""
+    return compat.first_shape(cluster.nodes(), server_shape)
+
+
+def removed_event_reason(cluster, name: str) -> str:
+    """Why the servers of `cluster` have no counter for the old event `name`; empty when they have one."""
+    return compat.absence_reason(cluster_shape(cluster), compat.EVENT, name)

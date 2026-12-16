@@ -144,20 +144,63 @@ def events_snapshot_of_a_node_that_went_away(self):
 
 
 @TestScenario
-@Name("a failed shape probe is a run error")
-def failed_shape_probe_is_a_run_error(self):
+@Name("a node down before its shape probe gives no counter values")
+def node_down_before_its_shape_probe(self):
     fresh_shapes()
 
-    class Unprobed(FakeHttpNode):
+    class Refusing(FakeHttpNode):
         def query(self, sql, timeout=None, settings=None):
             raise ConnectionRefusedError("connection refused")
 
+    snap = C.events_snapshot(Refusing("ch1", compat.OLD, []))
+    assert isinstance(snap, compat.UnmeasuredCounters), error()
+    assert "connection refused" in str(snap), error()
+
+
+@TestScenario
+@Name("a shape the suite does not know is a run error")
+def unknown_shape_is_a_run_error(self):
+    fresh_shapes()
+
+    class Unknown(FakeHttpNode):
+        def query(self, sql, timeout=None, settings=None):
+            return "table:cas_disks" if sql == compat.SHAPE_PROBE else ""
+
     try:
-        C.events_snapshot(Unprobed("ch1", compat.OLD, []))
-    except ConnectionRefusedError:
-        pass
+        C.events_snapshot(Unknown("ch1", compat.OLD, []))
+    except AssertionError as e:
+        assert "matches no CAS name shape" in str(e), error()
     else:
-        assert False, error("a snapshot without a shape was returned")
+        assert False, error("a snapshot of a server of no known shape was returned")
+
+
+@TestScenario
+@Name("cluster checks take the shape of a node that answers")
+def cluster_shape_of_a_node_that_answers(self):
+    fresh_shapes()
+
+    class Refusing(FakeHttpNode):
+        def query(self, sql, timeout=None, settings=None):
+            raise ConnectionRefusedError("connection refused")
+
+    cluster = FakeCluster(Refusing("ch1", compat.NEW, []), FakeHttpNode("ch2", compat.NEW, []))
+    assert C.removed_event_reason(cluster, "CASBlobGet").startswith("CASBlobGet"), error()
+    assert C.per_query_absence_reason(cluster, ("CASBlobPut",)), error()
+
+
+@TestScenario
+@Name("S13 cas_log sums do not probe a node that is down")
+def s13_cas_log_sums_with_node1_down(self):
+    fresh_shapes()
+    from cas.soak_tests.cards import s13
+
+    class Refusing(FakeHttpNode):
+        def query(self, sql, timeout=None, settings=None):
+            raise ConnectionRefusedError("connection refused")
+
+    up = FakeHttpNode("ch2", compat.NEW, [("system.cas_log", "PrecommitAdd\tOk\t\t2")])
+    sums = s13._ca_event_sum(FakeCluster(Refusing("ch1", compat.NEW, []), up), None, ("precommit",))
+    assert sums == {"precommit": 2}, error(sums)
 
 
 @TestScenario

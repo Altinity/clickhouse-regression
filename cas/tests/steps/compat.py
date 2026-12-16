@@ -918,6 +918,22 @@ def server_shape(node):
     )
 
 
+def first_shape(nodes, shape_of):
+    """The shape ``shape_of`` gives for the first of ``nodes`` that answers; the
+    nodes of a cluster run one build, so a node that is down does not stop a check.
+    A shape the suite does not know raises ``AssertionError`` at once; when no node
+    answers, the last error is raised."""
+    error = None
+    for node in nodes:
+        try:
+            return shape_of(node)
+        except AssertionError:
+            raise
+        except Exception as e:
+            error = e
+    raise error
+
+
 def forget_server_shape(node):
     """Probe ``node`` again on next use, for a test that replaces its binary."""
     _shapes.pop(node.name, None)

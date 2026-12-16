@@ -3,7 +3,7 @@
 import time
 
 from soak import compat
-from soak.shape import removed_event_reason, server_shape
+from soak.shape import cluster_shape, removed_event_reason
 
 from ..framework import assertions, checkpoint, observe
 from ..framework.report import Verdict
@@ -94,7 +94,7 @@ def skip_if_removed(result, cluster, name, check_name):
 
     A delta reads such a counter as zero, so a check of it would pass without measuring anything.
     Returns True when the check is skipped."""
-    reason = removed_event_reason(cluster.nodes()[0], name)
+    reason = removed_event_reason(cluster, name)
     if reason:
         result.add(Verdict.skipped(check_name, reason))
     return bool(reason)
@@ -104,7 +104,7 @@ def per_query_absence_reason(cluster, names):
     """Why the per-query `ProfileEvents` of the servers lack some of the old events `names`; empty
     when they have all. New servers count backend requests only in the server-wide
     `cas_requests_total`."""
-    shape = server_shape(cluster.nodes()[0])
+    shape = cluster_shape(cluster)
     missing = [n for n in names if not isinstance(compat.lookup(shape, compat.EVENT, n), str)]
     if not missing:
         return ""
@@ -120,7 +120,7 @@ def counter_values(cluster, delta, names):
         return {name: str(delta) for name in names}
     out = {}
     for name in names:
-        reason = removed_event_reason(cluster.nodes()[0], name)
+        reason = removed_event_reason(cluster, name)
         out[name] = f"not counted: {reason}" if reason else int(delta.get(name, 0))
         if reason and name in compat.UPPER_BOUNDS:
             bound = compat.UPPER_BOUNDS[name]
@@ -159,7 +159,7 @@ def idle_round(values):
 def cas_log_type_absence(cluster, types):
     """`{type: reason}` for the old `system.cas_log` event types that `observe.ca_event_counts`
     cannot count on the servers of `cluster`; empty on old servers."""
-    if server_shape(cluster.nodes()[0]) == compat.OLD:
+    if cluster_shape(cluster) == compat.OLD:
         return {}
     counted = {old for (old, outcome) in compat.CAS_LOG_TYPES if outcome is None}
     return {t: compat.CAS_LOG_UNMAPPED.get(t, f"{t} has no single successor in system.cas_log")

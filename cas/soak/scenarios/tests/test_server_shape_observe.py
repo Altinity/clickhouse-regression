@@ -64,15 +64,47 @@ def test_a_node_that_went_away_gives_no_counter_values():
     assert delta["ch1"].get("CASBlobPut", 0) == 0
 
 
-def test_a_failed_shape_probe_is_a_run_error():
+class RefusingNode(Node):
+    """A node that refuses every query, the shape probe included."""
+
+    def query(self, sql, timeout=None, settings=None):
+        raise ConnectionRefusedError("connection refused")
+
+
+def test_a_node_down_before_its_shape_probe_gives_no_counter_values():
+    compat._shapes.clear()
+    snap = observe.events_snapshot(RefusingNode(compat.OLD, {}, container="ch1"))
+    assert isinstance(snap, compat.UnmeasuredCounters)
+    assert "connection refused" in str(snap)
+
+
+def test_a_shape_the_suite_does_not_know_is_a_run_error():
     compat._shapes.clear()
 
-    class Unprobed(Node):
+    class Unknown(Node):
         def query(self, sql, timeout=None, settings=None):
-            raise ConnectionRefusedError("connection refused")
+            return "table:cas_disks" if sql == compat.SHAPE_PROBE else ""
 
-    with pytest.raises(ConnectionRefusedError):
-        observe.events_snapshot(Unprobed(compat.OLD, {}))
+    with pytest.raises(AssertionError, match="matches no CAS name shape"):
+        observe.events_snapshot(Unknown(compat.OLD, {}))
+
+
+def test_cluster_checks_take_the_shape_of_a_node_that_answers():
+    from scenarios.cards import _common
+
+    compat._shapes.clear()
+    cluster = Cluster(RefusingNode(compat.NEW, {}, container="ch1"), Node(compat.NEW, {}, container="ch2"))
+    assert _common.removed_event_reason(cluster, "CASBlobGet").startswith("CASBlobGet")
+    result = ScenarioResult("S99", "title", "P1", 1)
+    assert _common.skip_if_removed(result, cluster, "CASBlobGet", "blob gets")
+    assert _common.cas_log_type_absence(cluster, ["gc_lease_steal"])
+
+
+def test_s42_counters_of_a_node_down_before_its_shape_probe_are_not_read():
+    from scenarios.cards import s42_alloc_faults as s42
+
+    compat._shapes.clear()
+    assert isinstance(s42._events(RefusingNode(compat.OLD, {})), compat.UnmeasuredCounters)
 
 
 def test_events_snapshot_of_a_new_server_carries_the_old_request_names():
@@ -349,11 +381,13 @@ def test_end_checkpoint_with_a_node_down_reaches_the_common_assertions(monkeypat
             pass
 
     up = Node(compat.OLD, {"system.events": "S3ReadRequestsCount\t10"}, container="ch1")
-    down = DownNode(compat.OLD, {}, container="ch2")
-    result = ScenarioResult("S38", "title", "P1", 1)
-    checkpoint.end_checkpoint(Ctx(), Cluster(up, down), result, [])
-    assert reached, "the end checkpoint stopped before its assertions"
-    assert result.observations["s3_error_rates"]["ch2"]["read_requests"] is None
+    for down in (DownNode(compat.OLD, {}, container="ch2"), RefusingNode(compat.OLD, {}, container="ch2")):
+        compat._shapes.clear()
+        reached.clear()
+        result = ScenarioResult("S38", "title", "P1", 1)
+        checkpoint.end_checkpoint(Ctx(), Cluster(up, down), result, [])
+        assert reached, f"the end checkpoint stopped before its assertions with {type(down).__name__}"
+        assert result.observations["s3_error_rates"]["ch2"]["read_requests"] is None
 
 
 def test_a_report_with_unmeasured_counters_is_written(tmp_path):

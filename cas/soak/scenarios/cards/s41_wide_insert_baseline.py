@@ -28,7 +28,7 @@ card and tears down only project `ca-s41`, so a live `ca-soak` stack on 8123/812
 import time
 
 from soak import compat
-from soak.shape import server_shape
+from soak.shape import cluster_shape
 
 from ..framework import observe, sampler as sampler_mod, sql
 from ..framework.base import Scenario, register
@@ -132,7 +132,7 @@ CA_EVENT_KEYS = [
 
 def _with_old_event_names(cluster, profile_events):
     """A per-query `ProfileEvents` map with each renamed CAS counter also under its old name."""
-    shape = server_shape(cluster.nodes()[0])
+    shape = cluster_shape(cluster)
     out = dict(profile_events)
     for old in CA_EVENT_KEYS:
         new = compat.lookup(shape, compat.EVENT, old)

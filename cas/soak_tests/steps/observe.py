@@ -39,6 +39,11 @@ def server_shape(node):
     )
 
 
+def cluster_shape(cluster):
+    """The shape of the first node of ``cluster`` that answers the probe (``compat.first_shape``)."""
+    return compat.first_shape(cluster.nodes(), server_shape)
+
+
 CA_LOG = "system.cas_log"
 BAD_EVENT_TYPES = (
     "read_missing",
