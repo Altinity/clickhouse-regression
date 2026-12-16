@@ -143,9 +143,9 @@ class S23(Scenario):
         delta = counters().get("_total", {})
         result.observations["idle_window_counters"] = delta
         # The README §"Common observations" highlights CASRootList/CASGCGet etc. as the idle-GC cost.
-        result.observations["idle_gc_op_counters"] = {k: int(delta.get(k, 0)) for k in (
+        result.observations["idle_gc_op_counters"] = _common.counter_values(cl, delta, (
             "CASRootList", "CASRootGet", "CASGCGet", "CASGCPut", "CASGCList", "CASGCHead",
-            "CASBlobList", "CASBlobHead", "CASBlobDelete")}
+            "CASBlobList", "CASBlobHead", "CASBlobDelete"))
 
         # --- idle GC S3 ops per round below a small budget ---------------------------------
         per_round_ops = [m["s3_ops"] for m in per_minute]
@@ -638,9 +638,9 @@ class S26(Scenario):
         # and _files activity, while identical inserts must NOT keep uploading new blob bodies.
         cas_root = _common.counter_values(cl, delta, (
             "CASRootCompareSwap", "CASRootGet", "CASRootList", "CASRootCompareSwapConflict"))
-        cas_blob = {k: int(delta.get(k, 0)) for k in (
+        cas_blob = _common.counter_values(cl, delta, (
             "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASBlobDelete",
-            "CASBlobDeduplicationCacheHit")}
+            "CASBlobDeduplicationCacheHit"))
         result.observations["s26_cas_root_counters"] = cas_root
         result.observations["s26_cas_blob_counters"] = cas_blob
 
@@ -705,7 +705,8 @@ class S26(Scenario):
 
         # CASBlobDelete must NOT be the mechanism that removed the verbatim _files (they are removed
         # verbatim by their owner path, not content-addressed and deleted as blobs).
-        blob_deletes_on_drop = int(drop_delta.get("CASBlobDelete", 0))
+        blob_deletes_on_drop = _common.counter_values(cl, drop_delta, ("CASBlobDelete",))[
+            "CASBlobDelete"]
         result.observations["s26_blob_deletes_on_drop"] = blob_deletes_on_drop
         result.add(Verdict("regular GC not implicated for _files",
                            "_files removed verbatim by owner path, not via CASBlobDelete blob path",

@@ -380,8 +380,8 @@ class S30(Scenario):
         result.observations["per_batch"] = per_batch
 
         delta = counters().get("_total", {})
-        result.observations["churn_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASRootList", "CASRootGet", "CASGCGet", "CASGCList", "CASBlobDelete", "CASGCDelete")}
+        result.observations["churn_counters"] = _common.counter_values(cl, delta, (
+            "CASRootList", "CASRootGet", "CASGCGet", "CASGCList", "CASBlobDelete", "CASGCDelete"))
 
         # --- characterize monotone fanout: per-round cost vs number of EVER-created namespaces ------
         # `root_dirs` (count of roots/<ns> dirs) and CASRootList/CASRootGet per batch are the
@@ -452,13 +452,11 @@ class S30(Scenario):
             last = {
                 "after_iter": after_iter, "gc_wall_s": round(wall, 3),
                 "drain_rounds": attempt + 1,
-                "CASRootList": int(delta.get("CASRootList", 0)),
-                "CASRootGet": int(delta.get("CASRootGet", 0)),
-                "CASGCGet": int(delta.get("CASGCGet", 0)),
-                "CASGCDelete": int(delta.get("CASGCDelete", 0)),
+                **_common.counter_values(
+                    cl, delta, ("CASRootList", "CASRootGet", "CASGCGet", "CASGCDelete")),
                 "root_dirs": S30._count_root_dirs(),
             }
-            if last["CASGCDelete"] == 0 and last["CASRootGet"] == 0:
+            if _common.idle_round(last):
                 break
         return last
 

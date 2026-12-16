@@ -52,6 +52,18 @@ def fresh_shapes():
 
 
 @TestScenario
+@Name("counters a new server does not count are not read as zero")
+def counters_not_counted_on_new_servers(self):
+    fresh_shapes()
+    node = FakeHttpNode("new1", compat.NEW, [])
+    cluster = FakeCluster(node)
+    values = C.counter_values(cluster, {"CASRootGet": 2}, ("CASRootGet", "CASGCDelete", "CASGCGet"))
+    assert values["CASRootGet"] == 2, error()
+    for name in ("CASGCDelete", "CASGCGet"):
+        assert values[name].startswith(f"not counted: {name}"), error(values)
+
+
+@TestScenario
 @Name("a node that went away gives no counter values")
 def events_snapshot_of_a_node_that_went_away(self):
     fresh_shapes()

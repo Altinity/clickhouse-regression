@@ -257,8 +257,16 @@ def blob_body_puts(delta):
     return int(delta.get("CASBlobPut", 0) or 0)
 
 
+def idle_round(values):
+    """True when the counted ones of ``CASGCDelete`` and ``CASRootGet`` in ``values``
+    are zero. New servers do not count ``CASGCDelete``, so there the round is idle
+    by ``CASRootGet`` alone."""
+    counted = [values[k] for k in ("CASGCDelete", "CASRootGet") if isinstance(values[k], int)]
+    return bool(counted) and all(v == 0 for v in counted)
+
+
 def measure_idle_gc_batch(cluster, after_iter, log_fn=print):
-    """Drive GC until an idle round (CASGCDelete==0 and CASRootGet==0); return fanout counters."""
+    """Drive GC until an idle round (``idle_round``); return fanout counters."""
     last = {}
     for attempt in range(20):
         before = cluster_events_snapshot(cluster)
@@ -271,13 +279,12 @@ def measure_idle_gc_batch(cluster, after_iter, log_fn=print):
             "after_iter": after_iter,
             "gc_wall_s": round(wall, 3),
             "drain_rounds": attempt + 1,
-            "CASRootList": int(delta.get("CASRootList", 0)),
-            "CASRootGet": int(delta.get("CASRootGet", 0)),
-            "CASGCGet": int(delta.get("CASGCGet", 0)),
-            "CASGCDelete": int(delta.get("CASGCDelete", 0)),
+            **counter_values(
+                cluster, delta, ("CASRootList", "CASRootGet", "CASGCGet", "CASGCDelete")
+            ),
             "root_dirs": count_root_dirs(),
         }
-        if last["CASGCDelete"] == 0 and last["CASRootGet"] == 0:
+        if idle_round(last):
             break
     return last
 
@@ -404,6 +411,16 @@ def per_query_absence_reason(cluster, names):
         f"{', '.join(missing)} not counted per query on {shape} servers: "
         "cas_requests_total is server-wide"
     )
+
+
+def counter_values(cluster, delta, names):
+    """``{name: delta value}`` for observations; a counter the servers do not have
+    maps to a "not counted" text instead of a zero."""
+    out = {}
+    for name in names:
+        reason = removed_event_reason(cluster, name)
+        out[name] = f"not counted: {reason}" if reason else int(delta.get(name, 0))
+    return out
 
 
 def skip_if_removed(result, cluster, name, check_name):

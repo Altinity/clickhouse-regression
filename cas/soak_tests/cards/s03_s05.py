@@ -171,12 +171,18 @@ class S03(Scenario):
             )
         idle_round_counters = C.counters_window(cl)
         C.gc_drive_round(cl, log_fn=ctx.log)
-        idle_round_cas_gc_get = int(idle_round_counters().get("_total", {}).get("CASGCGet", 0))
+        idle_round_cas_gc_get = C.counter_values(
+            cl, idle_round_counters().get("_total", {}), ("CASGCGet",)
+        )["CASGCGet"]
         result.observations["idle_round_cas_gc_get"] = idle_round_cas_gc_get
         C.assert_replicas_agree(result, cl, C.table_checksum_query(table), name="S03 replica agreement")
         C.standard_end(cluster=cl, result=result, tables=[table])
         dangling = (result.observations.get("fsck_final") or {}).get("dangling")
-        if dangling is None:
+        if C.skip_if_removed(
+            result, cl, "CASGCGet", "idle GC round ops budget (Phase 4 Lever A skip-unchanged)"
+        ):
+            pass
+        elif dangling is None:
             result.add(
                 Verdict.inconclusive(
                     "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",

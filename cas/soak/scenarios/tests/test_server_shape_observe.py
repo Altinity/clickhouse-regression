@@ -195,14 +195,24 @@ def test_observed_counter_values_say_what_was_not_counted():
     from scenarios.cards import _common
 
     cluster = Cluster(Node(compat.NEW, {}))
-    values = _common.counter_values(cluster, {"CASBlobPut": 3}, ("CASBlobPut", "CASBlobDelete",
-                                                                   "CASRootCompareSwap"))
+    values = _common.counter_values(cluster, {"CASBlobPut": 3}, (
+        "CASBlobPut", "CASBlobHead", "CASBlobDelete", "CASRootCompareSwap"))
     assert values["CASBlobPut"] == 3
-    assert values["CASBlobDelete"] == 0
+    assert values["CASBlobHead"] == 0
+    assert values["CASBlobDelete"].startswith("not counted: CASBlobDelete is removed")
     assert values["CASRootCompareSwap"].startswith("not counted: CASRootCompareSwap is removed")
     compat._shapes.clear()
     old = _common.counter_values(Cluster(Node(compat.OLD, {})), {}, ("CASRootCompareSwap",))
     assert old == {"CASRootCompareSwap": 0}
+
+
+def test_an_idle_round_needs_its_counted_counters_at_zero():
+    from scenarios.cards import _common
+
+    assert _common.idle_round({"CASGCDelete": 0, "CASRootGet": 0})
+    assert not _common.idle_round({"CASGCDelete": 1, "CASRootGet": 0})
+    assert _common.idle_round({"CASGCDelete": "not counted: x", "CASRootGet": 0})
+    assert not _common.idle_round({"CASGCDelete": "not counted: x", "CASRootGet": 2})
 
 
 def test_cas_log_types_without_a_successor_are_named_on_new_servers():

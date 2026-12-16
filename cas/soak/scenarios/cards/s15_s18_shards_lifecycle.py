@@ -347,9 +347,9 @@ class S16(Scenario):
         final_chk = cl.node1.query(sql.table_checksum_query(table)).strip()
 
         delta = counters().get("_total", {})
-        result.observations["cycle_counters"] = {k: int(delta.get(k, 0)) for k in (
+        result.observations["cycle_counters"] = _common.counter_values(cl, delta, (
             "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASBlobDelete",
-            "CASBlobHead", "CASBlobHeadMiss", "CASGCDelete")}
+            "CASBlobHead", "CASBlobHeadMiss", "CASGCDelete"))
 
         # CA event audit for this run window (blob_reuse_resurrect/adopt, blob_put, blob_delete, etc).
         ca_events = _ca_events_since(ctx)

@@ -113,9 +113,9 @@ class S34(Scenario):
         result.observations["per_batch"] = per_batch
 
         delta = counters().get("_total", {})
-        result.observations["churn_counters"] = {k: int(delta.get(k, 0)) for k in (
+        result.observations["churn_counters"] = _common.counter_values(cl, delta, (
             "CASRootList", "CASRootGet", "CASGCGet", "CASGCList",
-            "CASBlobDelete", "CASGCDelete")}
+            "CASBlobDelete", "CASGCDelete"))
 
         # --- D1 win: per-round GC fanout must NOT grow linearly with ever-created tables -------
         # Pre-D1 (S30): CASRootList/Get and root_dirs grew proportionally. Post-D1 they should
@@ -196,14 +196,12 @@ class S34(Scenario):
                 "after_iter": after_iter,
                 "drain_rounds": attempt + 1,
                 "gc_wall_s": round(wall, 3),
-                "CASRootList": int(delta.get("CASRootList", 0)),
-                "CASRootGet": int(delta.get("CASRootGet", 0)),
-                "CASGCGet": int(delta.get("CASGCGet", 0)),
-                "CASGCDelete": int(delta.get("CASGCDelete", 0)),
+                **_common.counter_values(
+                    cl, delta, ("CASRootList", "CASRootGet", "CASGCGet", "CASGCDelete")),
                 "root_dirs": S34._count_root_dirs(),
             }
             # Idle deferred round: nothing reclaimed AND no discovery GETs → the per-round floor.
-            if last["CASGCDelete"] == 0 and last["CASRootGet"] == 0:
+            if _common.idle_round(last):
                 break
         return last
 
@@ -309,14 +307,13 @@ class S35(Scenario):
                 gc_batches.append({
                     "after_cycle": c + 1,
                     "gc_wall_s": round(wall, 3),
-                    "CASRootList": int(bdelta.get("CASRootList", 0)),
-                    "CASRootGet": int(bdelta.get("CASRootGet", 0)),
-                    "CASGCDelete": int(bdelta.get("CASGCDelete", 0)),
+                    **_common.counter_values(
+                        cl, bdelta, ("CASRootList", "CASRootGet", "CASGCDelete")),
                 })
                 ctx.log(f"S35: cycle {c+1}/{cycles}: "
                         f"gc_wall={wall:.2f}s "
-                        f"CASRootList={bdelta.get('CASRootList')} "
-                        f"CASGCDelete={bdelta.get('CASGCDelete')}")
+                        f"CASRootList={gc_batches[-1]['CASRootList']} "
+                        f"CASGCDelete={gc_batches[-1]['CASGCDelete']}")
 
         result.observations["gc_batches"] = gc_batches
         result.observations["cycle_errors"] = errors[:32]

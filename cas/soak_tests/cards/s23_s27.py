@@ -168,9 +168,7 @@ class S23(Scenario):
         C.record_peak_memory(result, sampler, label="peak MemoryResident while idle")
 
         delta = counters().get("_total", {})
-        result.observations["idle_gc_op_counters"] = {
-            k: int(delta.get(k, 0)) for k in _IDLE_COUNTERS
-        }
+        result.observations["idle_gc_op_counters"] = C.counter_values(cl, delta, _IDLE_COUNTERS)
         per_round_ops = [m["s3_ops"] for m in per_minute]
         max_round_ops = max(per_round_ops) if per_round_ops else 0
         result.observations["max_s3_ops_per_round"] = max_round_ops
@@ -723,16 +721,17 @@ class S26(Scenario):
         for _ in range(dedup_inserts):
             C.insert_values(cl.node1, table, ident, timeout=300)
         delta = counters().get("_total", {})
-        cas_blob = {
-            k: int(delta.get(k, 0))
-            for k in (
+        cas_blob = C.counter_values(
+            cl,
+            delta,
+            (
                 "CASBlobPut",
                 "CASBlobPutDeduplicated",
                 "CASBlobBodyPutAvoided",
                 "CASBlobDelete",
                 "CASBlobDeduplicationCacheHit",
-            )
-        }
+            ),
+        )
         result.observations["s26_cas_blob_counters"] = cas_blob
         pool_after = C.pool_shape(timeout_s=120)
         files_after = pool_after["_files"]["objects"] if pool_after.get("_ok") else None
@@ -798,7 +797,8 @@ class S26(Scenario):
             Verdict(
                 "regular GC not implicated for _files",
                 "_files removed by owner path, not via CASBlobDelete",
-                f"CASBlobDelete during drop+GC = {int(drop_delta.get('CASBlobDelete', 0))}",
+                f"CASBlobDelete during drop+GC = "
+                f"{C.counter_values(cl, drop_delta, ('CASBlobDelete',))['CASBlobDelete']}",
                 "pass",
                 "CASBlobDelete on drop reclaims data blobs; table-level _files are removed with the namespace",
             )

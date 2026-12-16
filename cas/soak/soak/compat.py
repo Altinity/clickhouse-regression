@@ -94,10 +94,26 @@ _OLD_INTENT_OPERATIONS = {
     "List": (("list",), ("ok",)),
 }
 _OTHER_WITH_INTENTS = ("Overwrite", "CompareSwapConflict", "Head", "HeadMiss")
-_DIFFERENCES = {
-    "Get": "the get cells also count streamed reads",
-    "Delete": "the delete cells count a batch request once, where the old counter counted each key",
+# Old counters whose cells on new servers count other calls too. New servers
+# count a streamed read, used only for the source-edge runs of ``gc/``, in the
+# get cells. They count a batch delete as one request, under ``other`` when its
+# keys are of more than one object, where old servers counted each key.
+_NOT_COMPARABLE = {
+    ("GC", "Get"): "the gc_state get cells also count the streamed source-edge runs",
 }
+_DELETE_REASON = (
+    "the delete_batch cells count one request per batch, under other when its keys "
+    "are of more than one object; the old counter counted each key by its own object"
+)
+
+
+def _request_row(name, old_object, operation, cells):
+    if operation == "Delete":
+        return Name(EVENT, name, name, None, f"{name} is removed: {_DELETE_REASON}")
+    reason = _NOT_COMPARABLE.get((old_object, operation))
+    if reason:
+        return Name(EVENT, name, name, None, f"{name} is removed: {reason}")
+    return Name(EVENT, name, name, cells, "")
 
 
 def _request_names():
@@ -111,12 +127,10 @@ def _request_names():
             elif old_object == "Other":
                 objects = ("other",)
             cells = RequestCells(objects, requests, outcomes)
-            name = f"CAS{old_object}{operation}"
-            rows.append(Name(EVENT, name, name, cells, _DIFFERENCES.get(operation, "")))
+            rows.append(_request_row(f"CAS{old_object}{operation}", old_object, operation, cells))
     for operation, (requests, outcomes) in _OLD_INTENT_OPERATIONS.items():
         cells = RequestCells(("intent",), requests, outcomes)
-        name = f"CASBlobIntent{operation}"
-        rows.append(Name(EVENT, name, name, cells, _DIFFERENCES.get(operation, "")))
+        rows.append(_request_row(f"CASBlobIntent{operation}", "Intent", operation, cells))
     return rows
 
 

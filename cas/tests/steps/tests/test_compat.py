@@ -196,13 +196,23 @@ class NameTable(unittest.TestCase):
 
     def test_request_cells_of_old_classes(self):
         cells = lambda name: compat.lookup(NEW, EVENT, name)
-        self.assertEqual(cells("CASGCGet").objects, ("gc_state", "server_root"))
+        self.assertEqual(cells("CASRootGet").objects, ("ref",))
         self.assertEqual(cells("CASRootList").objects, ("ref",))
         self.assertEqual(cells("CASOtherHead").objects, ("other", "intent"))
         self.assertEqual(cells("CASOtherPutDeduplicated").objects, ("other",))
         self.assertEqual(cells("CASBlobIntentPut").outcomes, ("ok", "exists"))
-        self.assertEqual(cells("CASBlobDelete").requests, ("delete", "delete_batch"))
-        self.assertIn("streamed", compat.NAMES_BY_KEY[(EVENT, "CASRootGet")].reason)
+        self.assertEqual(compat.NAMES_BY_KEY[(EVENT, "CASRootGet")].reason, "")
+
+    def test_requests_new_servers_count_differently_are_not_read(self):
+        # The gc get cells also count the streamed source-edge runs, and a batch
+        # delete is one request, in the other cells when its keys are mixed.
+        names = ["CASGCGet", "CASBlobIntentDelete"] + [
+            f"CAS{kind}Delete" for kind in ("Blob", "Manifest", "Root", "GC", "Other")
+        ]
+        for name in names:
+            self.assertIsNone(compat.lookup(NEW, EVENT, name), name)
+            self.assertIn(name, compat.absence_reason(NEW, EVENT, name))
+            self.assertEqual(compat.lookup(OLD, EVENT, name), name)
 
     def test_every_request_row_is_an_old_event(self):
         for item in compat.NAMES:
@@ -265,8 +275,8 @@ class RequestCells(unittest.TestCase):
         self.assertEqual(cells[("ref", "get", "miss")], 3)
         get = compat.RequestCells(None, ("get",), ("ok", "miss"))
         self.assertEqual(compat.request_cells_sum(cells, get), 16)
-        gc_get = compat.lookup(NEW, EVENT, "CASGCGet")
-        self.assertEqual(compat.request_cells_sum(cells, gc_get), 11)
+        root_get = compat.lookup(NEW, EVENT, "CASRootGet")
+        self.assertEqual(compat.request_cells_sum(cells, root_get), 5)
 
     def test_a_line_the_parser_does_not_know_fails(self):
         for text in (

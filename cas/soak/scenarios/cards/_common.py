@@ -122,6 +122,14 @@ def counter_values(cluster, delta, names):
     return out
 
 
+def idle_round(values):
+    """True when the counted ones of `CASGCDelete` and `CASRootGet` in `values` (from
+    `counter_values`) are zero. New servers do not count `CASGCDelete`, so there the round is idle
+    by `CASRootGet` alone."""
+    counted = [values[k] for k in ("CASGCDelete", "CASRootGet") if isinstance(values[k], int)]
+    return bool(counted) and all(v == 0 for v in counted)
+
+
 def cas_log_type_absence(cluster, types):
     """`{type: reason}` for the old `system.cas_log` event types that `observe.ca_event_counts`
     cannot count on the servers of `cluster`; empty on old servers."""

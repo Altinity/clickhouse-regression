@@ -223,9 +223,9 @@ class S03(Scenario):
         idle_round_counters = _common.counters_window(ctx)
         gc_mod.gc_drive_round(cl, log_fn=ctx.log)
         idle_round_delta = idle_round_counters().get("_total", {})
-        idle_round_cas_gc_get = int(idle_round_delta.get("CASGCGet", 0))
         result.observations["idle_round_ops_budget"] = _common.counter_values(
             cl, idle_round_delta, ("CASGCGet", "CASRefLogBodyGets", "CASRefGlobalListPages"))
+        idle_round_cas_gc_get = result.observations["idle_round_ops_budget"]["CASGCGet"]
 
         _common.assert_replicas_agree(result, cl, sql.table_checksum_query(table),
                                       name="S03 replica agreement")
@@ -238,7 +238,10 @@ class S03(Scenario):
 
         # Combine the isolated idle-round CASGCGet reading above with this checkpoint's fsck
         # dangling==0 into the Phase 4 Lever A ops-budget acceptance check (spec §9).
-        if dangling is None:
+        if _common.skip_if_removed(
+                result, cl, "CASGCGet", "idle GC round ops budget (Phase 4 Lever A skip-unchanged)"):
+            pass
+        elif dangling is None:
             result.add(Verdict.inconclusive(
                 "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
                 "CASGCGet < 50 for an idle round (pre-fix ~1362; BACKLOG S3-BUDGET) and fsck dangling == 0",
