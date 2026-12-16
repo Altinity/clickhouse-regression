@@ -241,11 +241,11 @@ class S03(Scenario):
         if _common.skip_if_removed(
                 result, cl, "CASGCGet", "idle GC round ops budget (Phase 4 Lever A skip-unchanged)"):
             pass
-        elif dangling is None:
+        elif dangling is None or not isinstance(idle_round_cas_gc_get, int):
             result.add(Verdict.inconclusive(
                 "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
                 "CASGCGet < 50 for an idle round (pre-fix ~1362; BACKLOG S3-BUDGET) and fsck dangling == 0",
-                "fsck dangling unavailable — cannot combine with CASGCGet"))
+                f"CASGCGet={idle_round_cas_gc_get} dangling={dangling}"))
         else:
             ok_idle_budget = idle_round_cas_gc_get < 50 and dangling == 0
             result.add(Verdict.check(

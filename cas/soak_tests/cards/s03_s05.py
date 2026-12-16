@@ -182,12 +182,12 @@ class S03(Scenario):
             result, cl, "CASGCGet", "idle GC round ops budget (Phase 4 Lever A skip-unchanged)"
         ):
             pass
-        elif dangling is None:
+        elif dangling is None or not isinstance(idle_round_cas_gc_get, int):
             result.add(
                 Verdict.inconclusive(
                     "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
                     "CASGCGet < 50 and fsck dangling == 0",
-                    "fsck dangling unavailable",
+                    f"CASGCGet={idle_round_cas_gc_get} dangling={dangling}",
                 )
             )
         else:
