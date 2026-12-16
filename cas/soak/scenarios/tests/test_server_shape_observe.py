@@ -77,14 +77,15 @@ def test_a_failed_shape_probe_is_a_run_error():
 
 def test_events_snapshot_of_a_new_server_carries_the_old_request_names():
     node = Node(compat.NEW, {
-        "system.events": "CASBlobsReused\t3\nCASRefBatchFlushes\t2",
+        "system.events": "CASGCFoldsSuppressed\t3\nCASRefBatchFlushes\t2",
         "cas_requests_total": "blob\tput\tok\t5\nblob\tput\texists\t1\nref\tget\tok\t4",
     })
     snap = observe.events_snapshot(node)
     assert snap["CASBlobPut"] == 5
     assert snap["CASBlobPutDeduplicated"] == 1
     assert snap["CASRootGet"] == 4
-    assert snap["CASBlobBodyPutAvoided"] == 3
+    assert snap["CASGCClampSuppressedPasses"] == 3
+    assert "CASBlobBodyPutAvoided" not in snap
     assert snap["CASRefBatchFlushes"] == 2
     # No successor: absent, so a check must skip it rather than read a zero.
     assert "CASBlobGet" not in snap
@@ -183,7 +184,7 @@ def test_check_of_a_removed_counter_is_skipped_only_on_new_servers():
         if skipped:
             assert "CASRefRepoint" in result.verdicts[0].note
         # A renamed counter is read, not skipped.
-        assert not _common.skip_if_removed(result, cluster, "CASBlobBodyPutAvoided", "reuse")
+        assert not _common.skip_if_removed(result, cluster, "CASGCClampSuppressedPasses", "folds")
 
 
 def test_per_query_counts_of_request_events_exist_only_on_old_servers():
@@ -193,7 +194,7 @@ def test_per_query_counts_of_request_events_exist_only_on_old_servers():
     compat._shapes.clear()
     reason = _common.per_query_absence_reason(
         Cluster(Node(compat.NEW, {})), ["CASBlobPut", "CASBlobBodyPutAvoided", "CASBlobGet"])
-    assert reason.startswith("CASBlobPut, CASBlobGet not counted per query")
+    assert reason.startswith("CASBlobPut, CASBlobBodyPutAvoided, CASBlobGet not counted per query")
 
 
 def test_observed_counter_values_say_what_was_not_counted():
@@ -260,9 +261,9 @@ def test_ref_drop_is_counted_on_new_servers():
 def test_per_query_profile_events_of_a_new_server_carry_renamed_counters_by_old_name():
     from scenarios.cards import s41_wide_insert_baseline as s41
 
-    pe = {"CASBlobsReused": 4, "CASRefBatchFlushes": 2}
+    pe = {"CASBlobsReused": 5, "CASRefBatchFlushes": 2}
     out = s41._with_old_event_names(Cluster(Node(compat.NEW, {})), pe)
-    assert out["CASBlobBodyPutAvoided"] == 4
+    assert "CASBlobBodyPutAvoided" not in out
     assert out["CASRefBatchFlushes"] == 2
     assert "CASBlobPut" not in out
     compat._shapes.clear()
@@ -361,3 +362,19 @@ def test_a_report_with_unmeasured_counters_is_written(tmp_path):
     assert "not read: ch2: connection refused" in result.to_markdown()
     import json
     assert "not read: ch2: connection refused" in json.dumps(result.to_json(), default=str)
+
+
+def test_blob_reuse_is_unknown_when_only_an_uncounted_term_could_show_it():
+    from scenarios.cards import _common
+
+    old = Cluster(Node(compat.OLD, {}))
+    assert _common.blob_reuse(old, {"CASBlobBodyPutAvoided": 2})[0] is True
+    assert _common.blob_reuse(old, {"CASBlobPut": 3})[0] is False
+    compat._shapes.clear()
+    new = Cluster(Node(compat.NEW, {}))
+    assert _common.blob_reuse(new, {"CASBlobPutDeduplicated": 1})[0] is True
+    reused, values = _common.blob_reuse(new, {"CASBlobPut": 3})
+    assert reused is None
+    assert values["CASBlobBodyPutAvoided"].startswith("not counted: CASBlobBodyPutAvoided")
+    gap = compat.UnmeasuredCounters("ch2: x")
+    assert _common.blob_reuse(old, gap)[0] is None

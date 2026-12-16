@@ -127,6 +127,22 @@ def counter_values(cluster, delta, names):
     return out
 
 
+REUSE_TERMS = ("CASBlobBodyPutAvoided", "CASBlobPutDeduplicated")
+
+
+def blob_reuse(cluster, delta, terms=REUSE_TERMS):
+    """`(reused, values)`: whether a write reused stored blob bodies, by `terms`.
+
+    `reused` is True when a counted term grew, False when every term was counted and
+    none grew, and None otherwise: a term that was not counted may be the one that grew.
+    """
+    values = counter_values(cluster, delta, terms)
+    counted = [v for v in values.values() if isinstance(v, int)]
+    if any(v > 0 for v in counted):
+        return True, values
+    return (False if len(counted) == len(values) else None), values
+
+
 def idle_round(values):
     """True when `CASGCDelete` and `CASRootGet` in `values` (from `counter_values`) are zero.
     New servers do not count `CASGCDelete`; there its upper bound must be zero."""

@@ -216,8 +216,9 @@ NAMES = _REQUEST_NAMES + (
         EVENT,
         "CASBlobBodyPutAvoided",
         "CASBlobBodyPutAvoided",
-        "CASBlobsReused",
-        "CASBlobsReused also counts blobs adopted by trust in a manifest",
+        None,
+        "CASBlobBodyPutAvoided is removed: CASBlobsReused also counts blobs adopted by "
+        "trust in a manifest, so it grows while the writer re-uploads",
     ),
     Name(
         EVENT,

@@ -158,11 +158,20 @@ class NameTable(unittest.TestCase):
 
     def test_renamed_event(self):
         self.assertEqual(
-            compat.server_name(OLD, EVENT, "CASBlobBodyPutAvoided"), "CASBlobBodyPutAvoided"
+            compat.server_name(OLD, EVENT, "CASRefSnapshotPublishBackoff"),
+            "CASRefSnapshotPublishBackoff",
         )
         self.assertEqual(
-            compat.server_name(NEW, EVENT, "CASBlobBodyPutAvoided"), "CASBlobsReused"
+            compat.server_name(NEW, EVENT, "CASRefSnapshotPublishBackoff"),
+            "CASRefSnapshotPublishBackoffs",
         )
+
+    def test_body_puts_avoided_are_not_read_on_new_servers(self):
+        # CASBlobsReused also grows when a replica adopts blobs by trust in a
+        # manifest, so it cannot stand for avoided body uploads.
+        self.assertIsNone(compat.lookup(NEW, EVENT, "CASBlobBodyPutAvoided"))
+        self.assertIn("CASBlobsReused", compat.absence_reason(NEW, EVENT, "CASBlobBodyPutAvoided"))
+        self.assertEqual(compat.lookup(OLD, EVENT, "CASBlobBodyPutAvoided"), "CASBlobBodyPutAvoided")
 
     def test_renamed_signal_counters(self):
         self.assertEqual(
@@ -323,11 +332,12 @@ class RequestCells(unittest.TestCase):
 
     def test_suite_values_of_a_new_server(self):
         cells = compat.parse_request_cells(self.CELLS)
-        values = compat.suite_event_values(NEW, {"CASBlobsReused": 7}, cells)
+        values = compat.suite_event_values(NEW, {"CASGCFoldsSuppressed": 7}, cells)
         self.assertEqual(values["CASBlobPut"], 4)
         self.assertEqual(values["CASBlobPutDeduplicated"], 1)
         self.assertEqual(values["CASRootGet"], 5)
-        self.assertEqual(values["CASBlobBodyPutAvoided"], 7)
+        self.assertEqual(values["CASGCClampSuppressedPasses"], 7)
+        self.assertNotIn("CASBlobBodyPutAvoided", values)
         self.assertNotIn("CASBlobGet", values)
         self.assertNotIn("CASBlobUploadFanoutTasks", values)
 

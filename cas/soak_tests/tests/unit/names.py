@@ -77,6 +77,21 @@ def new_server_round_that_deleted_gc_keys_is_not_idle(self):
 
 
 @TestScenario
+@Name("blob reuse is unknown when only an uncounted term could show it")
+def blob_reuse_with_an_uncounted_term(self):
+    fresh_shapes()
+    old = FakeCluster(FakeHttpNode("old1", compat.OLD, []))
+    assert C.blob_reuse(old, {"CASBlobBodyPutAvoided": 2})[0] is True, error()
+    assert C.blob_reuse(old, {"CASBlobPut": 3})[0] is False, error()
+    fresh_shapes()
+    new = FakeCluster(FakeHttpNode("new1", compat.NEW, []))
+    assert C.blob_reuse(new, {"CASBlobPutDeduplicated": 1})[0] is True, error()
+    reused, values = C.blob_reuse(new, {"CASBlobPut": 3})
+    assert reused is None, error(values)
+    assert values["CASBlobBodyPutAvoided"].startswith("not counted"), error(values)
+
+
+@TestScenario
 @Name("S13 cas_log sums say what was not read")
 def s13_cas_log_sums_say_what_was_not_read(self):
     from cas.soak_tests.cards import s13
@@ -146,7 +161,7 @@ def events_snapshot_new_server(self):
         "new1",
         compat.NEW,
         [
-            ("event LIKE 'CAS%'", "CASBlobsReused\t5\nS3PutObject\t9"),
+            ("event LIKE 'CAS%'", "CASGCFoldsSuppressed\t5\nCASBlobsReused\t5\nS3PutObject\t9"),
             (compat.REQUEST_CELLS_QUERY, lambda: cells["value"]),
         ],
     )
@@ -154,7 +169,8 @@ def events_snapshot_new_server(self):
     cells["value"] = "blob\tput\tok\t7\nref\tget\tmiss\t2\nref\tget\tok\t4\n"
     after = C.events_snapshot(node)
     delta = events_delta(before, after)
-    assert after["CASBlobBodyPutAvoided"] == 5, error()
+    assert after["CASGCClampSuppressedPasses"] == 5, error()
+    assert "CASBlobBodyPutAvoided" not in after, error(after)
     assert after["S3PutObject"] == 9, error()
     assert delta["CASBlobPut"] == 4 and delta["CASRootGet"] == 4, error(delta)
     assert "CASConditionalWriteCommitted" not in after, error(after)
@@ -205,7 +221,7 @@ def per_query_request_counters(self):
     new = FakeCluster(FakeHttpNode("new6", compat.NEW, []))
     old = FakeCluster(FakeHttpNode("old6", compat.OLD, []))
     reason = C.per_query_absence_reason(new, ("CASBlobPut", "CASRefBatchFlushes", "CASBlobBodyPutAvoided"))
-    assert reason.startswith("CASBlobPut not counted per query"), error(reason)
+    assert reason.startswith("CASBlobPut, CASBlobBodyPutAvoided not counted per query"), error(reason)
     assert C.per_query_absence_reason(new, ("CASRefBatchFlushes",)) == "", error()
     assert C.per_query_absence_reason(old, ("CASBlobPut",)) == "", error()
 

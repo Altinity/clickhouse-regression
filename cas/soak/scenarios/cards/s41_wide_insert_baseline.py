@@ -533,7 +533,7 @@ class S41(Scenario):
             "CASBlobBodyPutAvoided": body_avoided,
             "head_trace_pct_of_real": head_time_pct,
         }
-        absent = _common.per_query_absence_reason(cl, ("CASBlobPut",))
+        absent = _common.per_query_absence_reason(cl, ("CASBlobPut", "CASBlobBodyPutAvoided"))
         if absent:
             result.add(Verdict.skipped("(d) HEAD-before-PUT dedup-gate share", absent))
         else:

@@ -124,12 +124,13 @@ class CounterHelpers(unittest.TestCase):
         node.events.update(CASBlobsWritten=9, CASBlobsReused=5)
         delta = metrics.cas_events_delta(before, metrics.cas_events_snapshot(node))
         self.assertEqual(metrics.blob_body_puts(delta), 4)
-        self.assertEqual(metrics.blob_puts_avoided_or_deduped(delta), 6)
+        # New servers do not count avoided body uploads apart from trusted adoption.
+        self.assertIsNone(metrics.blob_puts_avoided_or_deduped(delta))
 
     def test_snapshot_without_the_reuse_counter_fails(self):
-        node = self.server(compat.NEW)
-        del node.events["CASBlobsReused"]
-        with self.assertRaisesRegex(AssertionError, "CASBlobsReused"):
+        node = self.server(compat.OLD)
+        del node.events["CASBlobBodyPutAvoided"]
+        with self.assertRaisesRegex(AssertionError, "CASBlobBodyPutAvoided"):
             metrics.cas_events_snapshot(node)
 
     def test_delta_of_two_shapes_fails(self):
@@ -143,9 +144,9 @@ class CounterHelpers(unittest.TestCase):
             metrics.blob_body_puts({"CASBlobPut": 1})
 
     def test_event_is_read_by_its_name_on_the_server(self):
-        node = self.server(compat.NEW, CASBlobsReused=7)
-        self.assertEqual(metrics.cas_event(node, "CASBlobBodyPutAvoided"), 7)
-        self.assertIn("event = 'CASBlobsReused'", node.queries[-1])
+        node = self.server(compat.NEW, CASGCFoldsSuppressed=7)
+        self.assertEqual(metrics.cas_event(node, "CASGCClampSuppressedPasses"), 7)
+        self.assertIn("event = 'CASGCFoldsSuppressed'", node.queries[-1])
         old = self.server(compat.OLD, CASBlobPut=6)
         self.assertEqual(metrics.cas_event(old, "CASBlobPut"), 6)
 
@@ -166,12 +167,9 @@ class CounterHelpers(unittest.TestCase):
         ):
             metrics.cas_event_unchanged(node, "CASBlobPut", 1)
 
-    def test_failure_says_how_the_new_counter_differs(self):
+    def test_avoided_body_puts_are_not_read_on_new_servers(self):
         node = self.server(compat.NEW, CASBlobsReused=2)
-        with self.assertRaisesRegex(
-            AssertionError, "CASBlobsReused also counts blobs adopted by trust"
-        ):
-            metrics.cas_event_grew(node, "CASBlobBodyPutAvoided", 2)
+        self.assertIsNone(metrics.cas_event_if_counted(node, "CASBlobBodyPutAvoided"))
 
     def test_counters_new_servers_cannot_tell_apart_are_not_read(self):
         # Rejected writes, blob uploads and HEAD reuse would make these grow on a
@@ -243,8 +241,8 @@ class CounterHelpers(unittest.TestCase):
             metrics.cas_event(node, "CASRefBatchFlushes")
 
     def test_counted_or_none(self):
-        node = self.server(compat.NEW, CASBlobsReused=1)
-        self.assertEqual(metrics.cas_event_if_counted(node, "CASBlobBodyPutAvoided"), 1)
+        node = self.server(compat.NEW, CASGCFoldsSuppressed=1)
+        self.assertEqual(metrics.cas_event_if_counted(node, "CASGCClampSuppressedPasses"), 1)
         self.assertIsNone(metrics.cas_event_if_counted(node, "CASBlobUploadFanoutTasks"))
         self.assertIsNone(metrics.cas_event_if_counted(node, "CASGCRetiredGraduated"))
         old = self.server(compat.OLD, CASGCRetiredGraduated=4)

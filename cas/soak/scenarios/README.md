@@ -112,7 +112,7 @@ with the reason.
 | `CASBlobPutDeduplicated` | `cas_requests_total` cells object blob, request put, outcome exists |
 | `CASBlobHead` | `cas_requests_total` cells object blob, request head, outcome ok |
 | `CASBlobHeadMiss` | `cas_requests_total` cells object blob, request head, outcome miss |
-| `CASBlobBodyPutAvoided` | `CASBlobsReused`; CASBlobsReused also counts blobs adopted by trust in a manifest |
+| `CASBlobBodyPutAvoided` | not counted: CASBlobsReused also counts blobs adopted by trust in a manifest, so it grows while the writer re-uploads |
 | `CASBlobDelete` | not counted: the delete_batch cells count one request per batch, under other when its keys are of more than one object; the old counter counted each key by its own object |
 | `CASBlobList` | `cas_requests_total` cells object blob, request list, outcome ok |
 | `CASBlobGet` | not counted: blob data is read by the object-storage disk, not through the CAS backend, so no server read counted in it |

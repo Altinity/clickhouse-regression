@@ -220,6 +220,8 @@ def cas_events_snapshot(node):
     # A delta has no row for an unchanged counter, so check here that the
     # counters the delta helpers read exist.
     for name in (BLOB_PUT,) + _AVOIDED_OR_DEDUPED:
+        if compat.lookup(shape, EVENT, name) is None:
+            continue
         assert name in snapshot, error(
             f"{_source(shape, name)} is not counted on this server: {sorted(snapshot)}"
         )
@@ -275,8 +277,11 @@ def blob_body_puts(delta):
 
 
 def blob_puts_avoided_or_deduped(delta):
-    """Dedup / body-put-avoided signal that a fetch reused existing blobs."""
-    _shape_of(delta)
+    """Dedup / body-put-avoided signal that a fetch reused existing blobs; None
+    when the server does not count one of them."""
+    shape = _shape_of(delta)
+    if any(compat.lookup(shape, EVENT, name) is None for name in _AVOIDED_OR_DEDUPED):
+        return None
     return sum(int(delta.get(name, 0)) for name in _AVOIDED_OR_DEDUPED)
 
 

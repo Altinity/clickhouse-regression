@@ -428,19 +428,22 @@ class S24(Scenario):
 
         # --- VERDICT: correctness — dedup still avoids body re-uploads despite cache misses -----
         hot_body_puts = int(hot_delta.get("CASBlobPut", 0))
-        hot_avoided = (int(hot_delta.get("CASBlobBodyPutAvoided", 0)) +
-                       int(hot_delta.get("CASBlobPutDeduplicated", 0)))
+        hot_reused, hot_reuse = C.blob_reuse(cl, hot_delta)
         # The hot payload is fixed (same content every re-insert), so even without a cache hit
         # the remote HEAD must detect the blob as already present and avoid the body upload.
-        result.add(Verdict.check(
-            "dedup avoids body re-upload despite small cache",
-            "CASBlobBodyPutAvoided/Dedup > 0 on hot re-inserts",
-            f"body_puts={hot_body_puts} avoided={hot_avoided}",
-            hot_avoided > 0 or hot_body_puts == 0,
-            "" if (hot_avoided > 0 or hot_body_puts == 0) else
-            "hot re-inserts re-uploaded blob bodies despite the same content already being in "
-            "the pool — the remote HEAD fallback path (cache miss -> HEAD -> body-put-avoided) "
-            "is not engaged; investigate CASBlobHeadFirst / CASBlobBodyPutAvoided"))
+        name = "dedup avoids body re-upload despite small cache"
+        expected = "CASBlobBodyPutAvoided/Dedup > 0 on hot re-inserts"
+        observed = f"body_puts={hot_body_puts} {hot_reuse}"
+        if hot_body_puts > 0 and hot_reused is None:
+            result.add(Verdict.inconclusive(name, expected, observed))
+        else:
+            ok = bool(hot_reused) or hot_body_puts == 0
+            result.add(Verdict.check(
+                name, expected, observed, ok,
+                "" if ok else
+                "hot re-inserts re-uploaded blob bodies despite the same content already being in "
+                "the pool — the remote HEAD fallback path (cache miss -> HEAD -> body-put-avoided) "
+                "is not engaged; investigate CASBlobHeadFirst / CASBlobBodyPutAvoided"))
 
         # --- VERDICT: cache misses ARE observed (the working set exceeded the 1 MiB bound) ------
         # Neither build counts cache hits or HEAD-first probes, so eviction cannot be observed.
@@ -722,18 +725,18 @@ class S26(Scenario):
                 )
             )
         body_puts = cas_blob["CASBlobPut"]
-        avoided = cas_blob["CASBlobBodyPutAvoided"] + cas_blob["CASBlobPutDeduplicated"]
-        result.add(
-            Verdict.check(
-                "identical inserts dedup (no blob churn)",
-                "repeated identical inserts avoid re-uploading the same blob body",
-                f"CASBlobPut={body_puts} avoided/dedup={avoided} over {dedup_inserts} identical inserts",
-                avoided > 0 or body_puts <= 4,
-                ""
-                if (avoided > 0 or body_puts <= 4)
-                else "identical inserts kept uploading new blob bodies",
+        reused, reuse = C.blob_reuse(cl, delta)
+        name = "identical inserts dedup (no blob churn)"
+        expected = "repeated identical inserts avoid re-uploading the same blob body"
+        observed = f"CASBlobPut={body_puts} {reuse} over {dedup_inserts} identical inserts"
+        if reused or (isinstance(body_puts, int) and body_puts <= 4):
+            result.add(Verdict.check(name, expected, observed, True))
+        elif reused is False and isinstance(body_puts, int):
+            result.add(
+                Verdict.check(name, expected, observed, False, "identical inserts kept uploading new blob bodies")
             )
-        )
+        else:
+            result.add(Verdict.inconclusive(name, expected, observed))
         for n in cl.nodes():
             try:
                 n.command(f"SYSTEM SYNC REPLICA {table}", timeout=300)

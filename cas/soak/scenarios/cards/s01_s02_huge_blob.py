@@ -241,13 +241,17 @@ class S02(Scenario):
         result.observations["pool_after_second"] = bytes_after_second.get("_total")
 
         # Dedup verdict: the second insert must avoid re-uploading existing large blob bodies.
-        avoided = delta.get("CASBlobBodyPutAvoided", 0)
-        dedup_hits = delta.get("CASBlobPutDeduplicated", 0) + delta.get("CASBlobDeduplicationCacheHit", 0)
-        body_puts = delta.get("CASBlobPut", 0)
-        result.add(Verdict.check("dedup avoided body upload",
-                                 "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
-                                 f"avoided={avoided} dedup={dedup_hits} put={body_puts}",
-                                 avoided > 0 or dedup_hits > 0))
+        reused, reuse = _common.blob_reuse(cl, delta)
+        body_puts = _common.counter_values(cl, delta, ("CASBlobPut",))["CASBlobPut"]
+        observed = f"{reuse} put={body_puts}"
+        if reused is None:
+            result.add(Verdict.inconclusive(
+                "dedup avoided body upload", "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
+                observed))
+        else:
+            result.add(Verdict.check("dedup avoided body upload",
+                                     "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
+                                     observed, reused))
 
         # Pool bytes must grow only by metadata, not by a second copy of the big blob.
         if bytes_after_first.get("_ok") and bytes_after_second.get("_ok"):

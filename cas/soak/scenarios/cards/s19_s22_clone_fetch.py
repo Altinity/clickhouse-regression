@@ -354,21 +354,24 @@ class S20(Scenario):
 
         # --- VERDICT: follower does NOT re-upload existing large blob bodies ----------------------
         follower_body_puts = _blob_body_puts(follower_delta)
-        follower_dedup = (int(follower_delta.get("CASBlobPutDeduplicated", 0)) +
-                          int(follower_delta.get("CASBlobBodyPutAvoided", 0)))
+        follower_reused, follower_reuse = _common.blob_reuse(cl, follower_delta)
         # A re-upload of the whole table would be ~nparts full payloads worth of CASBlobPut. The
         # follower publishes its own refs/sidecars (small CASRootCompareSwap + maybe tiny metadata puts) but
         # the big bodies must be recognized as already present (dedup / body-put-avoided).
         big_body_count = nparts  # one merged part => fewer, but bounded well below this after OPTIMIZE
-        ok = follower_body_puts <= big_body_count and (follower_dedup > 0 or follower_body_puts == 0)
-        result.add(Verdict.check(
-            "follower relinks without re-uploading big blobs",
-            "follower CASBlobPut for big bodies ~ 0; CASBlobPutDeduplicated/BodyPutAvoided > 0",
-            f"follower CASBlobPut={follower_body_puts} dedup/avoided={follower_dedup}",
-            ok,
-            "" if ok else
-            "the follower re-uploaded large blob bodies on fetch — fetch should relink shared content "
-            "(dedup), not duplicate payload per replica; investigate the fetch/relink path"))
+        within_bound = follower_body_puts <= big_body_count
+        name = "follower relinks without re-uploading big blobs"
+        expected = "follower CASBlobPut for big bodies ~ 0; CASBlobPutDeduplicated/BodyPutAvoided > 0"
+        observed = f"follower CASBlobPut={follower_body_puts} {follower_reuse}"
+        if within_bound and follower_body_puts > 0 and follower_reused is None:
+            result.add(Verdict.inconclusive(name, expected, observed))
+        else:
+            ok = within_bound and (bool(follower_reused) or follower_body_puts == 0)
+            result.add(Verdict.check(
+                name, expected, observed, ok,
+                "" if ok else
+                "the follower re-uploaded large blob bodies on fetch — fetch should relink shared "
+                "content (dedup), not duplicate payload per replica; investigate the fetch/relink path"))
         follower_root_cas = int(follower_delta.get("CASRootCompareSwap", 0))
         if _common.skip_if_removed(result, cl, "CASRootCompareSwap", "follower publishes its own refs"):
             pass

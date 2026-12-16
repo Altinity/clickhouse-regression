@@ -237,17 +237,15 @@ class S20(Scenario):
         finish = counters()
         follower = finish.get(cl.node2.container, finish.get("_total", {}))
         body_puts = C.blob_body_puts(follower)
-        dedup = int(follower.get("CASBlobPutDeduplicated", 0) or 0) + int(
-            follower.get("CASBlobBodyPutAvoided", 0) or 0
-        )
-        result.add(
-            Verdict.check(
-                "follower relinks without re-uploading big blobs",
-                f"body puts <= {nparts} AND (dedup>0 OR body_puts==0)",
-                f"CASBlobPut={body_puts} dedup/avoided={dedup}",
-                body_puts <= nparts and (dedup > 0 or body_puts == 0),
-            )
-        )
+        reused, reuse = C.blob_reuse(cl, follower)
+        name = "follower relinks without re-uploading big blobs"
+        expected = f"body puts <= {nparts} AND (dedup>0 OR body_puts==0)"
+        observed = f"CASBlobPut={body_puts} {reuse}"
+        if 0 < body_puts <= nparts and reused is None:
+            result.add(Verdict.inconclusive(name, expected, observed))
+        else:
+            ok = body_puts <= nparts and (bool(reused) or body_puts == 0)
+            result.add(Verdict.check(name, expected, observed, ok))
         cas = int(follower.get("CASRootCompareSwap", 0) or 0)
         if C.skip_if_removed(result, cl, "CASRootCompareSwap", "follower publishes its own refs"):
             pass

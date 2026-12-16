@@ -206,14 +206,17 @@ class S09(Scenario):
 
         # Identity-update body-avoidance: dedup must have avoided the large body PUT.
         idelta = result.observations.get("counters_identity_update", {})
-        avoided = _counter(idelta, "CASBlobBodyPutAvoided")
-        dedup = _counter(idelta, "CASBlobPutDeduplicated") + _counter(idelta, "CASBlobDeduplicationCacheHit")
-        body_puts = _counter(idelta, "CASBlobPut")
-        result.add(Verdict.check(
-            "identity update avoids large body re-upload",
-            "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
-            f"avoided={avoided} dedup={dedup} body_put={body_puts}",
-            avoided > 0 or dedup > 0))
+        reused, reuse = _common.blob_reuse(cl, idelta)
+        body_puts = _common.counter_values(cl, idelta, ("CASBlobPut",))["CASBlobPut"]
+        observed = f"{reuse} body_put={body_puts}"
+        if reused is None:
+            result.add(Verdict.inconclusive(
+                "identity update avoids large body re-upload",
+                "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0", observed))
+        else:
+            result.add(Verdict.check(
+                "identity update avoids large body re-upload",
+                "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0", observed, reused))
 
         # --- oracle: row count unchanged by UPDATEs; aggregate matches Python prediction -----
         observed_rows = None

@@ -157,18 +157,22 @@ class S12(Scenario):
         # stores it ONCE physically and the redundant body-PUTs are avoided (CASBlobBodyPutAvoided>0).
         # This is what "shared pool" buys: N writers of identical content pay one physical copy.
         tot = delta.get("_total", {})
-        result.observations["dedup_counters"] = {
-            k: int(tot.get(k, 0)) for k in
-            ("CASBlobBodyPutAvoided", "CASBlobDeduplicationCacheHit", "CASBlobHeadFirst", "CASManifestPut")}
-        avoided = int(tot.get("CASBlobBodyPutAvoided", 0))
+        result.observations["dedup_counters"] = _common.counter_values(
+            cl, tot, ("CASBlobBodyPutAvoided", "CASBlobDeduplicationCacheHit", "CASBlobHeadFirst",
+                      "CASManifestPut"))
+        avoided, reuse = _common.blob_reuse(cl, tot, ("CASBlobBodyPutAvoided",))
         dedup_expected = shared_rows > 0
-        result.add(Verdict.check(
-            "CA content dedup across 10 writers (shared payload stored once)",
-            ">0 body-puts avoided" if dedup_expected else "n/a (no shared block)",
-            f"CASBlobBodyPutAvoided={avoided}",
-            (avoided > 0) if dedup_expected else True,
-            "" if (avoided > 0 or not dedup_expected) else
-            "shared identical content across 10 writers was NOT physically deduped in the pool"))
+        name = "CA content dedup across 10 writers (shared payload stored once)"
+        if dedup_expected and avoided is None:
+            result.add(Verdict.inconclusive(name, ">0 body-puts avoided", f"{reuse}"))
+        else:
+            result.add(Verdict.check(
+                name,
+                ">0 body-puts avoided" if dedup_expected else "n/a (no shared block)",
+                reuse,
+                avoided if dedup_expected else True,
+                "" if (avoided or not dedup_expected) else
+                "shared identical content across 10 writers was NOT physically deduped in the pool"))
 
         # Shared-pool GC safety: dangling=0, reclaimable drains, no Failed GC rounds, no bad CA events.
         _common.standard_end(ctx, result, [table], table_filter="table LIKE 's12_%'")
