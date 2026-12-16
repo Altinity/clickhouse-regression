@@ -298,11 +298,12 @@ class GcPhases(unittest.TestCase):
         self.assertEqual(
             compat.gc_phase_metric_key(NEW, "fold_ref_intake", "logs_applied"), "ref_logs_applied"
         )
-        self.assertEqual(
-            compat.gc_phase_metric_key(NEW, "fold_ref_group", "ref_folding_aborted"),
-            "is_ref_folding_aborted",
-        )
-        self.assertIsNone(compat.gc_phase_metric_key(NEW, "fold_reduce", "transactions_unapplied"))
+        for phase, key in (
+            ("fold_ref_intake", "logs_accounted"),
+            ("fold_ref_group", "ref_folding_aborted"),
+            ("fold_reduce", "transactions_unapplied"),
+        ):
+            self.assertIsNone(compat.gc_phase_metric_key(NEW, phase, key))
         self.assertEqual(compat.gc_phase_metric_key(NEW, "fold_reduce", "other_key"), "other_key")
         self.assertEqual(
             compat.gc_phase_metric_key(NEW, "namespace_cleanup", "janitor_keys"),

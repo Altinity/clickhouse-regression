@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -114,50 +115,59 @@ def test_reports_say_a_counter_was_not_read_instead_of_zero():
 # Per-phase GC log
 # ---------------------------------------------------------------------------
 
+# The `phase_metrics` keys each phase of a new server publishes, from `gcPublishedPhaseKeys`.
+PUBLISHED_PHASE_KEYS = json.loads(
+    (Path(__file__).resolve().parents[2] / "tests" / "steps" / "tests" / "server_fixtures"
+     / "gc_phases.json").read_text())["new_published_phase_keys"]
+
+
 def test_phase_summary_sql_of_a_new_server():
     sql = phase_summary_sql(1770000000, compat.NEW)
     assert "event_type = 'PhaseFinish'" in sql
     assert "uniqExact(gc_round_attempt_id)" in sql
     assert "sum(duration_microseconds) AS total_us" in sql
-    assert "sum(phase_metrics['ref_logs_accounted']) AS logs_accounted" in sql
     assert "sum(phase_metrics['ref_logs_applied']) AS logs_applied" in sql
-    assert "sum(phase_metrics['is_ref_folding_aborted']) AS ref_folding_aborted" in sql
-    assert "transactions_unapplied" not in sql
+    for unpublished in ("ref_logs_accounted", "is_ref_folding_aborted", "transactions_unapplied"):
+        assert unpublished not in sql
 
 
 def _new_row(phase, **detectors):
+    """A summed row of `phase` as a new server answers it: the published keys, each counted once."""
     row = {"phase": phase, "rounds": "1", "calls": "1", "total_us": "10", "max_us": "10",
-           "metrics": {}, "events": {}}
-    for key, value in detectors.items():
-        row[key] = value
+           "metrics": {k: "1" for k in PUBLISHED_PHASE_KEYS[phase]}, "events": {}}
+    row.update(detectors)
     return row
 
 
 def test_new_phase_rows_carry_old_phase_names_and_no_unmeasured_detector():
+    intake = _new_row("ReadRefChanges", logs_applied="7")
+    intake["metrics"]["ref_logs_applied"] = "7"
     text = "\n".join(json.dumps(r) for r in (
-        dict(_new_row("ReadRefChanges", logs_accounted="9", logs_applied="7", ref_folding_aborted="0"),
-             metrics={"ref_logs_accounted": "9", "ref_logs_applied": "7"}),
-        dict(_new_row("GroupRefObjects", logs_accounted="0", logs_applied="0", ref_folding_aborted="1"),
-             metrics={"is_ref_folding_aborted": "1"}),
-        _new_row("WritePoolStatistics", logs_accounted="0", logs_applied="0", ref_folding_aborted="0"),
+        intake,
+        _new_row("GroupRefObjects", logs_applied="0"),
+        _new_row("ReduceBlobReferences", logs_applied="0"),
+        _new_row("WritePoolStatistics", logs_applied="0"),
     ))
     rows = parse_phase_summary(text, compat.NEW)
-    assert [r["phase"] for r in rows] == ["fold_ref_intake", "fold_ref_group", "WritePoolStatistics"]
-    assert rows[0]["transactions_unapplied"] is None
+    assert [r["phase"] for r in rows] == [
+        "fold_ref_intake", "fold_ref_group", "fold_reduce", "WritePoolStatistics"]
+    assert rows[0]["logs_accounted"] is None and rows[0]["transactions_unapplied"] is None
     s = summarize_phases(rows, shape=compat.NEW)
-    assert s["detector"] == {"fold_ref_intake.logs_accounted": 9, "fold_ref_intake.logs_applied": 7,
-                             "fold_ref_group.ref_folding_aborted": 1}
-    assert s["intake_mismatch"] == 2
-    assert "fold_reduce.transactions_unapplied" in s["detector_unavailable"]
-    assert "not on this server: fold_reduce.transactions_unapplied" in format_phase_summary(s)
+    assert s["detector"] == {"fold_ref_intake.logs_applied": 7}
+    assert s["intake_mismatch"] is None
+    assert sorted(s["detector_unavailable"]) == sorted([
+        "fold_ref_group.ref_folding_aborted", "fold_ref_intake.logs_accounted",
+        "fold_reduce.transactions_unapplied"])
+    line = format_phase_summary(s)
+    assert "logs_accounted-logs_applied=n/a" in line
+    assert "fold_ref_group.ref_folding_aborted, fold_ref_intake.logs_accounted" in line
 
 
 def test_a_new_server_missing_its_own_detector_key_fails_closed():
-    text = json.dumps(dict(
-        _new_row("ReadRefChanges", logs_accounted="0", logs_applied="7", ref_folding_aborted="0"),
-        metrics={"ref_logs_applied": "7"}))
-    with pytest.raises(SignalsUnsupported, match="ref_logs_accounted"):
-        summarize_phases(parse_phase_summary(text, compat.NEW), shape=compat.NEW)
+    row = _new_row("ReadRefChanges", logs_applied="0")
+    del row["metrics"]["ref_logs_applied"]
+    with pytest.raises(SignalsUnsupported, match="ref_logs_applied"):
+        summarize_phases(parse_phase_summary(json.dumps(row), compat.NEW), shape=compat.NEW)
 
 
 # ---------------------------------------------------------------------------

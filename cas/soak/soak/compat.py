@@ -371,17 +371,22 @@ GC_PHASES = {
     "ref_object_cleanup": "DeleteFoldedRefObjects",
 }
 # ``phase_metrics`` keys by (old phase, old key): the new key on the phase that
-# ``GC_PHASES`` names, or None when new servers have no such key.
+# ``GC_PHASES`` names, or None when new servers do not publish such a key in
+# ``system.cas_gc_log``.
 GC_PHASE_METRICS = {
-    ("fold_ref_intake", "logs_accounted"): "ref_logs_accounted",
+    ("fold_ref_intake", "logs_accounted"): None,
     ("fold_ref_intake", "logs_applied"): "ref_logs_applied",
-    ("fold_ref_group", "ref_folding_aborted"): "is_ref_folding_aborted",
+    ("fold_ref_group", "ref_folding_aborted"): None,
     ("fold_reduce", "transactions_unapplied"): None,
     ("namespace_cleanup", "janitor_pages"): "removed_namespace_pages",
     ("namespace_cleanup", "janitor_keys"): "removed_namespace_objects_listed",
     ("namespace_cleanup", "janitor_deleted"): "removed_namespace_objects_deleted",
 }
 GC_PHASE_METRIC_REASONS = {
+    ("fold_ref_intake", "logs_accounted"): "fold_ref_intake.logs_accounted is not published: "
+    "the ReadRefChanges row carries ref_logs_applied only",
+    ("fold_ref_group", "ref_folding_aborted"): "fold_ref_group.ref_folding_aborted is not published: "
+    "the GroupRefObjects row carries no phase_metrics key",
     ("fold_reduce", "transactions_unapplied"): "fold_reduce.transactions_unapplied is removed: "
     "CASGCUnappliedFoldedTransactions counts the same transactions",
 }

@@ -456,7 +456,7 @@ def summarize_phases(rows, *, top_n: int = 5, shape: str = compat.OLD) -> dict:
         detector[f"{phase}.{metric}"] = r[metric]
     intake = by_phase.get("fold_ref_intake")
     mismatch = None
-    if intake is not None:
+    if intake is not None and None not in (intake["logs_accounted"], intake["logs_applied"]):
         mismatch = intake["logs_accounted"] - intake["logs_applied"]
     return {
         "phases": len(rows),
