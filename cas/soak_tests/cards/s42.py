@@ -6,6 +6,7 @@ import time
 from cas.soak_tests.oracle.alloc_fault import classify_armed_exception
 from cas.soak_tests.oracle.checker import settle_unaccounted
 from cas.soak_tests.oracle.chaos import Fault, FaultAction, FaultTarget
+from cas.soak_tests.oracle.fsck import fsck_count
 from cas.soak_tests.oracle.lease import mount_lease_verdict
 from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
@@ -49,7 +50,7 @@ def _fsck_once_unaccounted_settles(cluster, log, polls=_UNACCOUNTED_POLLS):
                 log(f"S42 unaccounted GC round {len(samples)} raised: {e}")
             time.sleep(_UNACCOUNTED_PAUSE_S)
         last = C.run_cas_fsck(detail=False) or {}
-        samples.append(int(last.get("unaccounted") or 0))
+        samples.append(fsck_count(last, "unaccounted"))
         log(f"S42 unaccounted poll {len(samples)}: {samples[-1]}")
 
 
@@ -381,15 +382,22 @@ class S42(Scenario):
         fsck_post, post_samples = _fsck_once_unaccounted_settles(cl, ctx.log)
         result.observations["unaccounted_polls_post"] = post_samples
         for label, rep in (("pre-restart", fsck_pre), ("post-restart", fsck_post)):
-            if "dangling" not in rep:
-                result.add(Verdict.inconclusive(f"fsck {label}: dangling == 0", "0", "fsck unavailable"))
+            dangling, unaccounted = fsck_count(rep, "dangling"), fsck_count(rep, "unaccounted")
+            if dangling is None or unaccounted is None:
+                result.add(
+                    Verdict.inconclusive(
+                        f"fsck {label}: dangling == 0 and unaccounted == 0",
+                        "0 / 0",
+                        f"fsck did not measure it: dangling={dangling} unaccounted={unaccounted}",
+                    )
+                )
             else:
                 result.add(
                     Verdict.check(
                         f"fsck {label}: dangling == 0 and unaccounted == 0",
                         "0 / 0",
-                        f"dangling={rep.get('dangling')} unaccounted={rep.get('unaccounted')}",
-                        int(rep.get("dangling") or 0) == 0 and int(rep.get("unaccounted") or 0) == 0,
+                        f"dangling={dangling} unaccounted={unaccounted}",
+                        dangling == 0 and unaccounted == 0,
                     )
                 )
         ev_post = _cluster_events(cl)

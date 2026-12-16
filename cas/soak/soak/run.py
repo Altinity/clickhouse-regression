@@ -654,7 +654,8 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
         f = {"dangling": 0, "unreachable": 0, "reachable": 0, "exit_code": 0, "detail": [],
              "_fabricated": True}
     else:
-        if not _detail_fsck_skipped and (f.get("dangling", 0) != 0 or f.get("unreachable", 0) != 0):
+        # A count the summary did not measure is not zero: run the detail scan.
+        if not _detail_fsck_skipped and (f.get("dangling") != 0 or f.get("unreachable") != 0):
             try:
                 f = run_fsck(FSCK_CONTAINER, detail=True, timeout_s=600)
                 _fsck_is_detail = True
@@ -814,8 +815,8 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     # actively misleading: the product classifies these objects as `AwaitingGc` -- the ack-floor deletion
     # pipeline mid-flight -- and the one time the B140 label was believed, it hid a real retention leak
     # for months (BACKLOG {#unmatched-minus-one-retention-leak}). Say what the product says.
-    unreachable = f.get("unreachable", 0)
-    reachable = f.get("reachable", 0)
+    unreachable = f.get("unreachable")
+    reachable = f.get("reachable")
     log(f"unreachable={unreachable} (fold backlog / AwaitingGc); reachable={reachable} "
         f"dangling=0 dryrun_subset=ok")
     # Mid-churn, `unreachable` is a fold BACKLOG (fsck class AwaitingGc), not a leak: it scales
@@ -824,6 +825,10 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     # The honest assertion is CONVERGENCE once churn has stopped: at the final converge checkpoint
     # the pipeline has had its time/ack grace, so anything beyond the pipeline floor is a real
     # unbounded-leak signal.
+    if strict_unreachable and (unreachable is None or reachable is None):
+        raise CheckpointFailure(
+            f"unreachable={unreachable} reachable={reachable}: fsck did not measure the counts the "
+            f"convergence bound needs")
     if strict_unreachable and unreachable > 50 * reachable + 5000:
         raise CheckpointFailure(
             f"unreachable={unreachable} did not converge after quiesce (reachable={reachable}, "

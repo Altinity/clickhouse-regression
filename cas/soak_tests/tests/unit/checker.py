@@ -274,6 +274,15 @@ def unaccounted_settles_when_a_later_sample_is_zero(self):
 
 
 @TestScenario
+@Name("an unmeasured unaccounted count does not settle")
+def unmeasured_unaccounted_does_not_settle(self):
+    keep, persistent = settle_unaccounted([None], 4)
+    assert keep and not persistent, error()
+    keep, persistent = settle_unaccounted([139, None, None, None], 4)
+    assert not keep and not persistent, error()
+
+
+@TestScenario
 @Name("unaccounted that survives the poll budget persists")
 def unaccounted_that_survives_the_poll_budget_persists(self):
     keep, persistent = settle_unaccounted([139, 140, 192, 100], 4)

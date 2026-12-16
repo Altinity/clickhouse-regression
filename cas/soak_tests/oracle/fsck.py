@@ -25,6 +25,15 @@ class FsckTimeout(RuntimeError):
     """The fsck/dryrun scan exceeded its timeout."""
 
 
+def fsck_count(fsck_result, key):
+    """The count ``key`` of a parsed ``cas-fsck`` result, or None when the scan did
+    not print it: new servers leave out a count they did not measure."""
+    value = (fsck_result or {}).get(key)
+    if value is None or value == "":
+        return None
+    return int(value)
+
+
 def parse_fsck_summary(line: str) -> dict:
     """Parse the single summary line from ``clickhouse disks cas-fsck``.
 

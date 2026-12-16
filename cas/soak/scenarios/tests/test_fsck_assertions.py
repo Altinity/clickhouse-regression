@@ -4,6 +4,8 @@ ARM 2026-08-21: docker exec `ca-soak-ch1-1` failed (compose project was `soak`),
 `{exit_code: 1, stderr: No such container}` with no `dangling` key. Card-local `dangling == 0`
 then FAIL-closed a dozen P0 cards.
 """
+import pytest
+
 from scenarios.framework.assertions import assert_fsck_clean, assert_fsck_count
 from scenarios.framework.report import ScenarioResult
 
@@ -68,3 +70,14 @@ def test_unreachable_positive_passes():
         name="drop created unreachable backlog", expected=">0",
         ok_fn=lambda n: n > 0)[0]
     assert v.status == "pass"
+
+
+def test_unreachable_probe_raises_when_the_scan_did_not_measure_it(monkeypatch):
+    from scenarios.framework import lifecycle
+
+    monkeypatch.setattr(lifecycle, "fsck_summary", lambda container, disk: {"dangling": 0})
+    probe = lifecycle.unreachable_probe(container="ch1")
+    with pytest.raises(lifecycle.FsckCountUnmeasured, match="unreachable"):
+        probe()
+    monkeypatch.setattr(lifecycle, "fsck_summary", lambda container, disk: {"unreachable": 3})
+    assert probe() == 3

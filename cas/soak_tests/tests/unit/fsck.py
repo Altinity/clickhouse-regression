@@ -2,6 +2,7 @@ from testflows.core import *
 from testflows.asserts import error
 
 from cas.soak_tests.oracle.fsck import (
+    fsck_count,
     parse_dryrun,
     parse_fsck_stdout,
     parse_fsck_summary,
@@ -151,6 +152,16 @@ NEW_SUMMARY_LINE = (
     "blobs_unreferenced_scheduled_for_deletion=3 blobs_awaiting_fold=2 blobs_unaccounted=0 "
     "manifests_unreferenced=2"
 )
+
+
+@TestScenario
+@Name("a count the scan did not measure is none, not zero")
+def unmeasured_count_is_none(self):
+    r = parse_fsck_summary(NEW_SUMMARY_LINE.replace(" blobs_unreferenced=5", ""))
+    assert fsck_count(r, "unreachable") is None, error()
+    assert fsck_count(r, "dangling") == 0, error()
+    assert fsck_count({}, "dangling") is None, error()
+    assert fsck_count(None, "dangling") is None, error()
 
 
 @TestScenario

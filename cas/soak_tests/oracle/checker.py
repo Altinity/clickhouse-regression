@@ -25,15 +25,16 @@ def settle_unaccounted(samples, polls):
     ``samples`` are unaccounted counts, oldest first. A zero count means the
     blob has entered the GC view. A non-zero count with polls still left is
     the transient window between rounds. A non-zero count after ``polls``
-    samples is persistent.
+    samples is persistent. A None sample is a scan that did not measure the
+    count: it neither settles nor persists.
     """
     if not samples:
         return True, False
-    latest = int(samples[-1] or 0)
+    latest = samples[-1]
     if latest == 0:
         return False, False
     if len(samples) >= polls:
-        return False, True
+        return False, latest is not None
     return True, False
 
 

@@ -7,6 +7,7 @@ import threading
 import time
 
 from cas.soak_tests.oracle.chaos import Fault, FaultAction, FaultTarget
+from cas.soak_tests.oracle.fsck import fsck_count
 from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
@@ -279,7 +280,7 @@ class S36(Scenario):
         for round_i in range(4):
             C.gc_drive_round(cl, log_fn=ctx.log)
             fsck = C.run_cas_fsck(detail=False)
-            residual = int(fsck.get("unreachable") or 0)
+            residual = fsck_count(fsck, "unreachable")
             history.append(residual)
             if residual == 0:
                 break
@@ -292,12 +293,19 @@ class S36(Scenario):
             "residual": residual, "rounds": len(history), "history": history,
             "waited_for_ack": waited_for_ack,
         }
-        result.add(Verdict.check(
-            "GC reclaims the vacated CA content within bounded rounds",
-            "unreachable reaches 0, allowing one graduation after the ack floor moves",
-            f"residual={residual} after {len(history)} round(s) {history}",
-            residual == 0,
-            "" if residual == 0 else "content vacated by the OFF-CA move was still unreachable after one extra graduation"))
+        if residual is None:
+            result.add(Verdict.inconclusive(
+                "GC reclaims the vacated CA content within bounded rounds",
+                "unreachable reaches 0, allowing one graduation after the ack floor moves",
+                f"fsck did not measure unreachable: {history}"))
+        else:
+            result.add(Verdict.check(
+                "GC reclaims the vacated CA content within bounded rounds",
+                "unreachable reaches 0, allowing one graduation after the ack floor moves",
+                f"residual={residual} after {len(history)} round(s) {history}",
+                residual == 0,
+                "" if residual == 0 else
+                "content vacated by the OFF-CA move was still unreachable after one extra graduation"))
 
         # --- dedup-on-TO-CA: moving a part whose content already exists in the pool must dedup,
         # not re-upload -------------------------------------------------------------------------

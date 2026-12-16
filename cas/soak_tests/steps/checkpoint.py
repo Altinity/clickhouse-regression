@@ -15,7 +15,7 @@ from cas.soak_tests.oracle.checker import (
     require_clean_stale_edge,
     wait_for_pool_consistent,
 )
-from cas.soak_tests.oracle.fsck import parse_dryrun, parse_fsck_stdout
+from cas.soak_tests.oracle.fsck import fsck_count, parse_dryrun, parse_fsck_stdout
 
 FSCK_CONFIG = "/etc/clickhouse-server/fsck-only.xml"
 FSCK_DISK = "ca_ro"
@@ -473,13 +473,13 @@ def gc_until_stable(*, polls=6, interval_s=2.0):
     last = None
     for i in range(polls):
         last = cas_fsck(detail=False)
-        u = int(last.get("unreachable") or 0)
+        u = fsck_count(last, "unreachable")
         history.append(u)
         note(f"gc poll {i + 1}: unreachable={u}")
-        if u == 0 or gc_fixpoint_reached(history, stable=2):
+        if u is not None and (u == 0 or gc_fixpoint_reached(history, stable=2)):
             break
         time.sleep(interval_s)
-    residual = history[-1] if history else 0
+    residual = history[-1] if history else None
     if residual:
         note(f"gc residual unreachable={residual} (B140 M-F debris; tracked, not failed)")
     return last, residual
