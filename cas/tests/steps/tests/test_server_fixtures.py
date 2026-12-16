@@ -86,5 +86,27 @@ class CasLogFixtures(unittest.TestCase):
             self.assertIn(old_type, self.log["old_event_types"])
 
 
+class FsckFixtures(unittest.TestCase):
+    keys = fixture("fsck_summary_keys")
+
+    def test_summary_keys_exist_on_their_build(self):
+        for old_key, new_keys in compat.FSCK_SUMMARY_KEYS.items():
+            self.assertIn(old_key, self.keys["old"])
+            for key in new_keys:
+                self.assertIn(key, self.keys["new"], old_key)
+
+    def test_pending_cleanup_counts_have_old_names(self):
+        self.assertEqual(
+            compat.FSCK_SUMMARY_KEYS["janitor_pending"], ("namespace_objects_pending_cleanup",)
+        )
+        self.assertEqual(
+            compat.FSCK_SUMMARY_KEYS["janitor_pending_bytes"],
+            ("namespace_objects_pending_cleanup_stored_bytes",),
+        )
+        self.assertEqual(
+            compat.FSCK_SUMMARY_KEYS["janitor_pending_lives"], ("namespace_lives_pending_cleanup",)
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

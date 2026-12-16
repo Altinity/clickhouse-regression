@@ -511,6 +511,9 @@ FSCK_SUMMARY_KEYS = {
     "distinct_blobs": ("blobs_referenced",),
     "total_blob_refs": ("blob_references",),
     "partial": ("is_partial",),
+    "janitor_pending": ("namespace_objects_pending_cleanup",),
+    "janitor_pending_bytes": ("namespace_objects_pending_cleanup_stored_bytes",),
+    "janitor_pending_lives": ("namespace_lives_pending_cleanup",),
 }
 # Old keys that count a key the server cannot parse differently on the two
 # builds: old servers count it as unreachable and unaccounted, and its bytes;
