@@ -77,16 +77,12 @@ def _event_value(node, server_event):
     return int(value)
 
 
+def _request_cells(node):
+    return compat.parse_request_cells(node.query(compat.REQUEST_CELLS_QUERY).output)
+
+
 def _request_cells_value(node, cells):
-    requests = ", ".join(f"'{request}'" for request in cells.requests)
-    outcomes = ", ".join(f"'{outcome}'" for outcome in cells.outcomes)
-    # A cell appears at its first count, so no row means zero.
-    result = node.query(
-        "SELECT sum(value) FROM system.dimensional_metrics "
-        "WHERE metric = 'cas_requests_total' "
-        f"AND labels['request'] IN ({requests}) AND labels['outcome'] IN ({outcomes})"
-    )
-    return int(float(result.output.strip()))
+    return compat.request_cells_sum(_request_cells(node), cells)
 
 
 def cas_event(node, name):
@@ -111,10 +107,18 @@ def cas_event_if_counted(node, name):
     return cas_event(node, name)
 
 
-def _described(node, name):
-    shape = server_shape(node)
+def _source(shape, name):
+    """``name`` and, when it differs, where ``shape`` servers count it and how."""
     found = compat.lookup(shape, EVENT, name)
-    return name if found == name else f"{name} ({found} on {shape} servers)"
+    if found == name:
+        return name
+    item = compat.NAMES_BY_KEY[(EVENT, name)]
+    how = f"; {item.reason}" if item.reason else ""
+    return f"{name} ({compat.describe_source(found)} on {shape} servers{how})"
+
+
+def _described(node, name):
+    return _source(server_shape(node), name)
 
 
 def cas_event_grew(node, name, before):
@@ -195,14 +199,15 @@ def cas_events_snapshot(node):
         "SETTINGS system_events_show_zero_values = 1"
     )
     shape = server_shape(node)
-    snapshot = CasEvents(_int_map(result.output), shape)
+    events = _int_map(result.output)
+    cells = _request_cells(node) if shape == compat.NEW else {}
+    snapshot = CasEvents(events, shape)
+    snapshot.update(compat.suite_event_values(shape, events, cells))
     # A delta has no row for an unchanged counter, so check here that the
     # counters the delta helpers read exist.
     for name in (BLOB_PUT,) + _AVOIDED_OR_DEDUPED:
-        server_event = compat.lookup(shape, EVENT, name)
-        assert server_event is None or server_event in snapshot, error(
-            f"{name} is {server_event} on {shape} servers, but system.events has no "
-            f"such counter: {sorted(snapshot)}"
+        assert name in snapshot, error(
+            f"{_source(shape, name)} is not counted on this server: {sorted(snapshot)}"
         )
     return snapshot
 
@@ -225,7 +230,6 @@ def cas_metrics(node):
     return cas_events_snapshot(node), cas_current_metrics(node)
 
 
-# Summed: a blob that one server shape counts in two events, the other counts in one.
 _AVOIDED_OR_DEDUPED = ("CASBlobPutDeduplicated", "CASBlobBodyPutAvoided")
 
 
@@ -251,15 +255,14 @@ def _shape_of(delta):
 
 def blob_body_puts(delta):
     """Large blob body uploads in a CAS events delta."""
-    shape = _shape_of(delta)
-    return int(delta.get(compat.server_name(shape, EVENT, BLOB_PUT), 0))
+    _shape_of(delta)
+    return int(delta.get(BLOB_PUT, 0))
 
 
 def blob_puts_avoided_or_deduped(delta):
     """Dedup / body-put-avoided signal that a fetch reused existing blobs."""
-    shape = _shape_of(delta)
-    names = {compat.lookup(shape, EVENT, name) for name in _AVOIDED_OR_DEDUPED}
-    return sum(int(delta.get(name, 0)) for name in names if name is not None)
+    _shape_of(delta)
+    return sum(int(delta.get(name, 0)) for name in _AVOIDED_OR_DEDUPED)
 
 
 @TestStep(Then)
@@ -272,7 +275,7 @@ def assert_blob_bodies_were_uploaded(self, delta):
     absence of uploads on the writer is a harness failure, not a pass.
     """
     puts = blob_body_puts(delta)
-    uploads = compat.server_name(delta.shape, EVENT, BLOB_PUT)
+    uploads = _source(delta.shape, BLOB_PUT)
     note(f"writer {uploads}={puts}")
     assert puts > 0, error(
         f"expected blob bodies to be published but {uploads}={puts}. Either the "
@@ -292,7 +295,7 @@ def assert_no_blob_reupload_on_fetch(self, delta, writer_puts, tolerance=0.25):
     that re-published the same content would approach ``writer_puts``.
     """
     puts = blob_body_puts(delta)
-    uploads = compat.server_name(delta.shape, EVENT, BLOB_PUT)
+    uploads = _source(delta.shape, BLOB_PUT)
     avoided = blob_puts_avoided_or_deduped(delta)
     limit = max(1, int(writer_puts * tolerance))
     note(f"reader {uploads}={puts} (limit {limit}), avoided/deduped={avoided}")

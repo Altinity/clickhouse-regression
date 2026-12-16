@@ -4,8 +4,9 @@ Run from the repository root:
 
     python3 -m unittest discover -s cas/tests/steps/tests -t .
 
-The fake servers answer the shape probe with the markers of one build and
-``system.events`` with the counters of that build.
+The fake servers answer the shape probe with the markers of one build,
+``system.events`` with the counters of that build and ``cas_requests_total``
+with the cells they are given.
 """
 
 import json
@@ -32,19 +33,24 @@ class Result:
 class FakeServer:
     """Answers the queries the helpers send; records them in ``queries``."""
 
-    def __init__(self, name, shape, events, request_total=0):
+    def __init__(self, name, shape, events, cells=None):
         self.name = name
         self.shape = shape
         self.events = dict(events)
-        self.request_total = request_total
+        self.cells = dict(cells or {})
         self.queries = []
 
     def query(self, sql, settings=None):
         self.queries.append(sql)
         if sql == compat.SHAPE_PROBE:
             return Result(MARKERS[self.shape])
-        if "system.dimensional_metrics" in sql:
-            return Result(f"{self.request_total}\n")
+        if sql == compat.REQUEST_CELLS_QUERY:
+            return Result(
+                "".join(
+                    f"{obj}\t{request}\t{outcome}\t{value}\n"
+                    for (obj, request, outcome), value in self.cells.items()
+                )
+            )
         if "event LIKE 'CAS%'" in sql:
             return Result(
                 "".join(f"{name}\t{value}\n" for name, value in self.events.items())
@@ -98,16 +104,20 @@ class CounterHelpers(unittest.TestCase):
 
     def test_blob_uploads_of_new_server(self):
         node = self.server(compat.NEW)
+        node.cells[("blob", "put", "ok")] = 10
         before = metrics.cas_events_snapshot(node)
-        node.events.update(CASBlobsWritten=4, CASBlobsReused=5)
+        node.cells[("blob", "put", "ok")] = 14
+        node.cells[("blob", "put", "exists")] = 1
+        node.cells[("manifest", "put", "ok")] = 3
+        node.events.update(CASBlobsWritten=9, CASBlobsReused=5)
         delta = metrics.cas_events_delta(before, metrics.cas_events_snapshot(node))
         self.assertEqual(metrics.blob_body_puts(delta), 4)
-        self.assertEqual(metrics.blob_puts_avoided_or_deduped(delta), 5)
+        self.assertEqual(metrics.blob_puts_avoided_or_deduped(delta), 6)
 
-    def test_snapshot_without_the_upload_counter_fails(self):
+    def test_snapshot_without_the_reuse_counter_fails(self):
         node = self.server(compat.NEW)
-        del node.events["CASBlobsWritten"]
-        with self.assertRaisesRegex(AssertionError, "CASBlobsWritten"):
+        del node.events["CASBlobsReused"]
+        with self.assertRaisesRegex(AssertionError, "CASBlobsReused"):
             metrics.cas_events_snapshot(node)
 
     def test_delta_of_two_shapes_fails(self):
@@ -121,18 +131,35 @@ class CounterHelpers(unittest.TestCase):
             metrics.blob_body_puts({"CASBlobPut": 1})
 
     def test_event_is_read_by_its_name_on_the_server(self):
-        node = self.server(compat.NEW, CASBlobsWritten=7)
-        self.assertEqual(metrics.cas_event(node, "CASBlobPut"), 7)
-        self.assertIn("event = 'CASBlobsWritten'", node.queries[-1])
+        node = self.server(compat.NEW, CASBlobsReused=7)
+        self.assertEqual(metrics.cas_event(node, "CASBlobBodyPutAvoided"), 7)
+        self.assertIn("event = 'CASBlobsReused'", node.queries[-1])
         old = self.server(compat.OLD, CASBlobPut=6)
         self.assertEqual(metrics.cas_event(old, "CASBlobPut"), 6)
 
+    def test_request_event_is_read_from_its_cell(self):
+        node = self.server(compat.NEW, CASBlobsWritten=99)
+        node.cells[("blob", "put", "ok")] = 7
+        node.cells[("blob", "put", "exists")] = 2
+        node.cells[("manifest", "put", "ok")] = 5
+        self.assertEqual(metrics.cas_event(node, "CASBlobPut"), 7)
+        self.assertEqual(node.queries[-1], compat.REQUEST_CELLS_QUERY)
+
     def test_failure_names_the_counter_on_the_server(self):
-        node = self.server(compat.NEW, CASBlobsWritten=2)
+        node = self.server(compat.NEW)
+        node.cells[("blob", "put", "ok")] = 2
         with self.assertRaisesRegex(
-            AssertionError, r"CASBlobPut \(CASBlobsWritten on new servers\)"
+            AssertionError,
+            r"CASBlobPut \(cas_requests_total blob/put/ok on new servers\)",
         ):
             metrics.cas_event_unchanged(node, "CASBlobPut", 1)
+
+    def test_failure_says_how_the_new_counter_differs(self):
+        node = self.server(compat.NEW, CASBlobsReused=2)
+        with self.assertRaisesRegex(
+            AssertionError, "CASBlobsReused also counts blobs found by HEAD"
+        ):
+            metrics.cas_event_grew(node, "CASBlobAdoptTrusted", 2)
 
     def test_unrenamed_event_is_read_on_both_shapes(self):
         for shape in compat.SHAPES:
@@ -141,12 +168,28 @@ class CounterHelpers(unittest.TestCase):
 
     def test_request_cells_are_summed(self):
         node = self.server(compat.NEW)
-        node.request_total = 11
+        node.cells.update(
+            {
+                ("blob", "put", "ok"): 4,
+                ("ref", "compare_and_swap", "conflict"): 3,
+                ("manifest", "put", "exists"): 4,
+                ("ref", "compare_and_swap", "error"): 100,
+                ("ref", "head", "ok"): 100,
+            }
+        )
         self.assertEqual(metrics.cas_event(node, "CASConditionalWriteCommitted"), 11)
-        sql = node.queries[-1]
-        self.assertIn("metric = 'cas_requests_total'", sql)
-        self.assertIn("labels['request'] IN ('put', 'compare_and_swap')", sql)
-        self.assertIn("labels['outcome'] IN ('ok', 'exists', 'conflict')", sql)
+
+    def test_request_cells_of_one_object_are_summed(self):
+        node = self.server(compat.NEW)
+        node.cells.update(
+            {
+                ("ref", "get", "ok"): 4,
+                ("ref", "get", "miss"): 1,
+                ("ref", "head", "ok"): 100,
+                ("manifest", "get", "ok"): 100,
+            }
+        )
+        self.assertEqual(metrics.cas_event(node, "CASRootGet"), 5)
 
     def test_removed_event_fails_naming_it(self):
         node = self.server(compat.NEW)

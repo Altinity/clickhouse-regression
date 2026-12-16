@@ -120,8 +120,34 @@ class NameTable(unittest.TestCase):
             )
 
     def test_renamed_event(self):
+        self.assertEqual(
+            compat.server_name(OLD, EVENT, "CASBlobBodyPutAvoided"), "CASBlobBodyPutAvoided"
+        )
+        self.assertEqual(
+            compat.server_name(NEW, EVENT, "CASBlobBodyPutAvoided"), "CASBlobsReused"
+        )
+
+    def test_request_event_is_a_cell_on_new_servers(self):
         self.assertEqual(compat.server_name(OLD, EVENT, "CASBlobPut"), "CASBlobPut")
-        self.assertEqual(compat.server_name(NEW, EVENT, "CASBlobPut"), "CASBlobsWritten")
+        self.assertEqual(
+            compat.lookup(NEW, EVENT, "CASBlobPut"),
+            compat.RequestCells(("blob",), ("put",), ("ok",)),
+        )
+
+    def test_request_cells_of_old_classes(self):
+        cells = lambda name: compat.lookup(NEW, EVENT, name)
+        self.assertEqual(cells("CASGCGet").objects, ("gc_state", "server_root"))
+        self.assertEqual(cells("CASRootList").objects, ("ref",))
+        self.assertEqual(cells("CASOtherHead").objects, ("other", "intent"))
+        self.assertEqual(cells("CASOtherPutDeduplicated").objects, ("other",))
+        self.assertEqual(cells("CASBlobIntentPut").outcomes, ("ok", "exists"))
+        self.assertEqual(cells("CASBlobDelete").requests, ("delete", "delete_batch"))
+        self.assertIn("streamed", compat.NAMES_BY_KEY[(EVENT, "CASRootGet")].reason)
+
+    def test_every_request_row_is_an_old_event(self):
+        for item in compat.NAMES:
+            if isinstance(item.new, compat.RequestCells):
+                self.assertIn(item.suite_name, compat.PROFILE_EVENTS[OLD], item)
 
     def test_removed_item_fails_naming_it(self):
         with self.assertRaisesRegex(
@@ -162,6 +188,129 @@ class GcRunColumns(unittest.TestCase):
         row = captured_row("typed", 1)
         with self.assertRaisesRegex(AssertionError, "blobs_newly_condemned"):
             compat.row_value(row, NEW, GC_RUN_COLUMN, "entries_condemned")
+
+
+class RequestCells(unittest.TestCase):
+    CELLS = (
+        "blob\tput\tok\t4\n"
+        "blob\tput\texists\t1\n"
+        "ref\tget\tok\t2\n"
+        "ref\tget\tmiss\t3\n"
+        "gc_state\tget\tok\t5\n"
+        "server_root\tget\tok\t6\n"
+    )
+
+    def test_cells_are_parsed_and_summed(self):
+        cells = compat.parse_request_cells(self.CELLS)
+        self.assertEqual(cells[("ref", "get", "miss")], 3)
+        get = compat.RequestCells(None, ("get",), ("ok", "miss"))
+        self.assertEqual(compat.request_cells_sum(cells, get), 16)
+        gc_get = compat.lookup(NEW, EVENT, "CASGCGet")
+        self.assertEqual(compat.request_cells_sum(cells, gc_get), 11)
+
+    def test_missing_cell_is_zero(self):
+        cells = compat.parse_request_cells(self.CELLS)
+        self.assertEqual(
+            compat.request_cells_sum(cells, compat.lookup(NEW, EVENT, "CASManifestPut")), 0
+        )
+
+    def test_suite_values_of_a_new_server(self):
+        cells = compat.parse_request_cells(self.CELLS)
+        values = compat.suite_event_values(NEW, {"CASBlobsReused": 7}, cells)
+        self.assertEqual(values["CASBlobPut"], 4)
+        self.assertEqual(values["CASBlobPutDeduplicated"], 1)
+        self.assertEqual(values["CASRootGet"], 5)
+        self.assertEqual(values["CASBlobBodyPutAvoided"], 7)
+        self.assertNotIn("CASBlobGet", values)
+        self.assertNotIn("CASBlobUploadFanoutTasks", values)
+
+    def test_suite_values_of_an_old_server_are_its_events(self):
+        self.assertEqual(compat.suite_event_values(OLD, {"CASBlobPut": 1}, {}), {})
+
+
+class GcLog(unittest.TestCase):
+    def test_old_columns_are_selected_unchanged(self):
+        self.assertEqual(compat.gc_log_columns(OLD, ("round", "error")), "round, error")
+
+    def test_new_columns_carry_the_old_names(self):
+        sql = compat.gc_log_columns(NEW, ("event_time", "round", "objects_deleted"))
+        self.assertEqual(
+            sql,
+            "event_time, gc_round_number AS round, "
+            "blobs_deleted - blobs_already_absent AS objects_deleted",
+        )
+
+    def test_failed_round_with_a_transient_code_is_aborted(self):
+        outcome = compat.GC_LOG_COLUMNS["outcome"]
+        aborted = outcome.index("'Aborted'")
+        error = outcome.index("'Error'")
+        self.assertLess(aborted, error)
+        self.assertIn("error_code IN (499, 210, 236, 159, 209, 241)", outcome)
+
+
+class CasLog(unittest.TestCase):
+    def test_old_condition_names_the_old_type(self):
+        self.assertEqual(
+            compat.cas_log_condition(OLD, "watermark_renew", "recovered"),
+            "event_type = 'watermark_renew' AND outcome = 'recovered'",
+        )
+
+    def test_new_condition_names_the_successor_rows(self):
+        self.assertEqual(
+            compat.cas_log_condition(NEW, "precommit_reclaim"),
+            "((event_type = 'PrecommitRemove' AND status = 'Ok' AND reason = 'WriterSuperseded'))",
+        )
+
+    def test_type_without_a_successor_fails_naming_it(self):
+        with self.assertRaisesRegex(AssertionError, "corrupt_decode is split"):
+            compat.cas_log_condition(NEW, "corrupt_decode")
+
+    def test_counts_of_a_new_server_use_old_types(self):
+        text = (
+            "BlobWrite\tOk\tIntentPresent\t3\n"
+            "BlobWrite\tOk\t\t2\n"
+            "PrecommitRemove\tOk\tWriterSuperseded\t4\n"
+            "PrecommitRemove\tOk\t\t1\n"
+            "PrecommitRemove\tSkipped\tObjectAbsent\t1\n"
+            "BlobDelete\tSkipped\tObjectAbsent\t8\n"
+            "ManifestRead\tFailed\tManifestInvalid\t9\n"
+        )
+        self.assertEqual(
+            compat.cas_log_counts(NEW, text),
+            {"blob_put": 5, "precommit_reclaim": 4, "precommit_removed": 2},
+        )
+
+    def test_counts_of_an_old_server(self):
+        self.assertEqual(
+            compat.cas_log_counts(OLD, "blob_put\t3\nread_missing\t1\n"),
+            {"blob_put": 3, "read_missing": 1},
+        )
+
+
+class FsckSummary(unittest.TestCase):
+    NEW_LINE = (
+        "status=Ok first_failure_reason= is_partial=0 blobs_missing=0 "
+        "manifests_missing_or_mismatched=1 blobs_reachable=10 blobs_unreferenced=3 "
+        "manifests_unreferenced=2 blobs_listed_stored_bytes=100 intents_stored_bytes=5"
+    )
+
+    def test_values_keep_their_type(self):
+        summary = compat.parse_key_values(self.NEW_LINE)
+        self.assertEqual(summary["status"], "Ok")
+        self.assertEqual(summary["first_failure_reason"], "")
+        self.assertEqual(summary["blobs_reachable"], 10)
+
+    def test_old_keys_are_sums_of_new_keys(self):
+        summary = compat.fsck_summary_as_old(compat.parse_key_values(self.NEW_LINE))
+        self.assertEqual(summary["dangling"], 1)
+        self.assertEqual(summary["unreachable"], 5)
+        self.assertEqual(summary["physical_bytes"], 105)
+        self.assertEqual(summary["partial"], 0)
+
+    def test_unmeasured_count_stays_missing(self):
+        summary = compat.fsck_summary_as_old(compat.parse_key_values(self.NEW_LINE))
+        self.assertNotIn("stale_edge", summary)
+        self.assertNotIn("pending_gc", summary)
 
 
 if __name__ == "__main__":

@@ -33,8 +33,10 @@ EVENT = "profile event"
 GC_RUN_COLUMN = "SYSTEM CAS GC RUN column"
 SYSTEM_TABLE = "system table"
 
-# A sum of ``cas_requests_total`` cells in ``system.dimensional_metrics``.
-RequestCells = namedtuple("RequestCells", "requests outcomes")
+# A sum of ``cas_requests_total`` cells in ``system.dimensional_metrics``: the
+# labels ``object``, ``request`` and ``outcome``, each a tuple of values or None
+# for every value.
+RequestCells = namedtuple("RequestCells", "objects requests outcomes")
 
 # The value a check reads from a column of the ``SYSTEM CAS GC RUN`` rows instead.
 FromGcRunColumn = namedtuple("FromGcRunColumn", "column")
@@ -42,30 +44,129 @@ FromGcRunColumn = namedtuple("FromGcRunColumn", "column")
 # ``old`` and ``new``: the name on that shape, a ``RequestCells``, a
 # ``FromGcRunColumn``, or None when the server has no such item. ``reason`` says
 # why a missing item is missing and is the skip reason of a check that needs it.
+# For an item that exists, ``reason`` says how the new source counts more than
+# the old one, and goes into the message of a check that reads it.
 Name = namedtuple("Name", "kind suite_name old new reason")
 
-NAMES = (
-    # Part writes are read from the object events, so the snapshot helpers keep
-    # reading system.events alone.
-    Name(EVENT, "CASBlobPut", "CASBlobPut", "CASBlobsWritten", ""),
-    Name(EVENT, "CASBlobBodyPutAvoided", "CASBlobBodyPutAvoided", "CASBlobsReused", ""),
+# The per-object request counters of old servers. Each counted one call of the
+# CAS backend by the first path component of the key; ``cas_requests_total``
+# counts the same calls by ``object``. ``gc/`` keys, ``gc/server-roots/``
+# included, were one class.
+_OLD_REQUEST_OBJECTS = {
+    "Blob": ("blob",),
+    "Manifest": ("manifest",),
+    "Root": ("ref",),
+    "GC": ("gc_state", "server_root"),
+    "Other": ("other",),
+}
+_OLD_REQUEST_OPERATIONS = {
+    "Put": (("put",), ("ok",)),
+    "PutDeduplicated": (("put",), ("exists",)),
+    "Overwrite": (("compare_and_swap",), ("ok",)),
+    "CompareSwapConflict": (("compare_and_swap",), ("conflict",)),
+    "Head": (("head",), ("ok",)),
+    "HeadMiss": (("head",), ("miss",)),
+    "Get": (("get",), ("ok", "miss")),
+    "Delete": (("delete", "delete_batch"), ("ok", "miss", "conflict")),
+    "List": (("list",), ("ok",)),
+}
+# Intent keys had their own events for these operations and counted in the
+# ``CASOther*`` events for the rest.
+_OLD_INTENT_OPERATIONS = {
+    "Put": (("put",), ("ok", "exists")),
+    "Get": (("get",), ("ok", "miss")),
+    "Delete": (("delete", "delete_batch"), ("ok", "miss", "conflict")),
+    "List": (("list",), ("ok",)),
+}
+_OTHER_WITH_INTENTS = ("Overwrite", "CompareSwapConflict", "Head", "HeadMiss")
+_DIFFERENCES = {
+    "Get": "the get cells also count streamed reads",
+    "Delete": "the delete cells count a batch request once, where the old counter counted each key",
+}
+
+
+def _request_names():
+    rows = []
+    for old_object, objects in _OLD_REQUEST_OBJECTS.items():
+        for operation, (requests, outcomes) in _OLD_REQUEST_OPERATIONS.items():
+            if (old_object, operation) == ("Blob", "Get"):
+                continue
+            if old_object == "Other" and operation in _OTHER_WITH_INTENTS:
+                objects = ("other", "intent")
+            elif old_object == "Other":
+                objects = ("other",)
+            cells = RequestCells(objects, requests, outcomes)
+            name = f"CAS{old_object}{operation}"
+            rows.append(Name(EVENT, name, name, cells, _DIFFERENCES.get(operation, "")))
+    for operation, (requests, outcomes) in _OLD_INTENT_OPERATIONS.items():
+        cells = RequestCells(("intent",), requests, outcomes)
+        name = f"CASBlobIntent{operation}"
+        rows.append(Name(EVENT, name, name, cells, _DIFFERENCES.get(operation, "")))
+    return rows
+
+
+_REQUEST_NAMES = tuple(_request_names())
+
+NAMES = _REQUEST_NAMES + (
     Name(
         EVENT,
-        "CASBlobPutDeduplicated",
-        "CASBlobPutDeduplicated",
+        "CASBlobGet",
+        "CASBlobGet",
         None,
-        "CASBlobPutDeduplicated is removed; a blob found present counts in CASBlobsReused",
+        "CASBlobGet is removed: blob data is read by the object-storage disk, "
+        "not through the CAS backend, so no server read counted in it",
     ),
-    Name(EVENT, "CASManifestPut", "CASManifestPut", "CASManifestsWritten", ""),
     Name(
         EVENT,
-        "CASManifestPutDeduplicated",
-        "CASManifestPutDeduplicated",
+        "CASRootCompareSwap",
+        "CASRootCompareSwap",
         None,
-        "CASManifestPutDeduplicated is removed; a manifest write never finds its key present",
+        "CASRootCompareSwap is removed: no caller passed the operation, so it never counted",
     ),
-    # Counted in CASBlobsReused together with blobs found by HEAD.
-    Name(EVENT, "CASBlobAdoptTrusted", "CASBlobAdoptTrusted", "CASBlobsReused", ""),
+    Name(
+        EVENT,
+        "CASRefAppendDefiniteFailure",
+        "CASRefAppendDefiniteFailure",
+        None,
+        "CASRefAppendDefiniteFailure is removed: the error cells of cas_requests_total "
+        "also count transport failures",
+    ),
+    Name(
+        EVENT,
+        "CASRefGlobalListPages",
+        "CASRefGlobalListPages",
+        None,
+        "CASRefGlobalListPages is removed: its pages are part of the ref list cell",
+    ),
+    Name(
+        EVENT,
+        "CASRefLogBodyGets",
+        "CASRefLogBodyGets",
+        None,
+        "CASRefLogBodyGets is removed: the ReadRefChanges phase row of system.cas_gc_log "
+        "counts it as ref_log_reads_used",
+    ),
+    Name(
+        EVENT,
+        "CASRefRepoint",
+        "CASRefRepoint",
+        None,
+        "CASRefRepoint is removed: a repoint is a RefRepoint row of system.cas_log",
+    ),
+    Name(
+        EVENT,
+        "CASBlobBodyPutAvoided",
+        "CASBlobBodyPutAvoided",
+        "CASBlobsReused",
+        "CASBlobsReused also counts blobs adopted by trust in a manifest",
+    ),
+    Name(
+        EVENT,
+        "CASBlobAdoptTrusted",
+        "CASBlobAdoptTrusted",
+        "CASBlobsReused",
+        "CASBlobsReused also counts blobs found by HEAD",
+    ),
     Name(EVENT, "CASGCRetiredRedeleted", "CASGCRetiredRedeleted", "CASBlobsDeleted", ""),
     Name(
         EVENT,
@@ -85,8 +186,8 @@ NAMES = (
         EVENT,
         "CASConditionalWriteCommitted",
         "CASConditionalWriteCommitted",
-        RequestCells(("put", "compare_and_swap"), ("ok", "exists", "conflict")),
-        "",
+        RequestCells(None, ("put", "compare_and_swap"), ("ok", "exists", "conflict")),
+        "the put cells also count blob uploads",
     ),
     Name(
         EVENT,
@@ -149,13 +250,125 @@ NAMES = (
     ),
 )
 
-_BY_KEY = {(item.kind, item.suite_name): item for item in NAMES}
-assert len(_BY_KEY) == len(NAMES), "NAMES has two rows for one item"
+NAMES_BY_KEY = {(item.kind, item.suite_name): item for item in NAMES}
+assert len(NAMES_BY_KEY) == len(NAMES), "NAMES has two rows for one item"
 
 # The CAS system tables that describe a disk and its pool, for diagnostic dumps.
 CAS_STATE_TABLES = {
     OLD: ("cas_log", "cas_mounts"),
     NEW: ("cas_log", "cas_disks", "cas_gc", "cas_pool_members"),
+}
+
+REQUEST_CELLS_QUERY = (
+    "SELECT labels['object'], labels['request'], labels['outcome'], value "
+    "FROM system.dimensional_metrics WHERE metric = 'cas_requests_total' "
+    "FORMAT TabSeparated"
+)
+
+# ``system.cas_gc_log`` columns that the suites read, as SQL that gives the old
+# column and its old values on each shape. A new ``Failed`` round with a
+# transient error code is an old ``Aborted`` one: both builds tell the two
+# apart by the same codes (S3_ERROR, NETWORK_ERROR, ABORTED, TIMEOUT_EXCEEDED,
+# SOCKET_TIMEOUT, MEMORY_LIMIT_EXCEEDED). ``blobs_deleted`` includes the blobs
+# found already absent; ``objects_deleted`` did not.
+GC_LOG_ROUND_FINISH = {OLD: "Finish", NEW: "RoundFinish"}
+GC_LOG_COLUMNS = {
+    "round": "gc_round_number",
+    "outcome": (
+        "multiIf(status = 'Ok', 'Success', status = 'NotLeader', 'NotALeader', "
+        "status = 'TooFewChanges', 'Deferred', status = 'Cancelled', 'Stopped', "
+        "status = 'Failed' AND error_code IN (499, 210, 236, 159, 209, 241), 'Aborted', "
+        "status = 'Failed', 'Error', 'Unknown')"
+    ),
+    "objects_deleted": "blobs_deleted - blobs_already_absent",
+    "objects_absent": "blobs_already_absent",
+    "objects_replaced": "blobs_replaced",
+    "objects_spared": "blobs_spared",
+    "duration_ms": "intDiv(duration_microseconds, 1000)",
+}
+
+# Old ``system.cas_log`` event types, keyed with the old ``outcome`` a check
+# filters on (None: any), that have one successor: the new rows that record
+# the same occurrences. A None field of a row matches any value.
+CasLogRow = namedtuple("CasLogRow", "event_type status reason")
+CAS_LOG_TYPES = {
+    ("blob_put", None): (CasLogRow("BlobWrite", None, None),),
+    ("blob_reuse_adopt", None): (CasLogRow("BlobReuse", None, None),),
+    ("blob_reuse_resurrect", None): (CasLogRow("BlobIntentObserve", None, None),),
+    ("blob_delete", None): (
+        CasLogRow("BlobDelete", "Ok", None),
+        CasLogRow("BlobDelete", "Conflict", None),
+    ),
+    ("precommit", None): (CasLogRow("PrecommitAdd", None, None),),
+    ("precommit_removed", None): (
+        CasLogRow("PrecommitRemove", "Ok", ""),
+        CasLogRow("PrecommitRemove", "Skipped", None),
+    ),
+    ("precommit_reclaim", None): (CasLogRow("PrecommitRemove", "Ok", "WriterSuperseded"),),
+    ("read_missing", None): (CasLogRow("ManifestRead", "Failed", "ObjectAbsent"),),
+    ("watermark_renew", "recovered"): (CasLogRow("MountLeaseRenew", "Ok", None),),
+    ("watermark_renew", "failed"): (
+        CasLogRow("MountLeaseRenew", "Failed", None),
+        CasLogRow("MountLeaseRenew", "Conflict", None),
+    ),
+}
+
+# Old event types that the suites read and that have no single successor.
+CAS_LOG_UNMAPPED = {
+    "corrupt_decode": "corrupt_decode is split into ManifestRead and BlobHeaderValidate "
+    "rows that also record other occurrences",
+    "gc_recheck_verdict": "gc_recheck_verdict is split into BlobDelete, BlobSpare and "
+    "BlobDeleteSchedule rows",
+    "gc_lease_acquire": "gc_lease_acquire has no successor and no build wrote it",
+    "gc_lease_steal": "gc_lease_steal has no successor and no build wrote it",
+    "dangling_access": "dangling_access has no successor and no build wrote it",
+    "corrupt_dangle": "corrupt_dangle has no successor and no build wrote it",
+    "snap_journal_incoherent": "snap_journal_incoherent has no successor and no build wrote it",
+    "exception": "exception has no successor and no build wrote it",
+}
+
+# ``clickhouse disks cas-fsck`` summary keys of old servers and the new keys
+# whose sum is the same count. A new key is absent when its phase did not run,
+# and so is the old key then.
+FSCK_SUMMARY_KEYS = {
+    "reachable": ("blobs_reachable",),
+    "dangling": ("blobs_missing", "manifests_missing_or_mismatched"),
+    "unreachable": ("blobs_unreferenced", "manifests_unreferenced"),
+    "pending_gc": ("blobs_unreferenced_scheduled_for_deletion",),
+    "awaiting_gc": ("blobs_awaiting_fold",),
+    "unaccounted": ("blobs_unaccounted",),
+    "stale_edge": ("blobs_with_stale_references",),
+    "corrupted_runs": ("gc_runs_corrupted",),
+    "chain_broken": ("namespaces_chain_broken",),
+    "lifeless_keys": ("keys_unparsable",),
+    "unchecked": ("namespaces_unchecked",),
+    "ref_records_walked": ("ref_records_walked",),
+    "physical_bytes": ("blobs_listed_stored_bytes", "intents_stored_bytes"),
+    "referenced_logical_bytes": ("blob_references_payload_bytes",),
+    "distinct_blobs": ("blobs_referenced",),
+    "total_blob_refs": ("blob_references",),
+    "partial": ("is_partial",),
+}
+# The first key of a new summary line; an old line starts with ``reachable=``.
+FSCK_NEW_SUMMARY_START = "status="
+# ``cas-fsck --detail`` row classes renamed by new servers.
+FSCK_DETAIL_CLASSES = {
+    "missing": "dangling",
+    "manifest-unreferenced": "unreachable",
+    "key-unparsable": "lifeless-key",
+}
+# The count line of ``clickhouse disks cas-gc-dryrun``.
+DRYRUN_COUNT_KEYS = {OLD: "preview_deletes", NEW: "blobs_previewed"}
+
+# The state of one disk as old servers spelled it in ``system.cas_mounts``:
+# ``lifecycle(lifecycle_reason)``.
+DISK_LIFECYCLE_QUERY = {
+    OLD: "SELECT lifecycle || '(' || lifecycle_reason || ')' FROM system.cas_mounts "
+    "WHERE disk = '{disk}'",
+    NEW: "SELECT multiIf(state = 'Live', 'live()', state = 'WritesPaused', 'not_live()', "
+    "state = 'IdentityLost', 'identity_lost()', state = 'PoolReplaced', 'vanished(replaced)', "
+    "state = 'PoolForgotten', 'vanished(forgotten)', state = 'Constructing', 'constructing()', "
+    "'shutdown()') FROM system.cas_disks WHERE disk_name = '{disk}'",
 }
 
 # Every ``CAS*`` ProfileEvent of each shape, from ``src/Common/ProfileEvents.cpp``.
@@ -485,13 +698,10 @@ _shapes = {}
 
 def server_shape(node):
     """Return ``OLD`` or ``NEW`` for ``node``; the server is probed once per node name."""
-    if node.name not in _shapes:
-        result = node.query(
-            SHAPE_PROBE, settings=[("system_events_show_zero_values", 1)]
-        )
-        markers = [line.strip() for line in result.output.splitlines() if line.strip()]
-        _shapes[node.name] = shape_from_markers(markers)
-    return _shapes[node.name]
+    return server_shape_by_probe(
+        node.name,
+        lambda sql: node.query(sql, settings=[("system_events_show_zero_values", 1)]).output,
+    )
 
 
 def forget_server_shape(node):
@@ -503,7 +713,7 @@ def lookup(shape, kind, suite_name):
     """Return what ``suite_name`` is on ``shape``: a name, ``RequestCells``,
     ``FromGcRunColumn``, or None. A name without a row is the same on both shapes."""
     assert shape in SHAPES, f"unknown CAS name shape {shape!r}"
-    item = _BY_KEY.get((kind, suite_name))
+    item = NAMES_BY_KEY.get((kind, suite_name))
     if item is None:
         return suite_name
     return item.old if shape == OLD else item.new
@@ -513,7 +723,18 @@ def absence_reason(shape, kind, suite_name):
     """Return why ``shape`` has no ``suite_name``, or "" when it has one."""
     if lookup(shape, kind, suite_name) is not None:
         return ""
-    return _BY_KEY[(kind, suite_name)].reason
+    return NAMES_BY_KEY[(kind, suite_name)].reason
+
+
+def describe_source(found):
+    """Text for a ``lookup`` result in a message."""
+    if isinstance(found, RequestCells):
+        objects = "|".join(found.objects) if found.objects else "any object"
+        return (
+            f"cas_requests_total {objects}/{'|'.join(found.requests)}/"
+            f"{'|'.join(found.outcomes)}"
+        )
+    return str(found)
 
 
 def server_name(shape, kind, suite_name):
@@ -544,3 +765,160 @@ def row_value(row, shape, kind, suite_name):
         f"but the row has no such column: {row}"
     )
     return row[column]
+
+
+def server_shape_by_probe(key, run_probe):
+    """Return the shape of the server ``key`` names; ``run_probe(sql)`` returns
+    the text of a query run with ``system_events_show_zero_values = 1``. The
+    server is probed once per key."""
+    if key not in _shapes:
+        markers = [line.strip() for line in run_probe(SHAPE_PROBE).splitlines() if line.strip()]
+        _shapes[key] = shape_from_markers(markers)
+    return _shapes[key]
+
+
+def parse_request_cells(text):
+    """Parse ``REQUEST_CELLS_QUERY`` output into ``{(object, request, outcome): value}``."""
+    cells = {}
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 4:
+            cells[tuple(parts[:3])] = int(float(parts[3]))
+    return cells
+
+
+def request_cells_sum(cells, wanted):
+    """Sum the parsed ``cells`` that ``wanted`` (a ``RequestCells``) selects.
+
+    A cell appears at its first count, so a missing cell is zero. The counter is
+    server-wide: a check takes the difference of two reads.
+    """
+    total = 0
+    for (obj, request, outcome), value in cells.items():
+        if wanted.objects is not None and obj not in wanted.objects:
+            continue
+        if request in wanted.requests and outcome in wanted.outcomes:
+            total += value
+    return total
+
+
+def suite_event_values(shape, events, cells):
+    """Return the ``NAMES`` counters of a new server by suite name.
+
+    ``events`` maps server event names to values; ``cells`` is the output of
+    ``parse_request_cells``. An item the server has no counter for is left out.
+    On old servers, ``events`` already uses suite names and nothing is added.
+    """
+    if shape == OLD:
+        return {}
+    values = {}
+    for item in NAMES:
+        if item.kind != EVENT:
+            continue
+        if isinstance(item.new, RequestCells):
+            values[item.suite_name] = request_cells_sum(cells, item.new)
+        elif isinstance(item.new, str) and item.new in events:
+            values[item.suite_name] = events[item.new]
+    return values
+
+
+def gc_log_columns(shape, columns):
+    """Return SQL selecting ``columns`` of ``system.cas_gc_log`` under their old names."""
+    if shape == OLD:
+        return ", ".join(columns)
+    return ", ".join(
+        f"{GC_LOG_COLUMNS[c]} AS {c}" if c in GC_LOG_COLUMNS else c for c in columns
+    )
+
+
+def _cas_log_quote(value):
+    assert "'" not in value and "\\" not in value, f"not a plain value: {value!r}"
+    return f"'{value}'"
+
+
+def cas_log_condition(shape, event_type, outcome=None):
+    """Return a SQL condition on ``system.cas_log`` for an old event type and outcome.
+
+    Fails, naming the type, when new servers have no single successor for it.
+    """
+    if shape == OLD:
+        condition = f"event_type = {_cas_log_quote(event_type)}"
+        if outcome is not None:
+            condition += f" AND outcome = {_cas_log_quote(outcome)}"
+        return condition
+    rows = CAS_LOG_TYPES.get((event_type, outcome))
+    assert rows is not None, (
+        f"system.cas_log event type {event_type} (outcome {outcome}) has no successor "
+        f"on {shape} servers: {CAS_LOG_UNMAPPED.get(event_type, 'not in CAS_LOG_TYPES')}"
+    )
+    alternatives = []
+    for row in rows:
+        parts = [f"event_type = {_cas_log_quote(row.event_type)}"]
+        if row.status is not None:
+            parts.append(f"status = {_cas_log_quote(row.status)}")
+        if row.reason is not None:
+            parts.append(f"reason = {_cas_log_quote(row.reason)}")
+        alternatives.append("(" + " AND ".join(parts) + ")")
+    return "(" + " OR ".join(alternatives) + ")"
+
+
+# ``system.cas_log`` row counts by type; ``{where}`` is a condition.
+CAS_LOG_COUNT_QUERY = {
+    OLD: "SELECT event_type, count() FROM system.cas_log WHERE {where} "
+    "GROUP BY event_type ORDER BY event_type FORMAT TabSeparated",
+    NEW: "SELECT event_type, status, reason, count() FROM system.cas_log WHERE {where} "
+    "GROUP BY event_type, status, reason FORMAT TabSeparated",
+}
+
+
+def cas_log_counts(shape, text):
+    """Parse ``CAS_LOG_COUNT_QUERY`` output into row counts by old event type.
+
+    On new servers only the types of ``CAS_LOG_TYPES`` without an outcome are
+    counted, so a type that has no successor is absent.
+    """
+    counts = {}
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if shape == OLD and len(parts) == 2:
+            counts[parts[0]] = counts.get(parts[0], 0) + int(parts[1])
+        elif shape == NEW and len(parts) == 4:
+            event_type, status, reason, count = parts
+            for (old_type, outcome), rows in CAS_LOG_TYPES.items():
+                if outcome is not None:
+                    continue
+                if any(
+                    row.event_type == event_type
+                    and row.status in (None, status)
+                    and row.reason in (None, reason)
+                    for row in rows
+                ):
+                    counts[old_type] = counts.get(old_type, 0) + int(count)
+    return counts
+
+
+def parse_key_values(text):
+    """Parse ``key=value`` tokens; a value is an int, a float, or the text."""
+    out = {}
+    for token in text.split():
+        if "=" not in token:
+            continue
+        key, value = token.split("=", 1)
+        try:
+            out[key] = float(value) if "." in value else int(value)
+        except ValueError:
+            out[key] = value
+    return out
+
+
+def fsck_summary_as_old(new_summary):
+    """Return a new ``cas-fsck`` summary with the old keys added.
+
+    An old key is added only when every new key it sums is present, so an
+    unmeasured count stays missing instead of reading as zero.
+    """
+    out = dict(new_summary)
+    for old_key, new_keys in FSCK_SUMMARY_KEYS.items():
+        if all(k in new_summary for k in new_keys):
+            out[old_key] = sum(int(new_summary[k]) for k in new_keys)
+    return out
