@@ -39,8 +39,11 @@ def settle_unaccounted(samples, polls):
 
 
 def deletion_pipeline_idle(fsck_result: dict) -> bool:
-    """True when fsck shows no blobs left in the deletion pipeline."""
+    """True when fsck shows no blobs left in the deletion pipeline. A count a new
+    server did not measure is not printed, and does not read as zero."""
     for key in PIPELINE_SUMMARY_KEYS:
+        if fsck_result.get("new_summary") and key not in fsck_result:
+            return False
         try:
             if int(fsck_result.get(key) or 0) != 0:
                 return False
