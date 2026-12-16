@@ -454,7 +454,10 @@ class CasLog(unittest.TestCase):
 
 class CasLogLifetime(unittest.TestCase):
     def test_blob_condition_of_each_shape(self):
-        self.assertEqual(compat.cas_log_blob_condition(OLD, "ab12"), "object_hash = 'ab12'")
+        # Old servers also wrote the blob hash as `<algorithm>:<hex>` (`blobIdOf`).
+        self.assertEqual(
+            compat.cas_log_blob_condition(OLD, "ab12"), "endsWith(object_hash, ':ab12')"
+        )
         self.assertEqual(
             compat.cas_log_blob_condition(NEW, "ab12"), "endsWith(blob_hash, ':ab12')"
         )

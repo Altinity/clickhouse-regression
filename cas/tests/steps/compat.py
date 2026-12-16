@@ -1177,10 +1177,10 @@ CAS_LOG_LIFETIME_COLUMNS = {
 
 def cas_log_blob_condition(shape, blob_hex):
     """Return a SQL condition on the ``system.cas_log`` rows of the blob with content
-    hash ``blob_hex``. New servers write the hash as ``<algorithm>:<hex>``."""
-    if shape == OLD:
-        return f"object_hash = {_cas_log_quote(blob_hex)}"
-    return f"endsWith(blob_hash, {_cas_log_quote(':' + blob_hex)})"
+    hash ``blob_hex``. Both builds write the hash as ``<algorithm>:<hex>``."""
+    column = "object_hash" if shape == OLD else "blob_hash"
+    return f"endsWith({column}, {_cas_log_quote(':' + blob_hex)})"
+
 
 def parse_key_values(text):
     """Parse ``key=value`` tokens; a value is an int, a float, or the text."""
