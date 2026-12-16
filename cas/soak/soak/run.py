@@ -82,7 +82,9 @@ from soak.signals import (
     read_phase_summary,
     read_signal_events,
     summarize_phases,
+    unavailable_signals,
 )
+from soak.shape import server_shape
 from soak.replay import dump_failure
 from soak.chaos import generate_chaos_schedule, apply_fault, Fault, FaultTarget, FaultAction
 from soak import metrics as metrics_mod
@@ -889,7 +891,7 @@ def capture_phase_summary(cluster, label, *, since_ts, coverage, conn=None, ts=N
             log_fn(f"{label} GC PHASES [{node!r}]: unavailable (node unreadable, or the GC log has "
                    f"never been materialized on this replica) — recorded as a gap, not as zero")
             continue
-        summary = summarize_phases(rows)
+        summary = summarize_phases(rows, shape=server_shape(node))
         coverage.observe(summary)
         log_fn(f"{label} GC PHASES [{node!r}]: {format_phase_summary(summary)}")
         if conn is not None and rows:
@@ -1499,15 +1501,18 @@ def run_phase3(args):
     # its whole duration; with it, the run dies at second zero naming the counter. It also exercises the
     # exact query the ticker will use, so a malformed probe cannot silently disable the metrics curve.
     signal_baseline = preflight_signals(cluster)
-    log(f"CAS SIGNALS preflight OK: {len(CAS_SIGNAL_EVENTS)} counters present on all "
-        f"{len(signal_baseline)} node(s) — {', '.join(CAS_SIGNAL_EVENTS)}")
+    signals_unavailable = unavailable_signals(cluster)
+    log(f"CAS SIGNALS preflight OK: {len(CAS_SIGNAL_EVENTS) - len(signals_unavailable)} counters "
+        f"present on all {len(signal_baseline)} node(s) — {', '.join(CAS_SIGNAL_EVENTS)}")
+    for event, reason in sorted(signals_unavailable.items()):
+        log(f"CAS SIGNALS not read: {event}: {reason}")
     for node_name, values in sorted(signal_baseline.items()):
         log(f"CAS SIGNALS baseline {node_name}: "
-            + " ".join(f"{k}={values[k]}" for k in CAS_SIGNAL_EVENTS))
-    signal_tracker = SignalTracker()
+            + " ".join(f"{k}={v}" for k, v in values.items()))
+    signal_tracker = SignalTracker(unavailable=signals_unavailable)
     # Seeded with the preflight reading so an inherited nonzero counter on a reused container is not
     # charged to this run: what this run did is the delta.
-    fencing = LatePutFencing(signal_baseline)
+    fencing = LatePutFencing(signal_baseline, unavailable=signals_unavailable)
     phase_coverage = PhaseCoverage()
     # Start of the first per-phase GC-log window. Advanced to each checkpoint's own time afterwards so
     # consecutive checkpoints report disjoint windows.
@@ -1896,9 +1901,13 @@ def main(argv=None):
 
     # Same preflight as phase 3: refuse to start a run that cannot read its own signals.
     signal_baseline = preflight_signals(cluster)
-    log(f"CAS SIGNALS preflight OK: {len(CAS_SIGNAL_EVENTS)} counters present on all nodes")
-    signal_tracker = SignalTracker()
-    fencing = LatePutFencing(signal_baseline)
+    signals_unavailable = unavailable_signals(cluster)
+    log(f"CAS SIGNALS preflight OK: {len(CAS_SIGNAL_EVENTS) - len(signals_unavailable)} counters "
+        f"present on all nodes")
+    for event, reason in sorted(signals_unavailable.items()):
+        log(f"CAS SIGNALS not read: {event}: {reason}")
+    signal_tracker = SignalTracker(unavailable=signals_unavailable)
+    fencing = LatePutFencing(signal_baseline, unavailable=signals_unavailable)
     phase_coverage = PhaseCoverage()
     phase_window_start = {"ts": int(time.time())}
 

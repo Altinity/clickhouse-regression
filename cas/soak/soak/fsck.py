@@ -9,6 +9,8 @@ Both functions return a dict that is safe to assert on in integration tests.
 """
 import subprocess
 
+from soak import compat
+
 
 #: How far INSIDE the subprocess budget the scan's own deadline is placed when `partial=True`.
 #: `cas-fsck --timeout N --partial` prints the counts it accumulated before N; that printing only happens
@@ -39,7 +41,17 @@ def parse_fsck_summary(line: str) -> dict:
     (`FsckReport::partial_reason`, e.g. the `TIMEOUT_EXCEEDED` text) can contain spaces, periods,
     and its own single quotes — a plain whitespace split would mis-tokenize it. `reason='...'` is
     trimmed off (it is always the trailing field) and parsed separately as a string.
+
+    A line of a new server starts with `status=`; it also gets the old keys, each the sum of its new
+    keys (`compat.FSCK_SUMMARY_KEYS`), and `reason` is its `first_failure_reason`. A count the scan
+    did not measure is absent from that line and stays absent here.
     """
+    if line.strip().startswith(compat.FSCK_NEW_SUMMARY_START):
+        out = compat.fsck_summary_as_old(compat.parse_key_values(line))
+        out["new_summary"] = True
+        if out.get("first_failure_reason"):
+            out["reason"] = out["first_failure_reason"]
+        return out
     marker = " reason='"
     reason = None
     idx = line.find(marker)
@@ -91,7 +103,18 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
         A SUMMARY scan with unreferenced blobs present. The stale-edge cross-check is gated on
         `detail` (it costs one LIST per namespace plus a GET per manifest body), so the `stale_edge=0`
         printed on a summary line is STRUCTURAL, not evidence, and must never be reported as clean.
+
+    A new server prints `stale_edge` (as `blobs_with_stale_references`) only when a `--detail` scan
+    measured it. There a missing key is ``unchecked``, or ``clean`` on a whole summary scan that
+    counted zero unreferenced objects.
     """
+    if "stale_edge" not in fsck_result and fsck_result.get("new_summary"):
+        if not detail and not fsck_result.get("partial") and fsck_result.get("unreachable") == 0:
+            return ("clean",
+                    "stale_edge == 0 implied: the summary counted zero unreferenced blobs")
+        return ("unchecked",
+                "stale_edge was NOT checked: cas-fsck prints blobs_with_stale_references only when a "
+                "--detail scan measured it, and this scan did not")
     if "stale_edge" not in fsck_result:
         return ("absent",
                 "fsck result carries no `stale_edge` field. `cas-fsck` prints it on every summary line "
@@ -150,7 +173,7 @@ def parse_dryrun(text: str) -> dict:
         line = raw.strip()
         if not line:
             continue
-        if line.startswith("preview_deletes="):
+        if line.startswith(tuple(f"{key}=" for key in compat.DRYRUN_COUNT_KEYS.values())):
             count = int(line.split("=", 1)[1])
         else:
             parts = line.split("\t")
@@ -216,9 +239,10 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
     except subprocess.TimeoutExpired:
         raise FsckTimeout(f"cas-fsck (detail={detail}) exceeded {timeout_s}s on {container}")
 
-    # The summary line starts with "reachable="; find the first such line.
+    # The summary line starts with "reachable=", or "status=" on a new server.
     summary_line = next(
-        (ln for ln in p.stdout.splitlines() if ln.startswith("reachable=")), ""
+        (ln for ln in p.stdout.splitlines()
+         if ln.startswith(("reachable=", compat.FSCK_NEW_SUMMARY_START))), ""
     )
     res = parse_fsck_summary(summary_line) if summary_line else {}
     res["exit_code"] = p.returncode
@@ -249,6 +273,7 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
         unknown_classes: set[str] = set()
         for ln in p.stdout.splitlines():
             parts = ln.split("\t")
+            parts[0] = compat.FSCK_DETAIL_CLASSES.get(parts[0], parts[0])
             if len(parts) >= 3 and parts[0] not in known_classes and parts[0].islower() \
                     and " " not in parts[0] and parts[2].isdigit():
                 unknown_classes.add(parts[0])

@@ -128,7 +128,14 @@ def assert_event_audit(result, ca_events: dict, expect_exception: bool = False):
     told apart from `bad_total` alone. `rows_total` (`observe.ca_event_counts_all`) disambiguates: a
     quiesced end-checkpoint after any real workload always has CA-log traffic, so 0 rows means the
     observation is missing, not that it found nothing bad — this is inconclusive, never a silent pass
-    (same shape as `assert_gc_no_failed` below; BACKLOG.md `{#gc-observation-vacuous-2026-07-25}`)."""
+    (same shape as `assert_gc_no_failed` below; BACKLOG.md `{#gc-observation-vacuous-2026-07-25}`).
+
+    Bad types that the servers cannot count (`unmapped_bad`) get a skipped verdict naming them."""
+    unmapped = ca_events.get("unmapped_bad") or {}
+    if unmapped:
+        result.add(Verdict.skipped(
+            f"event audit: {', '.join(sorted(unmapped))}",
+            "; ".join(unmapped[t] for t in sorted(unmapped))))
     if not ca_events.get("rows_total"):
         return [result.add(Verdict.inconclusive(
             "event audit (no bad rows)", "0 bad-type rows",

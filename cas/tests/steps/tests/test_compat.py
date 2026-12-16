@@ -359,6 +359,23 @@ class CasLog(unittest.TestCase):
         )
 
 
+class CasLogLifetime(unittest.TestCase):
+    def test_blob_condition_of_each_shape(self):
+        self.assertEqual(compat.cas_log_blob_condition(OLD, "ab12"), "object_hash = 'ab12'")
+        self.assertEqual(
+            compat.cas_log_blob_condition(NEW, "ab12"), "endsWith(blob_hash, ':ab12')"
+        )
+
+    def test_quote_in_a_hash_fails(self):
+        with self.assertRaisesRegex(AssertionError, "not a plain value"):
+            compat.cas_log_blob_condition(NEW, "ab'12")
+
+    def test_lifetime_columns_name_the_blob_of_each_shape(self):
+        self.assertIn("object_hash", compat.CAS_LOG_LIFETIME_COLUMNS[OLD])
+        self.assertIn("blob_hash", compat.CAS_LOG_LIFETIME_COLUMNS[NEW])
+        self.assertNotIn("object_hash", compat.CAS_LOG_LIFETIME_COLUMNS[NEW])
+
+
 class FsckSummary(unittest.TestCase):
     NEW_LINE = (
         "status=Ok first_failure_reason= is_partial=0 blobs_missing=0 "

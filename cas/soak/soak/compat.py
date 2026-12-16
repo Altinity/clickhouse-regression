@@ -993,6 +993,40 @@ def cas_log_counts(shape, text):
     return counts
 
 
+# ``system.cas_log`` columns of the lifetime trace of one object.
+CAS_LOG_LIFETIME_COLUMNS = {
+    OLD: (
+        "event_time_microseconds",
+        "event_type",
+        "namespace",
+        "ref_name",
+        "object_kind",
+        "object_hash",
+        "token",
+        "outcome",
+        "reason",
+    ),
+    NEW: (
+        "event_time_microseconds",
+        "event_type",
+        "status",
+        "reason",
+        "namespace",
+        "ref_name",
+        "blob_hash",
+        "object_key",
+        "object_version",
+    ),
+}
+
+
+def cas_log_blob_condition(shape, blob_hex):
+    """Return a SQL condition on the ``system.cas_log`` rows of the blob with content
+    hash ``blob_hex``. New servers write the hash as ``<algorithm>:<hex>``."""
+    if shape == OLD:
+        return f"object_hash = {_cas_log_quote(blob_hex)}"
+    return f"endsWith(blob_hash, {_cas_log_quote(':' + blob_hex)})"
+
 def parse_key_values(text):
     """Parse ``key=value`` tokens; a value is an int, a float, or the text."""
     out = {}

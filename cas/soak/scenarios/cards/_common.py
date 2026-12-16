@@ -2,6 +2,9 @@
 
 import time
 
+from soak import compat
+from soak.shape import removed_event_reason, server_shape
+
 from ..framework import assertions, checkpoint, observe
 from ..framework.report import Verdict
 
@@ -84,3 +87,26 @@ def blob_count(ctx):
     if not shape.get("_ok"):
         return None
     return shape["blobs"]["objects"]
+
+
+def skip_if_removed(result, cluster, name, check_name):
+    """Record `check_name` as skipped when the servers have no counter for the old event `name`.
+
+    A delta reads such a counter as zero, so a check of it would pass without measuring anything.
+    Returns True when the check is skipped."""
+    reason = removed_event_reason(cluster.nodes()[0], name)
+    if reason:
+        result.add(Verdict.skipped(check_name, reason))
+    return bool(reason)
+
+
+def per_query_absence_reason(cluster, names):
+    """Why the per-query `ProfileEvents` of the servers lack some of the old events `names`; empty
+    when they have all. New servers count backend requests only in the server-wide
+    `cas_requests_total`."""
+    shape = server_shape(cluster.nodes()[0])
+    missing = [n for n in names if not isinstance(compat.lookup(shape, compat.EVENT, n), str)]
+    if not missing:
+        return ""
+    return (f"{', '.join(missing)} not counted per query on {shape} servers: "
+            "cas_requests_total is server-wide")
