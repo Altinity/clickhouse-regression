@@ -373,12 +373,19 @@ REQUEST_CELLS_QUERY = (
 # transient error code is an old ``Aborted`` one: both builds tell the two
 # apart by the same codes (S3_ERROR, NETWORK_ERROR, ABORTED, TIMEOUT_EXCEEDED,
 # SOCKET_TIMEOUT, MEMORY_LIMIT_EXCEEDED). ``blobs_deleted`` includes the blobs
-# found already absent; ``objects_deleted`` did not.
+# found already absent; ``objects_deleted`` did not. Old servers wrote round 0
+# and outcome ``Unknown`` on Start and Phase rows, and the last committed round
+# on a deferred one, where new servers write the round the attempt would have
+# committed. Other unfinished rounds have no old round number.
 GC_LOG_ROUND_FINISH = {OLD: "Finish", NEW: "RoundFinish"}
 GC_LOG_COLUMNS = {
-    "round": "gc_round_number",
+    "round": (
+        "multiIf(event_type != 'RoundFinish', 0, status = 'Ok', gc_round_number, "
+        "status = 'TooFewChanges', gc_round_number - 1, NULL)"
+    ),
     "outcome": (
-        "multiIf(status = 'Ok', 'Success', status = 'NotLeader', 'NotALeader', "
+        "multiIf(event_type != 'RoundFinish', 'Unknown', "
+        "status = 'Ok', 'Success', status = 'NotLeader', 'NotALeader', "
         "status = 'TooFewChanges', 'Deferred', status = 'Cancelled', 'Stopped', "
         "status = 'Failed' AND error_code IN (499, 210, 236, 159, 209, 241), 'Aborted', "
         "status = 'Failed', 'Error', 'Unknown')"

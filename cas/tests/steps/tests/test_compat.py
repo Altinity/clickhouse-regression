@@ -329,8 +329,20 @@ class GcLog(unittest.TestCase):
         sql = compat.gc_log_columns(NEW, ("event_time", "round", "objects_deleted"))
         self.assertEqual(
             sql,
-            "event_time, gc_round_number AS round, "
+            "event_time, multiIf(event_type != 'RoundFinish', 0, status = 'Ok', gc_ro"
+            "und_number, status = 'TooFewChanges', gc_round_number - 1, NULL) AS round, "
             "blobs_deleted - blobs_already_absent AS objects_deleted",
+        )
+
+    def test_round_and_outcome_of_rows_that_are_not_round_finish(self):
+        # Old servers wrote round 0 and outcome Unknown on Start and Phase rows,
+        # and the last committed round on a deferred one; new servers write the
+        # round the attempt would have committed.
+        self.assertIn("status = 'TooFewChanges', gc_round_number - 1", compat.GC_LOG_COLUMNS["round"])
+        self.assertTrue(
+            compat.GC_LOG_COLUMNS["outcome"].startswith(
+                "multiIf(event_type != 'RoundFinish', 'Unknown', "
+            )
         )
 
     def test_pipeline_columns_carry_the_old_names(self):
