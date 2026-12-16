@@ -172,3 +172,12 @@ def test_an_unmeasured_unreachable_reaches_the_gc_drive_as_none(stubbed, monkeyp
     except CheckpointFailure:
         pass
     assert seen == [None]
+
+
+def test_summary_line_says_when_the_dryrun_subset_check_did_not_run(stubbed, monkeypatch):
+    monkeypatch.setattr(run_mod, "run_dryrun", lambda *a, **k: {"count": None, "entries": None,
+                                                                 "unavailable": "shard refused"})
+    stubbed["install"](lambda detail: dict(CLEAN_SUMMARY))
+    _run()
+    assert any("dryrun_subset=skipped" in m for m in stubbed["log"]), stubbed["log"]
+    assert not any("dryrun_subset=ok" in m for m in stubbed["log"])

@@ -823,7 +823,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     unreachable = f.get("unreachable")
     reachable = f.get("reachable")
     log(f"unreachable={unreachable} (fold backlog / AwaitingGc); reachable={reachable} "
-        f"dangling=0 dryrun_subset=ok")
+        f"dangling={f.get('dangling')} dryrun_subset={'skipped' if _detail_fsck_skipped else 'ok'}")
     # Mid-churn, `unreachable` is a fold BACKLOG (fsck class AwaitingGc), not a leak: it scales
     # with churn rate while `reachable` sits at its floor, so a level cap here is a guaranteed
     # false trip (see the docstring; BACKLOG.md already documents mid-run levels as transients).
