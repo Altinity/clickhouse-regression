@@ -266,7 +266,7 @@ def gc_log_rows_new_server(self):
     )
     rows = O.gc_log_rows(node, poll_tries=1)
     sql = node.queries[-1]
-    assert "status = 'TooFewChanges', gc_round_number - 1, NULL) AS round" in sql, error(sql)
+    assert "status = 'TooFewChanges', gc_round_number - 1, status IN ('Failed', 'Cancelled') AND gc_generation IS NOT NULL, gc_round_number, 0) AS round" in sql, error(sql)
     assert "blobs_deleted - blobs_already_absent AS objects_deleted" in sql, error(sql)
     assert rows[0]["round"] == 7 and rows[0]["objects_deleted"] == 4, error(rows)
     assert rows[0]["duration_ms"] == 15, error(rows)

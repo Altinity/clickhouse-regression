@@ -45,7 +45,7 @@ def sql_columns(sql):
     """The identifiers of ``sql`` that are not functions, keywords or literals."""
     sql = re.sub(r"'[^']*'", "", sql)
     words = set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b(?!\s*\()", sql))
-    return words - {"AND", "OR", "IN", "NULL", "AS"}
+    return words - {"AND", "OR", "IN", "NOT", "IS", "NULL", "AS"}
 
 
 class GcLogFixtures(unittest.TestCase):

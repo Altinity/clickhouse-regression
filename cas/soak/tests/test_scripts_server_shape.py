@@ -59,7 +59,7 @@ def test_s44_window_rows_of_a_new_server():
     node = Node(compat.NEW, [{"event_type": "PhaseFinish", "phase": "ReadRefChanges"}])
     rows = script.gc_log_rows_for_window(node)
     sql = node.queries[-1]
-    assert "status = 'TooFewChanges', gc_round_number - 1, NULL) AS round" in sql
+    assert "status = 'TooFewChanges', gc_round_number - 1, status IN ('Failed', 'Cancelled') AND gc_generation IS NOT NULL, gc_round_number, 0) AS round" in sql
     assert "AS outcome" in sql and "status = 'Ok'" in sql
     assert rows[0]["phase"] == "fold_ref_intake"
 

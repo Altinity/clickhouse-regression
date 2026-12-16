@@ -343,7 +343,8 @@ class GcLog(unittest.TestCase):
         self.assertEqual(
             sql,
             "event_time, multiIf(event_type != 'RoundFinish', 0, status = 'Ok', gc_ro"
-            "und_number, status = 'TooFewChanges', gc_round_number - 1, NULL) AS round, "
+            "und_number, status = 'TooFewChanges', gc_round_number - 1, status IN ('Failed', "
+            "'Cancelled') AND gc_generation IS NOT NULL, gc_round_number, 0) AS round, "
             "blobs_deleted - blobs_already_absent AS objects_deleted",
         )
 
@@ -356,6 +357,18 @@ class GcLog(unittest.TestCase):
             compat.GC_LOG_COLUMNS["outcome"].startswith(
                 "multiIf(event_type != 'RoundFinish', 'Unknown', "
             )
+        )
+
+    def test_round_of_finish_rows_by_status(self):
+        # Old servers wrote the committed round on a finish row, so a round that
+        # failed after its commit kept it, and a round without a commit (failed
+        # before it, or not the leader) wrote 0. New servers keep the generation
+        # of a commit in gc_generation, NULL without one.
+        round_sql = compat.GC_LOG_COLUMNS["round"]
+        self.assertNotIn("NULL)", round_sql)
+        self.assertIn(
+            "status IN ('Failed', 'Cancelled') AND gc_generation IS NOT NULL, gc_round_number, 0)",
+            round_sql,
         )
 
     def test_pipeline_columns_carry_the_old_names(self):
