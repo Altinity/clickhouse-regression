@@ -97,7 +97,7 @@ def assert_dryrun_subset(result, fsck_detail_res: dict, dryrun_res: dict):
     if not fsck_detail_res or "detail" not in fsck_detail_res:
         return [result.add(Verdict.inconclusive(
             "dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset", "detailed fsck unavailable"))]
-    if not dryrun_res or "entries" not in dryrun_res:
+    if not dryrun_res or dryrun_res.get("entries") is None:
         return [result.add(Verdict.inconclusive(
             "dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset", "dry-run output unavailable"))]
     deletable_keys = {r["key"] for r in fsck_detail_res["detail"]

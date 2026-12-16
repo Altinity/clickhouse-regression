@@ -768,6 +768,11 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
             log(f"WARNING [B146/B154] dryrun timed out ({_e}); SKIPPING dryrun-subset assert")
             dr = {"count": 0, "entries": []}
             _detail_fsck_skipped = True
+        if dr.get("entries") is None:
+            note_skipped_fsck_gate("dryrun-subset assert", dr.get("unavailable"))
+            log(f"WARNING dryrun gave no preview ({dr.get('unavailable')}); SKIPPING dryrun-subset assert")
+            dr = {"count": 0, "entries": []}
+            _detail_fsck_skipped = True
 
     # If the dryrun is non-empty but we never escalated to `--detail` above (the clean-summary case),
     # fetch it now so `pipeline_keys` is populated — otherwise every dryrun entry would falsely fail.

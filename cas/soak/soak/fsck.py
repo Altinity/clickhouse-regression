@@ -154,31 +154,38 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
             f"{value} is structural rather than evidence")
 
 
+def dryrun_unavailable(reason: str) -> dict:
+    """A dry-run result without a preview: `count` and `entries` are None."""
+    return {"count": None, "entries": None, "unavailable": reason}
+
+
 def parse_dryrun(text: str) -> dict:
     """Parse the full stdout of `clickhouse-disks cas-gc-dryrun`.
 
-    Expected format::
-
-        preview_deletes=N
-        <reason>\\t<key>\\t<size>
-        ...
+    Expected format: one count line (`preview_deletes=N` on old servers, `blobs_previewed=N` on
+    new ones), then `<reason>\\t<key>\\t<size>` rows.
 
     Returns ``{"count": N, "entries": [{"reason": ..., "key": ..., "size": ...}, ...]}``.
-    The ``count`` field comes from the ``preview_deletes=`` header line; the entries are
-    built from the TSV rows (any row with at least 3 tab-separated fields).
+    Raises ``ValueError`` without exactly one count line, or when N is not the number of rows.
     """
-    count = 0
+    count = None
     entries: list[dict] = []
     for raw in text.splitlines():
         line = raw.strip()
         if not line:
             continue
         if line.startswith(tuple(f"{key}=" for key in compat.DRYRUN_COUNT_KEYS.values())):
+            if count is not None:
+                raise ValueError(f"cas-gc-dryrun printed its count twice: {line!r}")
             count = int(line.split("=", 1)[1])
         else:
             parts = line.split("\t")
             if len(parts) >= 3:
                 entries.append({"reason": parts[0], "key": parts[1], "size": int(parts[2])})
+    if count is None:
+        raise ValueError("cas-gc-dryrun printed no count line")
+    if count != len(entries):
+        raise ValueError(f"cas-gc-dryrun counted {count} rows but printed {len(entries)}")
     return {"count": count, "entries": entries}
 
 
@@ -307,7 +314,10 @@ def run_dryrun(container: str, disk: str = "ca_ro", timeout_s: float = 600.0) ->
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
     except subprocess.TimeoutExpired:
         raise FsckTimeout(f"cas-gc-dryrun exceeded {timeout_s}s on {container}")
-    result = parse_dryrun(p.stdout)
+    if p.returncode != 0:
+        result = dryrun_unavailable(f"cas-gc-dryrun exited with {p.returncode}: {p.stderr.strip()[:300]}")
+    else:
+        result = parse_dryrun(p.stdout)
     result["exit_code"] = p.returncode
     result["stdout"] = p.stdout
     result["stderr"] = p.stderr

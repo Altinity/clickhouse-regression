@@ -175,19 +175,27 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
 
 
 def parse_dryrun(text: str) -> dict:
-    """Parse stdout of ``clickhouse disks cas-gc-dryrun``."""
-    count = 0
+    """Parse stdout of ``clickhouse disks cas-gc-dryrun``.
+
+    Raises ``ValueError`` without exactly one count line, or when the count is
+    not the number of rows: such output is not a complete preview.
+    """
+    count = None
     entries: list[dict] = []
     for raw in text.splitlines():
         line = raw.strip()
         if not line:
             continue
         if line.startswith(tuple(f"{key}=" for key in compat.DRYRUN_COUNT_KEYS.values())):
+            if count is not None:
+                raise ValueError(f"cas-gc-dryrun printed its count twice: {line!r}")
             count = int(line.split("=", 1)[1])
         else:
             parts = line.split("\t")
             if len(parts) >= 3:
-                entries.append(
-                    {"reason": parts[0], "key": parts[1], "size": int(parts[2])}
-                )
+                entries.append({"reason": parts[0], "key": parts[1], "size": int(parts[2])})
+    if count is None:
+        raise ValueError("cas-gc-dryrun printed no count line")
+    if count != len(entries):
+        raise ValueError(f"cas-gc-dryrun counted {count} rows but printed {len(entries)}")
     return {"count": count, "entries": entries}

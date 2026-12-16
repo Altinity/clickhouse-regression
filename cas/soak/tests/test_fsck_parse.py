@@ -1,3 +1,8 @@
+import subprocess
+
+import pytest
+
+from soak import fsck
 from soak.fsck import parse_fsck_summary, parse_dryrun
 
 
@@ -26,3 +31,24 @@ def test_parse_dryrun():
     r = parse_dryrun(out)
     assert r["count"] == 2
     assert {e["key"] for e in r["entries"]} == {"pool/blobs/ab/abcd", "pool/trees/cd/cdef"}
+
+
+@pytest.mark.parametrize("out", [
+    "",
+    "unreachable\tpool/blobs/ab/abcd\t100\n",
+    "preview_deletes=1\npreview_deletes=1\nunreachable\tpool/blobs/ab/abcd\t100\n",
+    "preview_deletes=2\nunreachable\tpool/blobs/ab/abcd\t100\n",
+])
+def test_parse_dryrun_refuses_output_it_cannot_trust(out):
+    with pytest.raises(ValueError):
+        parse_dryrun(out)
+
+
+def test_failed_dryrun_has_no_count(monkeypatch):
+    # A refused shard prints the rest of the preview, then fails.
+    stdout = "preview_deletes=0\nsnapshot=adopted\nrefused_shards=1\nrefused\tshard 1\n"
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(
+        a[0], 1, stdout=stdout, stderr="CORRUPTED_DATA"))
+    r = fsck.run_dryrun("ch1")
+    assert r["count"] is None and r["entries"] is None
+    assert "CORRUPTED_DATA" in r["unavailable"]

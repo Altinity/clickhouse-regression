@@ -233,6 +233,22 @@ def new_measured_stale_edge_is_read(self):
 
 
 @TestScenario
+@Name("parse dryrun refuses output it cannot trust")
+def parse_dryrun_refuses_untrusted_output(self):
+    for out in (
+        "",
+        "condemned\tpool/blobs/ab/abcd\t100\n",
+        "blobs_previewed=1\nblobs_previewed=1\ncondemned\tpool/blobs/ab/abcd\t100\n",
+        "blobs_previewed=2\ncondemned\tpool/blobs/ab/abcd\t100\n",
+    ):
+        try:
+            parse_dryrun(out)
+        except ValueError:
+            continue
+        assert False, error(f"parsed: {out!r}")
+
+
+@TestScenario
 @Name("parse dryrun of a new server")
 def parse_dryrun_new_server(self):
     out = (

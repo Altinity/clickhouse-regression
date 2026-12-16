@@ -426,7 +426,14 @@ def cas_gc_dryrun(*, node=None, disk=FSCK_DISK, timeout=600):
         f'clickhouse disks --config-file {FSCK_CONFIG} --disk {disk} --query "cas-gc-dryrun"',
         timeout,
     )
-    result = parse_dryrun(r.output)
+    if r.exitcode != 0:
+        result = {
+            "count": None,
+            "entries": None,
+            "unavailable": f"cas-gc-dryrun exited with {r.exitcode}",
+        }
+    else:
+        result = parse_dryrun(r.output)
     result["exit_code"] = r.exitcode
     result["stdout"] = r.output
     return result
@@ -575,10 +582,12 @@ def assert_pool_is_clean(fsck_result, dryrun_result, *, detail=True):
         require_clean_stale_edge(fsck_result, detail=detail)
         if detail:
             applicable, why = dryrun_subset_applicable(fsck_result)
-            if applicable:
+            if applicable and dryrun_result.get("entries") is None:
+                note(f"dryrun subset skipped: {dryrun_result.get('unavailable')}")
+            elif applicable:
                 dryrun_subset_check(
                     fsck_result.get("detail") or [],
-                    dryrun_result.get("entries") or [],
+                    dryrun_result["entries"],
                     log_fn=note,
                 )
             else:
