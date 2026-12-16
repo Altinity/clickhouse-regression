@@ -46,6 +46,13 @@ def _event_total(ca_events, event_type):
     return total
 
 
+def _event_totals(cluster, ca_events, event_types):
+    """`{type: total}`; a type the servers cannot count maps to a "not counted" text."""
+    uncounted = _common.cas_log_type_absence(cluster, event_types)
+    return {et: f"not counted: {uncounted[et]}" if et in uncounted else _event_total(ca_events, et)
+            for et in event_types}
+
+
 # ---------------------------------------------------------------------------
 # S15: GC target-shard comparison
 # ---------------------------------------------------------------------------
@@ -347,10 +354,8 @@ class S16(Scenario):
         # CA event audit for this run window (blob_reuse_resurrect/adopt, blob_put, blob_delete, etc).
         ca_events = _ca_events_since(ctx)
         result.observations["ca_event_counts"] = ca_events
-        result.observations["reuse_events"] = {
-            et: _event_total(ca_events, et) for et in (
-                "blob_reuse_resurrect", "blob_reuse_adopt", "blob_put", "blob_delete",
-                "objects_spared")}
+        result.observations["reuse_events"] = _event_totals(cl, ca_events, (
+            "blob_reuse_resurrect", "blob_reuse_adopt", "blob_put", "blob_delete", "objects_spared"))
         gc_all = _gc_log_since(ctx)
         result.observations["gc_summary"] = gc_all.get("summary", {})
 
@@ -378,6 +383,8 @@ class S16(Scenario):
         #   (3) no NO_RETURN symptom (a retired token reused as a dependency surfaces as a bad event).
         bad = ca_events.get("bad_total", {})
         no_bad = not bad
+        _common.skip_uncounted_bad_types(
+            result, ca_events, "reintroduced content read from writer-owned source bytes (proxy)")
         oracle_stable = (final_chk == expected_oracle) and all(
             cl_row["checksum"] == expected_oracle for cl_row in cycle_log)
         result.add(Verdict.check(
@@ -511,11 +518,10 @@ class S17(Scenario):
             attached_rows == attach_back * rows))
 
         delta = counters().get("_total", {})
-        result.observations["lifecycle_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASBlobPut", "CASBlobDelete", "CASBlobHead", "CASGCDelete", "CASRootCompareSwap")}
+        result.observations["lifecycle_counters"] = _common.counter_values(cl, delta, (
+            "CASBlobPut", "CASBlobDelete", "CASBlobHead", "CASGCDelete", "CASRootCompareSwap"))
         ca_events = _ca_events_since(ctx)
-        result.observations["ref_events"] = {
-            et: _event_total(ca_events, et) for et in ("ref_publish", "ref_drop")}
+        result.observations["ref_events"] = _event_totals(cl, ca_events, ("ref_publish", "ref_drop"))
 
         end = _common.standard_end(ctx, result, [table])
         assertions_mod.assert_fsck_clean(
@@ -617,8 +623,8 @@ class S18(Scenario):
         pool_after_freeze = observe.pool_shape(timeout_s=120)
         result.observations["pool_after_freeze"] = pool_after_freeze.get("_total")
         ca_events_freeze = _ca_events_since(ctx)
-        result.observations["ref_events_after_freeze"] = {
-            et: _event_total(ca_events_freeze, et) for et in ("ref_publish", "ref_drop")}
+        result.observations["ref_events_after_freeze"] = _event_totals(
+            cl, ca_events_freeze, ("ref_publish", "ref_drop"))
 
         ctx.log("S18: dropping the live table; the frozen snapshot must NOT become dangling")
         sql.drop_table_both(cl, table)

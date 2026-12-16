@@ -154,3 +154,65 @@ def test_per_query_counts_of_request_events_exist_only_on_old_servers():
     reason = _common.per_query_absence_reason(
         Cluster(Node(compat.NEW, {})), ["CASBlobPut", "CASBlobBodyPutAvoided", "CASBlobGet"])
     assert reason.startswith("CASBlobPut, CASBlobGet not counted per query")
+
+
+def test_observed_counter_values_say_what_was_not_counted():
+    from scenarios.cards import _common
+
+    cluster = Cluster(Node(compat.NEW, {}))
+    values = _common.counter_values(cluster, {"CASBlobPut": 3}, ("CASBlobPut", "CASBlobDelete",
+                                                                   "CASRootCompareSwap"))
+    assert values["CASBlobPut"] == 3
+    assert values["CASBlobDelete"] == 0
+    assert values["CASRootCompareSwap"].startswith("not counted: CASRootCompareSwap is removed")
+    compat._shapes.clear()
+    old = _common.counter_values(Cluster(Node(compat.OLD, {})), {}, ("CASRootCompareSwap",))
+    assert old == {"CASRootCompareSwap": 0}
+
+
+def test_cas_log_types_without_a_successor_are_named_on_new_servers():
+    from scenarios.cards import _common
+
+    types = ("blob_put", "gc_lease_acquire", "gc_recheck_verdict", "watermark_renew", "ref_publish")
+    assert _common.cas_log_type_absence(Cluster(Node(compat.OLD, {})), types) == {}
+    compat._shapes.clear()
+    absent = _common.cas_log_type_absence(Cluster(Node(compat.NEW, {})), types)
+    assert set(absent) == {"gc_lease_acquire", "gc_recheck_verdict", "watermark_renew", "ref_publish"}
+    assert "BlobSpare" in absent["gc_recheck_verdict"]
+
+
+def test_per_query_profile_events_of_a_new_server_carry_renamed_counters_by_old_name():
+    from scenarios.cards import s41_wide_insert_baseline as s41
+
+    pe = {"CASBlobsReused": 4, "CASRefBatchFlushes": 2}
+    out = s41._with_old_event_names(Cluster(Node(compat.NEW, {})), pe)
+    assert out["CASBlobBodyPutAvoided"] == 4
+    assert out["CASRefBatchFlushes"] == 2
+    assert "CASBlobPut" not in out
+    compat._shapes.clear()
+    assert s41._with_old_event_names(Cluster(Node(compat.OLD, {})), pe) == pe
+
+
+def test_card_bad_event_checks_skip_the_types_a_new_server_cannot_count():
+    from scenarios.cards import _common
+
+    result = ScenarioResult(scenario="S99", title="t", priority="P0", seed=1)
+    _common.skip_uncounted_bad_types(result, {"unmapped_bad": {"exception": "exception is gone"}}, "no bad")
+    assert [(v.name, v.status, v.note) for v in result.verdicts] == [
+        ("no bad: exception", SKIPPED, "exception is gone")]
+    _common.skip_uncounted_bad_types(result, {"unmapped_bad": {}}, "no bad")
+    assert len(result.verdicts) == 1
+
+
+def test_s42_reads_its_counters_by_the_server_name():
+    from scenarios.cards import s42_alloc_faults as s42
+
+    node = Node(compat.NEW, {"system.events": "CASRefSnapshotPublishBackoffs\t5\nCASRefNeedsRecovery\t1"})
+    values = s42._events(node)
+    sql = [q for q in node.queries if "system.events" in q][-1]
+    assert "'CASRefSnapshotPublishBackoffs'" in sql
+    assert "CASRefAppendDefiniteFailure" not in sql
+    assert values["CASRefSnapshotPublishBackoff"] == 5
+    assert values["CASRefNeedsRecovery"] == 1
+    assert values["QueryMemoryLimitExceeded"] == 0
+    assert "CASRefAppendDefiniteFailure" not in values

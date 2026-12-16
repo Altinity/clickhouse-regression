@@ -61,7 +61,9 @@ records it and says so — it does not fail on it.
 import threading
 import time
 
+from soak import compat
 from soak.chaos import Fault, FaultAction, FaultTarget, apply_fault
+from soak.shape import server_shape
 from ..framework import cluster_boot, gc as gc_mod, lifecycle, observe, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
@@ -90,8 +92,15 @@ _POISON_LOG_NEEDLE = "NEEDS RECOVERY at"
 
 def _events(node) -> dict:
     """Absolute values of `_EVENTS_OF_INTEREST` on one node. `system.events` omits zero-valued rows,
-    so a missing key means zero — never "unknown"."""
-    names = "','".join(_EVENTS_OF_INTEREST)
+    so a missing key means zero — never "unknown". A counter the server has no successor for is left
+    out; `armed_delta` then names it as not counted."""
+    try:
+        shape = server_shape(node)
+    except Exception:
+        return {}
+    server_names = {k: found for k in _EVENTS_OF_INTEREST
+                    if isinstance(found := compat.lookup(shape, compat.EVENT, k), str)}
+    names = "','".join(server_names.values())
     try:
         txt = node.query(
             f"SELECT event, value FROM system.events WHERE event IN ('{names}') FORMAT TabSeparated")
@@ -105,7 +114,7 @@ def _events(node) -> dict:
                 out[k] = int(v)
             except ValueError:
                 pass
-    return {k: out.get(k, 0) for k in _EVENTS_OF_INTEREST}
+    return {k: out.get(name, 0) for k, name in server_names.items()}
 
 
 def _cluster_events(cluster) -> dict:
@@ -329,6 +338,8 @@ class S42(Scenario):
         ev_armed = _cluster_events(cl)
         armed_delta = {k: _event_total(ev_armed, k) - _event_total(ev_before, k)
                        for k in _EVENTS_OF_INTEREST}
+        armed_delta.update({k: v for k, v in _common.counter_values(
+            cl, {}, _EVENTS_OF_INTEREST).items() if isinstance(v, str)})
         result.observations["events_delta_armed_window"] = armed_delta
         result.observations["leg_a"] = {
             "acked_blocks": len(acked_blocks), "attempted_blocks": next_block[0],

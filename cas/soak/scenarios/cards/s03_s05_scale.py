@@ -183,12 +183,14 @@ class S03(Scenario):
         # 4/8/9's designed trigger set is freeze/ATTACH/DETACH/MOVE/REPLACE PARTITION-shaped, none of
         # which this card exercises).
         repoints = int(delta.get("CASRefRepoint", 0))
-        result.add(Verdict.check(
-            "CASRefRepoint == 0 on the non-transactional profile",
-            "0 (no standalone write/remove on a committed part in a pure insert/merge/GC workload)",
-            repoints, repoints == 0,
-            "" if repoints == 0 else "unexpected standalone repoint of a committed ref during idle "
-                                     "GC — investigate which op took the repointRef path"))
+        if not _common.skip_if_removed(result, cl, "CASRefRepoint",
+                                       "CASRefRepoint == 0 on the non-transactional profile"):
+            result.add(Verdict.check(
+                "CASRefRepoint == 0 on the non-transactional profile",
+                "0 (no standalone write/remove on a committed part in a pure insert/merge/GC workload)",
+                repoints, repoints == 0,
+                "" if repoints == 0 else "unexpected standalone repoint of a committed ref during idle "
+                                         "GC — investigate which op took the repointRef path"))
 
         # --- memory bounded, not by live-object count ---------------------------------------
         peak = _common.record_peak_memory(result, smp, label="peak MemoryResident during idle GC")
@@ -200,9 +202,9 @@ class S03(Scenario):
                 f"{live_blobs if live_blobs is not None else '?'} blob objects", "pass"))
 
         # --- ref LIST and GET counters (record; bounded by changed/new logs) ----------------
-        list_counters = {k: int(delta.get(k, 0)) for k in (
+        list_counters = _common.counter_values(cl, delta, (
             "CASRefGlobalListPages", "CASRefLogBodyGets", "CASGCGet", "CASGCPut", "CASBlobHead",
-            "CASBlobDelete")}
+            "CASBlobDelete"))
         result.observations["idle_list_get_counters"] = list_counters
         result.add(Verdict(
             "ref LIST/GET driven by changed logs",
@@ -222,9 +224,8 @@ class S03(Scenario):
         gc_mod.gc_drive_round(cl, log_fn=ctx.log)
         idle_round_delta = idle_round_counters().get("_total", {})
         idle_round_cas_gc_get = int(idle_round_delta.get("CASGCGet", 0))
-        result.observations["idle_round_ops_budget"] = {
-            k: int(idle_round_delta.get(k, 0))
-            for k in ("CASGCGet", "CASRefLogBodyGets", "CASRefGlobalListPages")}
+        result.observations["idle_round_ops_budget"] = _common.counter_values(
+            cl, idle_round_delta, ("CASGCGet", "CASRefLogBodyGets", "CASRefGlobalListPages"))
 
         _common.assert_replicas_agree(result, cl, sql.table_checksum_query(table),
                                       name="S03 replica agreement")
@@ -355,9 +356,9 @@ class S04(Scenario):
         result.observations["drain_residual_unreachable"] = residual
 
         delta = counters().get("_total", {})
-        result.observations["drain_counters"] = {k: int(delta.get(k, 0)) for k in (
+        result.observations["drain_counters"] = _common.counter_values(cl, delta, (
             "CASBlobHead", "CASBlobDelete", "CASGCPut", "CASGCDelete", "CASGCGet",
-            "CASBlobList", "CASRefGlobalListPages", "CASRefLogBodyGets", "CASRefRepoint")}
+            "CASBlobList", "CASRefGlobalListPages", "CASRefLogBodyGets", "CASRefRepoint"))
 
         # --- deleted/round, durations, replaced/spared from the GC log --------------------
         gc_all = _gc_log_since(ctx)
@@ -403,12 +404,14 @@ class S04(Scenario):
         # --- CASRefRepoint == 0: this card's drain window is DROP TABLE + forced GC, no
         # FREEZE/ATTACH/DETACH/MOVE/REPLACE PARTITION — see S03's identical check for the rationale.
         repoints = int(delta.get("CASRefRepoint", 0))
-        result.add(Verdict.check(
-            "CASRefRepoint == 0 on the non-transactional profile",
-            "0 (no standalone write/remove on a committed part during a DROP+GC-drain workload)",
-            repoints, repoints == 0,
-            "" if repoints == 0 else "unexpected standalone repoint of a committed ref during "
-                                     "orphan drain — investigate which op took the repointRef path"))
+        if not _common.skip_if_removed(result, cl, "CASRefRepoint",
+                                       "CASRefRepoint == 0 on the non-transactional profile"):
+            result.add(Verdict.check(
+                "CASRefRepoint == 0 on the non-transactional profile",
+                "0 (no standalone write/remove on a committed part during a DROP+GC-drain workload)",
+                repoints, repoints == 0,
+                "" if repoints == 0 else "unexpected standalone repoint of a committed ref during "
+                                         "orphan drain — investigate which op took the repointRef path"))
 
         # one kept table still has queryable data -> replica oracle.
         if keep_tables:
@@ -526,9 +529,9 @@ class S05(Scenario):
         result.observations["per_minute_gc"] = per_minute
 
         delta = counters().get("_total", {})
-        result.observations["sparse_phase_counters"] = {k: int(delta.get(k, 0)) for k in (
+        result.observations["sparse_phase_counters"] = _common.counter_values(cl, delta, (
             "CASRefGlobalListPages", "CASRefLogBodyGets", "CASGCGet", "CASGCPut", "CASBlobList",
-            "CASBlobHead", "CASBlobDelete")}
+            "CASBlobHead", "CASBlobDelete"))
 
         # --- idle tables don't dominate GC CPU / GET counts ---------------------------------
         gc_all = _gc_log_since(ctx)
@@ -548,7 +551,9 @@ class S05(Scenario):
         # (no new logs since its last fold) contributes ~0 body GETs to a round; the O(tables) fanout
         # floor this guards against is what a per-table cursor REGRESSION would cause (every table's
         # already-folded logs re-read every round), not a token-diff/shard-skip mechanism (removed).
-        if durs:
+        if _common.skip_if_removed(result, cl, "CASRefLogBodyGets", "idle tables don't dominate GC GETs"):
+            pass
+        elif durs:
             ok_get = get_per_round < ntables  # not O(tables) body GETs per round
             result.add(Verdict.check(
                 "idle tables don't dominate GC GETs",
@@ -575,12 +580,14 @@ class S05(Scenario):
         # --- CASRefRepoint == 0: sparse INSERT + background merge + GC only, no
         # FREEZE/ATTACH/DETACH/MOVE/REPLACE PARTITION — see S03's identical check for the rationale.
         repoints = int(delta.get("CASRefRepoint", 0))
-        result.add(Verdict.check(
-            "CASRefRepoint == 0 on the non-transactional profile",
-            "0 (no standalone write/remove on a committed part in a pure insert/merge/GC workload)",
-            repoints, repoints == 0,
-            "" if repoints == 0 else "unexpected standalone repoint of a committed ref during "
-                                     "sparse-write GC — investigate which op took the repointRef path"))
+        if not _common.skip_if_removed(result, cl, "CASRefRepoint",
+                                       "CASRefRepoint == 0 on the non-transactional profile"):
+            result.add(Verdict.check(
+                "CASRefRepoint == 0 on the non-transactional profile",
+                "0 (no standalone write/remove on a committed part in a pure insert/merge/GC workload)",
+                repoints, repoints == 0,
+                "" if repoints == 0 else "unexpected standalone repoint of a committed ref during "
+                                         "sparse-write GC — investigate which op took the repointRef path"))
 
         # --- memory does not grow with table count -----------------------------------------
         peak = _common.record_peak_memory(result, smp,

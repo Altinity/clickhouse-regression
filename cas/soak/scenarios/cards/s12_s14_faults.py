@@ -366,8 +366,10 @@ class S13(Scenario):
         def _event_sum(name):
             return sum(int(v.get("by_event_type", {}).get(name, 0)) for v in per_node.values())
 
+        uncounted = _common.cas_log_type_absence(cl, _S13_PRECOMMIT_EVENTS + _S13_GC_EVENTS)
         precommit_events = {e: _event_sum(e) for e in _S13_PRECOMMIT_EVENTS}
-        gc_events = {e: _event_sum(e) for e in _S13_GC_EVENTS}
+        gc_events = {e: f"not counted: {uncounted[e]}" if e in uncounted else _event_sum(e)
+                     for e in _S13_GC_EVENTS}
         result.observations["precommit_events"] = precommit_events
         result.observations["gc_lease_events"] = gc_events
 
@@ -391,8 +393,7 @@ class S13(Scenario):
         result.add(Verdict(
             "GC lease churn recorded",
             "gc_lease_acquire/steal/recheck visible under leader kills",
-            f"acquire={gc_events.get('gc_lease_acquire',0)} steal={gc_events.get('gc_lease_steal',0)} "
-            f"recheck={gc_events.get('gc_recheck_verdict',0)} blob_delete={gc_events.get('blob_delete',0)}",
+            " ".join(f"{e}={v}" for e, v in gc_events.items()),
             "pass"))
 
         # --- replica-agreement oracle (only where data is queryable) ---------------------------
@@ -629,8 +630,8 @@ class S14(Scenario):
 
         # Startup CA counters: CASRootList / CASRootGet should dominate, scaling with metadata.
         delta = counters().get("_total", {})
-        startup_counters = {k: delta.get(k, 0) for k in (
-            "CASRootList", "CASRootGet", "CASRootHead", "CASBlobList", "CASBlobHead", "CASBlobGet")}
+        startup_counters = _common.counter_values(cl, delta, (
+            "CASRootList", "CASRootGet", "CASRootHead", "CASBlobList", "CASBlobHead", "CASBlobGet"))
         result.observations["startup_ca_counters"] = startup_counters
         result.add(Verdict("startup root metadata reads recorded",
                            "CASRootList/CASRootGet scale with table metadata, not blob count",

@@ -191,6 +191,7 @@ class S23(Scenario):
         ca_events = observe.ca_event_counts_all(cl, ctx.extra.get("since_event_time"))
         bad_total = ca_events.get("bad_total", {})
         result.observations["idle_ca_bad_events"] = bad_total
+        _common.skip_uncounted_bad_types(result, ca_events, "no noisy CA exceptions while idle")
         result.add(Verdict.check(
             "no noisy CA exceptions while idle", "no read_missing/exception/... CA-log rows",
             bad_total, not bad_total,
@@ -635,8 +636,8 @@ class S26(Scenario):
         result.observations["s26_churn_counters"] = delta
         # CasRoot* (ref/metadata) vs CasBlob* (content body) — verbatim file churn should drive Root
         # and _files activity, while identical inserts must NOT keep uploading new blob bodies.
-        cas_root = {k: int(delta.get(k, 0)) for k in (
-            "CASRootCompareSwap", "CASRootGet", "CASRootList", "CASRootCompareSwapConflict")}
+        cas_root = _common.counter_values(cl, delta, (
+            "CASRootCompareSwap", "CASRootGet", "CASRootList", "CASRootCompareSwapConflict"))
         cas_blob = {k: int(delta.get(k, 0)) for k in (
             "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASBlobDelete",
             "CASBlobDeduplicationCacheHit")}

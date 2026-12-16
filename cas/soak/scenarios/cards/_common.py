@@ -110,3 +110,33 @@ def per_query_absence_reason(cluster, names):
         return ""
     return (f"{', '.join(missing)} not counted per query on {shape} servers: "
             "cas_requests_total is server-wide")
+
+
+def counter_values(cluster, delta, names):
+    """`{name: delta value}` for observations; a counter the servers do not have maps to a
+    "not counted" text instead of a zero."""
+    out = {}
+    for name in names:
+        reason = removed_event_reason(cluster.nodes()[0], name)
+        out[name] = f"not counted: {reason}" if reason else int(delta.get(name, 0))
+    return out
+
+
+def cas_log_type_absence(cluster, types):
+    """`{type: reason}` for the old `system.cas_log` event types that `observe.ca_event_counts`
+    cannot count on the servers of `cluster`; empty on old servers."""
+    if server_shape(cluster.nodes()[0]) == compat.OLD:
+        return {}
+    counted = {old for (old, outcome) in compat.CAS_LOG_TYPES if outcome is None}
+    return {t: compat.CAS_LOG_UNMAPPED.get(t, f"{t} has no single successor in system.cas_log")
+            for t in types if t not in counted}
+
+
+def skip_uncounted_bad_types(result, ca_events, check_name):
+    """Record a skipped verdict for the bad `system.cas_log` types that `ca_events`
+    (`observe.ca_event_counts_all`) could not count; `check_name` then covers only the rest."""
+    unmapped = ca_events.get("unmapped_bad") or {}
+    if unmapped:
+        result.add(Verdict.skipped(
+            f"{check_name}: {', '.join(sorted(unmapped))}",
+            "; ".join(unmapped[t] for t in sorted(unmapped))))

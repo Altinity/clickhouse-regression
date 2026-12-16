@@ -245,9 +245,8 @@ class S36(Scenario):
                                  moved_partition_ok))
 
         blob_puts = int(to_ca_delta.get("CASBlobPut", 0)) + int(to_ca_delta.get("CASBlobPutDeduplicated", 0))
-        result.observations["to_ca_counters"] = {
-            k: int(to_ca_delta.get(k, 0)) for k in (
-                "CASBlobPut", "CASBlobPutDeduplicated", "CASManifestPut", "CASRootCompareSwap")}
+        result.observations["to_ca_counters"] = _common.counter_values(cl, to_ca_delta, (
+            "CASBlobPut", "CASBlobPutDeduplicated", "CASManifestPut", "CASRootCompareSwap"))
         result.add(Verdict.check(
             "TO-CA move publishes via the normal build path",
             "blobs/manifest/refs written (CASBlobPut/CASBlobPutDeduplicated > 0)",

@@ -322,9 +322,9 @@ class S35(Scenario):
         result.observations["cycle_errors"] = errors[:32]
 
         delta = counters().get("_total", {})
-        result.observations["rotation_counters"] = {k: int(delta.get(k, 0)) for k in (
+        result.observations["rotation_counters"] = _common.counter_values(cl, delta, (
             "CASBlobPut", "CASBlobDelete", "CASRootCompareSwap", "CASRootCompareSwapConflict",
-            "CASGCDelete", "CASGCGet")}
+            "CASGCDelete", "CASGCGet"))
 
         # --- incarnation-monotonicity proxy: no bad CA-log events during the churn loop --------
         # The incarnation invariant cannot be directly queried from SQL alone; we use the CA-log
@@ -335,6 +335,8 @@ class S35(Scenario):
         bad = dict(ca_events.get("bad_total", {}))
         no_bad = not bad
         result.observations["ca_event_counts_rotation"] = ca_events
+        _common.skip_uncounted_bad_types(
+            result, ca_events, "no bad CA-log events during rapid same-name rotation")
         result.add(Verdict.check(
             "no bad CA-log events during rapid same-name rotation",
             "0 read_missing / dangling_access / corrupt_dangle / exception rows",

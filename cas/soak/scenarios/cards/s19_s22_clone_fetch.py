@@ -115,9 +115,8 @@ class S19(Scenario):
         cl.node1.command(f"SYSTEM SYNC REPLICA {src}")
         cl.node1.command(f"SYSTEM SYNC REPLICA {dst}")
         move_delta = counters().get("_total", {})
-        result.observations["move_counters"] = {
-            k: int(move_delta.get(k, 0)) for k in (
-                "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASRootCompareSwap")}
+        result.observations["move_counters"] = _common.counter_values(cl, move_delta, (
+            "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASRootCompareSwap"))
 
         # --- REPLACE PARTITION p FROM src (clone a partition into dst, src still holds it) --------
         replace_key = 1 if nparts > 1 else 0
@@ -126,9 +125,8 @@ class S19(Scenario):
         cl.node1.command(f"ALTER TABLE {dst} REPLACE PARTITION {replace_key} FROM {src}")
         cl.node1.command(f"SYSTEM SYNC REPLICA {dst}")
         replace_delta = counters2().get("_total", {})
-        result.observations["replace_counters"] = {
-            k: int(replace_delta.get(k, 0)) for k in (
-                "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASRootCompareSwap")}
+        result.observations["replace_counters"] = _common.counter_values(cl, replace_delta, (
+            "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASRootCompareSwap"))
 
         pool_after = observe.pool_shape(timeout_s=120)
         result.observations["pool_after_clone"] = pool_after.get("_total")
@@ -172,8 +170,8 @@ class S19(Scenario):
         except Exception as e:  # noqa: BLE001 - we record the code/message for the report
             gate_err = str(e)
         gate_delta = counters3().get("_total", {})
-        result.observations["gated_move_counters"] = {
-            k: int(gate_delta.get(k, 0)) for k in ("CASBlobPut", "CASRootCompareSwap")}
+        result.observations["gated_move_counters"] = _common.counter_values(
+            cl, gate_delta, ("CASBlobPut", "CASRootCompareSwap"))
         if gate_err is not None:
             result.observations["gated_move_error"] = gate_err[:600]
             # Fail-closed proof must be MOVE-ATTRIBUTABLE. `CASBlobPut` during the attempt is: the move
@@ -189,7 +187,8 @@ class S19(Scenario):
                 "gated cross-disk move fails closed",
                 "ALTER ... MOVE PARTITION TO non-CA DISK raises and writes no partial body",
                 f"raised ({gate_err.split('DB::Exception:')[-1].strip()[:60]}); "
-                f"CASBlobPut={blob_put} (CASRootCompareSwap={int(gate_delta.get('CASRootCompareSwap', 0))}, "
+                f"CASBlobPut={blob_put} (CASRootCompareSwap="
+                f"{result.observations['gated_move_counters']['CASRootCompareSwap']}, "
                 f"background-GC-confounded, not gated)",
                 blob_put == 0,
                 "" if blob_put == 0 else
@@ -347,13 +346,11 @@ class S20(Scenario):
         delta = counters()
         follower_delta = delta.get(self.FOLLOWER, {})
         total_delta = delta.get("_total", {})
-        result.observations["follower_fetch_counters"] = {
-            k: int(follower_delta.get(k, 0)) for k in (
-                "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASRootCompareSwap",
-                "CASBlobHead", "CASBlobHeadFirst")}
-        result.observations["total_fetch_counters"] = {
-            k: int(total_delta.get(k, 0)) for k in (
-                "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASRootCompareSwap")}
+        result.observations["follower_fetch_counters"] = _common.counter_values(cl, follower_delta, (
+            "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASRootCompareSwap",
+            "CASBlobHead", "CASBlobHeadFirst"))
+        result.observations["total_fetch_counters"] = _common.counter_values(cl, total_delta, (
+            "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASRootCompareSwap"))
 
         # --- VERDICT: follower does NOT re-upload existing large blob bodies ----------------------
         follower_body_puts = _blob_body_puts(follower_delta)
@@ -373,7 +370,9 @@ class S20(Scenario):
             "the follower re-uploaded large blob bodies on fetch — fetch should relink shared content "
             "(dedup), not duplicate payload per replica; investigate the fetch/relink path"))
         follower_root_cas = int(follower_delta.get("CASRootCompareSwap", 0))
-        if follower_root_cas > 0:
+        if _common.skip_if_removed(result, cl, "CASRootCompareSwap", "follower publishes its own refs"):
+            pass
+        elif follower_root_cas > 0:
             result.add(Verdict("follower publishes its own refs",
                                "follower CASRootCompareSwap > 0 (own refs/sidecars) without body duplication",
                                follower_root_cas, "pass"))
@@ -486,7 +485,7 @@ class S21(Scenario):
         root_head = int(pl_delta.get("CASRootHead", 0))
         result.observations["point_lookup_counters"] = {
             "CASRootGet": root_get, "CASRootHead": root_head,
-            "CASBlobGet": int(pl_delta.get("CASBlobGet", 0)),
+            "CASBlobGet": _common.counter_values(cl, pl_delta, ("CASBlobGet",))["CASBlobGet"],
             "lookups": point_lookups, "elapsed_s": round(pl_s, 2)}
         # Bound: a linear re-decode would be ~point_lookups * (#parts) root GETs. We assert the actual
         # CASRootGet is well below that linear floor (decode cache amortizes repeats).
@@ -516,10 +515,14 @@ class S21(Scenario):
         result.observations["column_subset_blob_get"] = {
             "one_col_CasBlobGet": blob_get_1col, "all_col_CasBlobGet": blob_get_all,
             "ncols": ncols}
+        blob_get_removed = _common.skip_if_removed(result, cl, "CASBlobGet",
+                                                   "column-subset fetches only required blobs")
         # 1-column should fetch roughly 1/ncols of the bodies; assert it is strictly, materially less.
         # If both counts are 0 the table data was fully cached and we cannot compare; declare
         # inconclusive rather than issuing a vacuous pass or a meaningless fail.
-        if blob_get_1col == 0 and blob_get_all == 0:
+        if blob_get_removed:
+            pass
+        elif blob_get_1col == 0 and blob_get_all == 0:
             result.add(Verdict.inconclusive(
                 "column-subset fetches only required blobs",
                 f"1-column CASBlobGet << all-column CASBlobGet (~1/{ncols})",

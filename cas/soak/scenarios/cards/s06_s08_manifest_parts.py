@@ -166,7 +166,8 @@ class S06(Scenario):
         delta = counters().get("_total", {})
         result.observations["s06_counters"] = delta
         result.observations["s06_CasBlobPut"] = delta.get("CASBlobPut", 0)
-        result.observations["s06_CasRootCas"] = delta.get("CASRootCompareSwap", 0)
+        result.observations["s06_CasRootCas"] = _common.counter_values(
+            cl, delta, ("CASRootCompareSwap",))["CASRootCompareSwap"]
         result.observations["s06_CasRootCasConflict"] = delta.get("CASRootCompareSwapConflict", 0)
 
         # Encoded manifest size + inline-entry total, observed from the physical pool (_manifests).
@@ -219,7 +220,8 @@ class S06(Scenario):
             result.note_anomaly("S06 wide-part write failed without a manifest-cap LIMIT_EXCEEDED")
 
         # --- Verdict: column-subset read does not fetch every blob -----------------------
-        if committed:
+        if committed and not _common.skip_if_removed(result, cl, "CASBlobGet",
+                                                     "column-subset avoids full fetch"):
             # Scan a small subset of columns, then all columns; CASBlobGet for the subset must be far
             # below the all-column scan (a Wide part has one blob body per column .bin).
             cl.node1.command("SYSTEM DROP MARK CACHE")
@@ -443,7 +445,8 @@ class S08(Scenario):
         result.observations["s08_create_counters"] = delta
         cas_conflict = delta.get("CASRootCompareSwapConflict", 0)
         cas_total = delta.get("CASRootCompareSwap", 0)
-        result.observations["s08_CasRootCas"] = cas_total
+        result.observations["s08_CasRootCas"] = _common.counter_values(
+            cl, delta, ("CASRootCompareSwap",))["CASRootCompareSwap"]
         result.observations["s08_CasRootCasConflict"] = cas_conflict
         result.observations["s08_CasRootGet"] = delta.get("CASRootGet", 0)
 
@@ -508,7 +511,9 @@ class S08(Scenario):
         # the ref-log-append batching/flat-combining lane (CASRefBatchFlushes/CASRefBatchedMutations)
         # is what keeps the actual underlying CAS attempt rate — and so the conflict rate — bounded
         # even under many concurrent writers to the same table.
-        if cas_total > 0:
+        if _common.skip_if_removed(result, cl, "CASRootCompareSwap", "CAS contention bounded"):
+            pass
+        elif cas_total > 0:
             ratio = cas_conflict / cas_total
             result.observations["s08_cas_conflict_ratio"] = round(ratio, 4)
             result.add(Verdict.check(
