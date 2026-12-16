@@ -49,6 +49,7 @@ from testflows.core import *
 from testflows.asserts import error
 
 from helpers.common import getuid
+from cas.tests.steps.compat import CAS_STATE_TABLES, server_shape
 
 CLUSTER = "replicated_cluster_secure"
 REF = "tmp_replace_from_1_1_1_0"
@@ -187,8 +188,7 @@ def dump_cas_state(self, dst, src, when):
                 "ln_log",
                 "ln_mounts",
                 "ln_events",
-                "cas_log",
-                "cas_mounts",
+                *CAS_STATE_TABLES[server_shape(node)],
             ):
                 dump(
                     node=node,
