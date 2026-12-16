@@ -53,6 +53,17 @@ SYSTEM_TABLE = "system table"
 # for every value.
 RequestCells = namedtuple("RequestCells", "objects requests outcomes")
 
+# New servers count a delete of a ``gc/`` key in the ``gc_state`` or
+# ``server_root`` cells, or under ``other`` when its batch mixes objects. So 0
+# in these cells proves that no ``gc/`` key was deleted; a positive sum proves
+# nothing. ``suite_event_values`` gives the sum under this key.
+GC_DELETES_AT_MOST = "CASGCDelete upper bound"
+GC_DELETE_CELLS = RequestCells(
+    ("gc_state", "server_root", "other"),
+    ("delete", "delete_batch"),
+    ("ok", "exists", "conflict", "miss", "error"),
+)
+
 # The value a check reads from a column of the ``SYSTEM CAS GC RUN`` rows instead.
 FromGcRunColumn = namedtuple("FromGcRunColumn", "column")
 
@@ -1087,6 +1098,7 @@ def suite_event_values(shape, events, cells):
             values[item.suite_name] = request_cells_sum(cells, item.new)
         elif isinstance(item.new, str) and item.new in events:
             values[item.suite_name] = events[item.new]
+    values[GC_DELETES_AT_MOST] = request_cells_sum(cells, GC_DELETE_CELLS)
     return values
 
 

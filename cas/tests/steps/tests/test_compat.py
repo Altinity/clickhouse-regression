@@ -334,6 +334,18 @@ class RequestCells(unittest.TestCase):
     def test_suite_values_of_an_old_server_are_its_events(self):
         self.assertEqual(compat.suite_event_values(OLD, {"CASBlobPut": 1}, {}), {})
 
+    def test_gc_deletes_are_bounded_by_the_gc_and_mixed_delete_cells(self):
+        # A batch of keys of more than one object is counted under other.
+        cells = {
+            ("gc_state", "delete", "ok"): 1,
+            ("server_root", "delete_batch", "ok"): 2,
+            ("other", "delete_batch", "error"): 4,
+            ("blob", "delete_batch", "ok"): 100,
+            ("gc_state", "get", "ok"): 100,
+        }
+        values = compat.suite_event_values(NEW, {}, cells)
+        self.assertEqual(values[compat.GC_DELETES_AT_MOST], 7)
+
 
 class GcLog(unittest.TestCase):
     def test_old_columns_are_selected_unchanged(self):

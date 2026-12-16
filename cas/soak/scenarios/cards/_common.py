@@ -122,15 +122,18 @@ def counter_values(cluster, delta, names):
     for name in names:
         reason = removed_event_reason(cluster.nodes()[0], name)
         out[name] = f"not counted: {reason}" if reason else int(delta.get(name, 0))
+        if reason and name == "CASGCDelete":
+            out[compat.GC_DELETES_AT_MOST] = int(delta.get(compat.GC_DELETES_AT_MOST, 0))
     return out
 
 
 def idle_round(values):
-    """True when the counted ones of `CASGCDelete` and `CASRootGet` in `values` (from
-    `counter_values`) are zero. New servers do not count `CASGCDelete`, so there the round is idle
-    by `CASRootGet` alone."""
-    counted = [values[k] for k in ("CASGCDelete", "CASRootGet") if isinstance(values[k], int)]
-    return bool(counted) and all(v == 0 for v in counted)
+    """True when `CASGCDelete` and `CASRootGet` in `values` (from `counter_values`) are zero.
+    New servers do not count `CASGCDelete`; there its upper bound must be zero."""
+    deletes = values["CASGCDelete"]
+    if not isinstance(deletes, int):
+        deletes = values.get(compat.GC_DELETES_AT_MOST)
+    return deletes == 0 and values["CASRootGet"] == 0
 
 
 def cas_log_type_absence(cluster, types):

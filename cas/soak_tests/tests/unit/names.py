@@ -64,6 +64,19 @@ def counters_not_counted_on_new_servers(self):
 
 
 @TestScenario
+@Name("a new server round that deleted gc keys is not idle")
+def new_server_round_that_deleted_gc_keys_is_not_idle(self):
+    fresh_shapes()
+    cluster = FakeCluster(FakeHttpNode("new1", compat.NEW, []))
+    names = ("CASRootList", "CASRootGet", "CASGCGet", "CASGCDelete")
+    last = C.counter_values(cluster, {compat.GC_DELETES_AT_MOST: 3}, names)
+    assert last[compat.GC_DELETES_AT_MOST] == 3, error(last)
+    assert not C.idle_round(last), error(last)
+    assert C.idle_round(C.counter_values(cluster, {}, names)), error()
+    assert not C.idle_round({"CASGCDelete": "not counted: x", "CASRootGet": 0}), error()
+
+
+@TestScenario
 @Name("S13 cas_log sums say what was not read")
 def s13_cas_log_sums_say_what_was_not_read(self):
     from cas.soak_tests.cards import s13

@@ -216,8 +216,29 @@ def test_an_idle_round_needs_its_counted_counters_at_zero():
 
     assert _common.idle_round({"CASGCDelete": 0, "CASRootGet": 0})
     assert not _common.idle_round({"CASGCDelete": 1, "CASRootGet": 0})
-    assert _common.idle_round({"CASGCDelete": "not counted: x", "CASRootGet": 0})
+    assert not _common.idle_round({"CASGCDelete": "not counted: x", "CASRootGet": 0})
     assert not _common.idle_round({"CASGCDelete": "not counted: x", "CASRootGet": 2})
+    bound = compat.GC_DELETES_AT_MOST
+    assert _common.idle_round({"CASGCDelete": "not counted: x", bound: 0, "CASRootGet": 0})
+    assert not _common.idle_round({"CASGCDelete": "not counted: x", bound: 1, "CASRootGet": 0})
+    assert not _common.idle_round({"CASGCDelete": "not read: x", "CASRootGet": "not read: x"})
+
+
+def test_a_new_server_round_that_deleted_gc_keys_is_not_idle():
+    from scenarios.cards import _common
+
+    cells = {("gc_state", "delete", "ok"): 2, ("blob", "delete", "ok"): 5}
+    values = compat.suite_event_values(compat.NEW, {}, cells)
+    assert values[compat.GC_DELETES_AT_MOST] == 2
+    cluster = Cluster(Node(compat.NEW, {}))
+    last = _common.counter_values(cluster, {compat.GC_DELETES_AT_MOST: 2, "CASRootList": 1},
+                                  ("CASRootList", "CASRootGet", "CASGCGet", "CASGCDelete"))
+    assert last[compat.GC_DELETES_AT_MOST] == 2
+    assert not _common.idle_round(last)
+    compat._shapes.clear()
+    last = _common.counter_values(cluster, {"CASRootList": 1},
+                                  ("CASRootList", "CASRootGet", "CASGCGet", "CASGCDelete"))
+    assert _common.idle_round(last)
 
 
 def test_cas_log_types_without_a_successor_are_named_on_new_servers():
