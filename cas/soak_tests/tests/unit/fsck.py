@@ -251,15 +251,23 @@ def parse_dryrun_refuses_untrusted_output(self):
 @TestScenario
 @Name("parse dryrun of a new server")
 def parse_dryrun_new_server(self):
+    # The golden of CASDryRunOutput.RefusedShardLineCarriesStatusReasonCodeAndDetail
+    # in src/Disks/tests/gtest_cas_command_output.cpp.
     out = (
+        "blobs_previewed=4\n"
         "is_snapshot_adopted=1\n"
-        "blobs_previewed=1\n"
-        "gc_shard=0 blobs_previewed=1 status=Ok reason_code=\n"
-        "condemned\tpool/blobs/ab/abcd\t100\n"
+        "gc_shard=0 blobs_previewed=3 status=Ok reason_code=None\n"
+        "gc_shard=1 status=Failed reason_code=GCRunCorrupted detail=CAS GC shard 1 (run key): a row is out of order\n"
+        "gc_shard=2 blobs_previewed=1 status=Ok reason_code=None\n"
+        "Unreachable\tblobs/aa\t40\n"
+        "Standing\tblob-intents/bb\t24\n"
+        "Pending\tblobs/cc\t50\n"
+        "Candidate\tblobs/dd\t60\n"
     )
     r = parse_dryrun(out)
-    assert r["count"] == 1, error()
-    assert [e["key"] for e in r["entries"]] == ["pool/blobs/ab/abcd"], error()
+    assert r["count"] == 4, error()
+    assert [e["key"] for e in r["entries"]] == ["blobs/aa", "blob-intents/bb", "blobs/cc", "blobs/dd"], error()
+    assert [e["reason"] for e in r["entries"]] == ["Unreachable", "Standing", "Pending", "Candidate"], error()
 
 
 @TestFeature

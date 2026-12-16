@@ -1,0 +1,25 @@
+{
+  "source": "src/Common/CurrentMetrics.cpp at OLD ce48c5289fb5 and NEW 8ef1dc217872",
+  "old": [
+    "CASBlobUploadPoolThreads",
+    "CASBlobUploadPoolThreadsActive",
+    "CASBlobUploadPoolThreadsScheduled",
+    "CASHotKeyCacheBytes",
+    "CASHotKeyCacheEntries",
+    "CASManifestDecodeCacheBytes",
+    "CASManifestDecodeCacheEntries",
+    "CASPartFolderCacheBytes",
+    "CASPartFolderCacheEntries"
+  ],
+  "new": [
+    "CASBlobUploadPoolThreads",
+    "CASBlobUploadPoolThreadsActive",
+    "CASBlobUploadPoolThreadsScheduled",
+    "CASHotKeyCacheBytes",
+    "CASHotKeyCacheEntries",
+    "CASManifestDecodeCacheBytes",
+    "CASManifestDecodeCacheEntries",
+    "CASPartFolderCacheBytes",
+    "CASPartFolderCacheEntries"
+  ]
+}

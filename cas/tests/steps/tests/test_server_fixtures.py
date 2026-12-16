@@ -86,27 +86,44 @@ class ReasonFixtures(unittest.TestCase):
 
 class ProfileEventFixtures(unittest.TestCase):
     events = fixture("profile_events")
+    metrics = fixture("current_metrics")
 
     def test_registry_is_the_server_list(self):
         for shape, key in ((compat.OLD, "old"), (compat.NEW, "new")):
             self.assertEqual(sorted(compat.PROFILE_EVENTS[shape]), self.events[key], shape)
 
+    UNIT_TEST_DIRS = (
+        "cas/tests/steps/tests/",
+        "cas/soak/tests/",
+        "cas/soak/scenarios/tests/",
+        "cas/soak_tests/tests/",
+    )
+
     def test_counters_the_suites_read_exist_or_have_a_row(self):
-        # A CAS counter name that no build has and no row covers is read as zero.
-        root = os.path.join(FIXTURES, "..", "..", "..", "..", "..")
+        # A CAS counter that one build lacks and no row covers is read as zero there.
+        root = os.path.abspath(os.path.join(FIXTURES, "..", "..", "..", "..", ".."))
         files = subprocess.run(
-            ["git", "-C", root, "ls-files", "cas/soak_tests", "cas/soak/scenarios", "cas/soak/soak",
-             "cas/tests"],
+            ["git", "-C", root, "ls-files", "--full-name", "cas/soak_tests", "cas/soak/scenarios",
+             "cas/soak/soak", "cas/soak/scripts", "cas/tests"],
             check=True, capture_output=True, text=True,
         ).stdout.split()
+        self.assertIn("cas/tests/steps/metrics.py", files)
         rows = {n.suite_name for n in compat.NAMES if n.kind == compat.EVENT}
+        on_both = {
+            name
+            for registry in (self.events, self.metrics)
+            for name in registry["old"]
+            if name in registry["new"]
+        }
         unknown = {}
         for path in files:
-            if not path.endswith(".py") or "/tests/" in path or path.endswith("compat.py"):
+            if not path.endswith(".py") or path.startswith(self.UNIT_TEST_DIRS):
+                continue
+            if path.endswith("compat.py"):
                 continue
             with open(os.path.join(root, path)) as f:
                 for name in re.findall(r"[\"'](CAS[A-Z][A-Za-z0-9]+)[\"']", f.read()):
-                    if name not in self.events["old"] and name not in rows:
+                    if name not in rows and name not in on_both:
                         unknown.setdefault(name, set()).add(path)
         self.assertEqual(unknown, {})
 
