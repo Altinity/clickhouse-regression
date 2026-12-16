@@ -12,12 +12,13 @@ OLD = "old"
 NEW = "new"
 SHAPES = (OLD, NEW)
 
-# Markers of each shape, from separate changes of the series, so a build with only
-# part of the series matches neither shape. On new servers: ``system.cas_disks``,
-# the ``phases_in_round`` column, the ``LowCardinality`` status column of the last
-# renames, and the event of the ``cas-fsck`` rework. A check that reads a surface
-# with no marker here (for example the ``cas-fsck`` keys) relies on these changes
-# having landed together.
+# A server has a shape when the items ``SHAPE_PROBE`` finds are exactly that
+# shape's markers. The probe also asks for two events that only builds inside the
+# rename series have, so those builds match neither shape. A build inside the
+# series that has neither event, and has every new marker, is read as new; the
+# ``too_few_changes_rounds`` column comes from the last renames. A check that
+# reads a surface with no marker here, such as the ``cas-fsck`` keys, relies on
+# the series having landed whole.
 SHAPE_MARKERS = {
     OLD: frozenset({"table:cas_mounts", "event:CASEventDroppedContextExpired"}),
     NEW: frozenset(
@@ -25,6 +26,7 @@ SHAPE_MARKERS = {
             "table:cas_disks",
             "column:cas_gc.phases_in_round",
             "column:cas_gc.last_round_status:LowCardinality(Nullable(String))",
+            "column:cas_gc.too_few_changes_rounds",
             "event:CASFsckRunsFailed",
         }
     ),
@@ -34,11 +36,12 @@ SHAPE_PROBE = (
     "SELECT concat('table:', name) FROM system.tables "
     "WHERE database = 'system' AND name IN ('cas_mounts', 'cas_disks') "
     "UNION ALL SELECT concat('event:', event) FROM system.events "
-    "WHERE event IN ('CASEventDroppedContextExpired', 'CASFsckRunsFailed') "
+    "WHERE event IN ('CASEventDroppedContextExpired', 'CASFsckRunsFailed', "
+    "'CASLogRowsDroppedLogNotReady', 'CASGcLogRowsDroppedLogNotReady') "
     "UNION ALL SELECT concat('column:', table, '.', name, "
     "if(name = 'last_round_status', concat(':', type), '')) FROM system.columns "
     "WHERE database = 'system' AND table = 'cas_gc' "
-    "AND name IN ('phases_in_round', 'last_round_status')"
+    "AND name IN ('phases_in_round', 'last_round_status', 'too_few_changes_rounds')"
 )
 
 # Kinds of items in ``NAMES``.
@@ -1281,3 +1284,29 @@ def gc_phase_metric_key(shape, phase, key):
     if shape == OLD:
         return key
     return GC_PHASE_METRICS.get((phase, key), key)
+
+
+def main(argv=None):
+    """Shape probe for shell scripts: ``probe`` prints the query, ``shape`` reads its
+    answer on stdin and prints ``old`` or ``new``, or fails naming what it found."""
+    import sys
+
+    command = (sys.argv[1:] if argv is None else argv) or [""]
+    if command == ["probe"]:
+        # system.events leaves out counters at zero unless asked.
+        print(SHAPE_PROBE + " SETTINGS system_events_show_zero_values = 1")
+        return 0
+    if command == ["shape"]:
+        markers = [line.strip() for line in sys.stdin if line.strip()]
+        try:
+            print(shape_from_markers(markers))
+        except AssertionError as e:
+            print(f"cannot tell the CAS server shape: {e}", file=sys.stderr)
+            return 1
+        return 0
+    print("usage: compat.py probe | shape", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

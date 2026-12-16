@@ -37,6 +37,7 @@ NEW_PROBE_ANSWER = (
     "event:CASFsckRunsFailed\n"
     "column:cas_gc.phases_in_round\n"
     "column:cas_gc.last_round_status:LowCardinality(Nullable(String))\n"
+    "column:cas_gc.too_few_changes_rounds\n"
 )
 
 
@@ -77,6 +78,7 @@ class ShapeProbe(unittest.TestCase):
             "table:cas_disks",
             "column:cas_gc.phases_in_round",
             "column:cas_gc.last_round_status:LowCardinality(Nullable(String))",
+            "column:cas_gc.too_few_changes_rounds",
         },
         "77f3fda44ee6": {
             "table:cas_disks",
@@ -89,6 +91,15 @@ class ShapeProbe(unittest.TestCase):
         for build, markers in self.INTERMEDIATE_BUILDS.items():
             with self.assertRaisesRegex(AssertionError, "found .*cas_gc.phases_in_round", msg=build):
                 compat.shape_from_markers(markers)
+
+    def test_early_build_with_the_log_drop_events_fails(self):
+        # 2dbd1f1a22f9: still system.cas_mounts, with the two log-not-ready events.
+        markers = set(compat.SHAPE_MARKERS[OLD]) | {
+            "event:CASLogRowsDroppedLogNotReady",
+            "event:CASGcLogRowsDroppedLogNotReady",
+        }
+        with self.assertRaisesRegex(AssertionError, "CASLogRowsDroppedLogNotReady"):
+            compat.shape_from_markers(markers)
 
     def test_extra_marker_fails(self):
         markers = set(compat.SHAPE_MARKERS[NEW]) | {"table:cas_mounts"}
@@ -575,6 +586,46 @@ class FsckSummary(unittest.TestCase):
         self.assertIs(compat.fsck_zero_check(clean, ("dangling", "unaccounted")), True)
         self.assertIs(compat.fsck_zero_check({"dangling": "2"}, ("dangling", "unaccounted")), False)
 
+
+
+class ShapeCommand(unittest.TestCase):
+    def run_main(self, argv, stdin=""):
+        import contextlib
+        import io
+        from unittest import mock
+
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch("sys.stdin", io.StringIO(stdin)), contextlib.redirect_stdout(
+            out
+        ), contextlib.redirect_stderr(err):
+            code = compat.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_probe_carries_the_setting_that_lists_zero_events(self):
+        code, out, _ = self.run_main(["probe"])
+        self.assertEqual(code, 0)
+        self.assertEqual(out, compat.SHAPE_PROBE + " SETTINGS system_events_show_zero_values = 1\n")
+
+    def test_shape_of_the_probe_answer(self):
+        for shape in compat.SHAPES:
+            answer = "\n".join(sorted(compat.SHAPE_MARKERS[shape])) + "\n"
+            self.assertEqual(self.run_main(["shape"], answer)[:2], (0, shape + "\n"))
+        code, out, err = self.run_main(["shape"], "table:cas_disks\n")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("matches no CAS name shape", err)
+
+    def test_build_inside_the_series_matches_neither_shape(self):
+        for event in ("CASLogRowsDroppedLogNotReady", "CASGcLogRowsDroppedLogNotReady"):
+            self.assertIn(event, compat.SHAPE_PROBE)
+            for shape in compat.SHAPES:
+                with self.assertRaises(AssertionError):
+                    compat.shape_from_markers(compat.SHAPE_MARKERS[shape] | {f"event:{event}"})
+
+    def test_new_markers_include_the_last_renamed_column(self):
+        self.assertIn("column:cas_gc.too_few_changes_rounds", compat.SHAPE_MARKERS[NEW])
+        for markers in compat.SHAPE_MARKERS.values():
+            for marker in markers:
+                self.assertIn(marker.split(":")[1].split(".")[-1], compat.SHAPE_PROBE, marker)
 
 if __name__ == "__main__":
     unittest.main()

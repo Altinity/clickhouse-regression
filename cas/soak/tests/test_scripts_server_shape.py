@@ -64,30 +64,39 @@ def test_s44_window_rows_of_a_new_server():
     assert rows[0]["phase"] == "fold_ref_intake"
 
 
-def _shape_of(answer, status=0):
+def _shape_of(answer, status=0, sent=None):
     """Run `cas_server_shape` of `scripts/cas_server_shape.sh` against a query function that
-    prints `answer` and exits with `status`."""
+    prints `answer` and exits with `status`; the query it got goes to the file `sent`."""
     import shlex
     import subprocess
 
+    record = f"printf '%s' \"$1\" > {shlex.quote(str(sent))}; " if sent else ""
     script = (
         f"source {_SCRIPTS / 'cas_server_shape.sh'}\n"
-        f"Q() {{ printf '%s' {shlex.quote(answer)}; return {status}; }}\n"
+        f"Q() {{ {record}printf '%s' {shlex.quote(answer)}; return {status}; }}\n"
         "cas_server_shape Q\n"
     )
     return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
 
 
-def test_shell_shape_probe_names_one_shape():
-    assert _shape_of("cas_disks\n").stdout == "new\n"
-    assert _shape_of("cas_mounts\n").stdout == "old\n"
+def _markers(shape, *extra):
+    return "\n".join(sorted(compat.SHAPE_MARKERS[shape]) + list(extra)) + "\n"
+
+
+def test_shell_shape_probe_names_one_shape(tmp_path):
+    sent = tmp_path / "sent"
+    assert _shape_of(_markers(compat.NEW), sent=sent).stdout == "new\n"
+    assert sent.read_text() == compat.SHAPE_PROBE + " SETTINGS system_events_show_zero_values = 1"
+    assert _shape_of(_markers(compat.OLD)).stdout == "old\n"
 
 
 def test_shell_shape_probe_refuses_what_it_cannot_tell():
-    for answer, status in (("", 0), ("cas_disks\ncas_mounts\n", 0), ("cas_disks\n", 7)):
+    inside_the_series = _markers(compat.OLD, "event:CASLogRowsDroppedLogNotReady")
+    for answer, status in (("", 0), ("table:cas_disks\n", 0), (inside_the_series, 0),
+                           (_markers(compat.NEW), 7)):
         p = _shape_of(answer, status)
         assert p.returncode != 0 and p.stdout == "", (answer, status, p.stdout)
-    assert "cas_disks cas_mounts" in _shape_of("cas_disks\ncas_mounts\n").stderr
+    assert "CASLogRowsDroppedLogNotReady" in _shape_of(inside_the_series).stderr
 
 
 def test_relink_smoke_reads_blob_puts_without_defaults():

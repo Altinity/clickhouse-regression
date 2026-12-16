@@ -13,7 +13,8 @@ MARKERS = {
     compat.OLD: "table:cas_mounts\nevent:CASEventDroppedContextExpired",
     compat.NEW: (
         "table:cas_disks\nevent:CASFsckRunsFailed\ncolumn:cas_gc.phases_in_round\n"
-        "column:cas_gc.last_round_status:LowCardinality(Nullable(String))"
+        "column:cas_gc.last_round_status:LowCardinality(Nullable(String))\n"
+        "column:cas_gc.too_few_changes_rounds"
     ),
 }
 
