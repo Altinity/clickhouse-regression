@@ -100,6 +100,40 @@ GC p95 duration                < 30s at 1M live objects         18s            p
 fsck dangling                  0                                0              pass
 ```
 
+### Names on servers with `system.cas_disks`
+
+Newer servers renamed or removed several CAS counters. The suite keeps the old names and reads each
+one from its successor (`cas/soak/soak/compat.py`). A check of a counter that is not counted is skipped
+with the reason.
+
+| Old name | On servers with `system.cas_disks` |
+|---|---|
+| `CASBlobPut` | `cas_requests_total` cells object blob, request put, outcome ok |
+| `CASBlobPutDeduplicated` | `cas_requests_total` cells object blob, request put, outcome exists |
+| `CASBlobHead` | `cas_requests_total` cells object blob, request head, outcome ok |
+| `CASBlobHeadMiss` | `cas_requests_total` cells object blob, request head, outcome miss |
+| `CASBlobBodyPutAvoided` | `CASBlobsReused`; CASBlobsReused also counts blobs adopted by trust in a manifest |
+| `CASBlobDelete` | `cas_requests_total` cells object blob, request delete or delete_batch, outcome ok or miss or conflict; the delete cells count a batch request once, where the old counter counted each key |
+| `CASBlobList` | `cas_requests_total` cells object blob, request list, outcome ok |
+| `CASBlobGet` | not counted: blob data is read by the object-storage disk, not through the CAS backend, so no server read counted in it |
+| `CASRootGet` | `cas_requests_total` cells object ref, request get, outcome ok or miss; the get cells also count streamed reads |
+| `CASRootHead` | `cas_requests_total` cells object ref, request head, outcome ok |
+| `CASRootCompareSwap` | not counted: no caller passed the operation, so it never counted |
+| `CASRootCompareSwapConflict` | `cas_requests_total` cells object ref, request compare_and_swap, outcome conflict |
+| `CASRootList` | `cas_requests_total` cells object ref, request list, outcome ok |
+| `CASGCGet` | `cas_requests_total` cells object gc_state or server_root, request get, outcome ok or miss; the get cells also count streamed reads |
+| `CASGCHead` | `cas_requests_total` cells object gc_state or server_root, request head, outcome ok |
+| `CASGCCompareSwapConflict` | `cas_requests_total` cells object gc_state or server_root, request compare_and_swap, outcome conflict |
+| `CASGCDelete` | `cas_requests_total` cells object gc_state or server_root, request delete or delete_batch, outcome ok or miss or conflict; the delete cells count a batch request once, where the old counter counted each key |
+| `CASGCList` | `cas_requests_total` cells object gc_state or server_root, request list, outcome ok |
+| `CASGCPut` | `cas_requests_total` cells object gc_state or server_root, request put, outcome ok |
+| `CASRefGlobalListPages` | not counted: its pages are part of the ref list cell |
+| `CASRefLogBodyGets` | not counted: the ReadRefChanges phase row of system.cas_gc_log counts it as ref_log_reads_used |
+| `CASRefAppendDefiniteFailure` | not counted: the error cells of cas_requests_total also count transport failures |
+
+`system.cas_gc_log` columns and `system.cas_log` event types are read the same way:
+`GC_LOG_COLUMNS` and `CAS_LOG_TYPES` in `cas/soak/soak/compat.py`.
+
 ## Code-review surprise checklist
 
 These are concrete "we may not have thought about this" risks visible from the current implementation.
