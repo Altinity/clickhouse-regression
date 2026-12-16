@@ -158,7 +158,7 @@ def same_as_table_shares_blobs(self):
         note(
             f"after insert: unique blob bytes={insert_blob_bytes}, "
             f"payload-sized blobs={insert_payload_blobs}, "
-            f"bytes_on_disk={logical_before}, CASBlobPut={insert_puts}"
+            f"bytes_on_disk={logical_before}, blob uploads={insert_puts}"
         )
         assert insert_payload_blobs == 1, error(
             f"expected the insert to publish exactly one payload-sized blob in "
@@ -192,7 +192,7 @@ def same_as_table_shares_blobs(self):
             f"after identity projection: unique blob bytes added={added_blob_bytes}, "
             f"payload-sized blobs={payload_blobs}, "
             f"bytes_on_disk {logical_before} -> {logical_after}, "
-            f"CASBlobPut={puts}, avoided/deduped={avoided}, delta={proj_delta}"
+            f"blob uploads={puts}, avoided/deduped={avoided}, delta={proj_delta}"
         )
         assert payload_blobs == insert_payload_blobs, error(
             f"identity projection left {payload_blobs} payload-sized blobs in the "
@@ -200,7 +200,7 @@ def same_as_table_shares_blobs(self):
             f"{added_blob_bytes} unique blob bytes; a projection over the same rows "
             f"in the same order writes the same column bytes, so CAS should reuse "
             f"the parent blob instead of storing a second copy. "
-            f"CASBlobPut={puts}, avoided/deduped={avoided}, delta={proj_delta}"
+            f"blob uploads={puts}, avoided/deduped={avoided}, delta={proj_delta}"
         )
 
 
@@ -257,7 +257,7 @@ def different_order_is_second_copy(self):
         note(
             f"after reordered projection: unique blob bytes added={added_blob_bytes}, "
             f"payload-sized blobs {insert_payload_blobs} -> {payload_blobs}, "
-            f"CASBlobPut={puts}, avoided/deduped={avoided}, delta={proj_delta}"
+            f"blob uploads={puts}, avoided/deduped={avoided}, delta={proj_delta}"
         )
         assert payload_blobs > insert_payload_blobs, error(
             f"reordered projection left {payload_blobs} payload-sized blobs in the "
@@ -265,7 +265,7 @@ def different_order_is_second_copy(self):
             f"{added_blob_bytes} unique blob bytes; a different row order must "
             f"produce different column bytes and therefore a second physical copy, "
             f"so this scenario is no longer a control for the identity case. "
-            f"CASBlobPut={puts}, avoided/deduped={avoided}, delta={proj_delta}"
+            f"blob uploads={puts}, avoided/deduped={avoided}, delta={proj_delta}"
         )
 
 
