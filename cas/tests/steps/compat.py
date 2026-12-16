@@ -54,8 +54,11 @@ RequestCells = namedtuple("RequestCells", "objects requests outcomes")
 # The value a check reads from a column of the ``SYSTEM CAS GC RUN`` rows instead.
 FromGcRunColumn = namedtuple("FromGcRunColumn", "column")
 
+# The number of ``SYSTEM CAS GC RUN`` rows whose ``status`` is one of ``statuses``.
+FromGcRunStatus = namedtuple("FromGcRunStatus", "statuses")
+
 # ``old`` and ``new``: the name on that shape, a ``RequestCells``, a
-# ``FromGcRunColumn``, or None when the server has no such item. ``reason`` says
+# ``FromGcRunColumn``, a ``FromGcRunStatus``, or None when the server has no such item. ``reason`` says
 # why a missing item is missing and is the skip reason of a check that needs it.
 # For an item that exists, ``reason`` says how the new source counts
 # differently, and goes into the message of a check that reads it.
@@ -265,9 +268,9 @@ NAMES = _REQUEST_NAMES + (
         EVENT,
         "CASGCRefWalkPlansBuilt",
         "CASGCRefWalkPlansBuilt",
-        None,
-        "CASGCRefWalkPlansBuilt is removed: it equals the PlanFold rows of "
-        "system.cas_gc_log, which this suite does not enable",
+        FromGcRunStatus(("Ok", "TooFewChanges")),
+        "a GC round builds its plan before it decides to defer, so each Ok or "
+        "TooFewChanges round built one; scheduled rounds are not in the count",
     ),
     Name(
         EVENT,
@@ -468,6 +471,7 @@ CAS_LOG_TYPES = {
         CasLogRow("BlobDelete", "Ok", None),
         CasLogRow("BlobDelete", "Conflict", None),
     ),
+    ("ref_drop", None): (CasLogRow("RefDrop", "Ok", ""),),
     ("precommit", None): (CasLogRow("PrecommitAdd", None, None),),
     ("precommit_removed", None): (
         CasLogRow("PrecommitRemove", "Ok", ""),
@@ -497,6 +501,7 @@ CAS_LOG_UNMAPPED = {
     "corrupt_dangle": "corrupt_dangle has no successor and no build wrote it",
     "snap_journal_incoherent": "snap_journal_incoherent has no successor and no build wrote it",
     "exception": "exception has no successor and no build wrote it",
+    "ref_publish": "ref_publish has no successor and no build wrote it",
 }
 
 # ``clickhouse disks cas-fsck`` summary keys of old servers and the new keys
@@ -894,7 +899,7 @@ def forget_server_shape(node):
 
 def lookup(shape, kind, suite_name):
     """Return what ``suite_name`` is on ``shape``: a name, ``RequestCells``,
-    ``FromGcRunColumn``, or None. A name without a row is the same on both shapes."""
+    ``FromGcRunColumn``, ``FromGcRunStatus``, or None. A name without a row is the same on both shapes."""
     assert shape in SHAPES, f"unknown CAS name shape {shape!r}"
     item = NAMES_BY_KEY.get((kind, suite_name))
     if item is None:

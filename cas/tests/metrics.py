@@ -155,7 +155,7 @@ def check_cas_metrics(self):
         gc_reports = collect_garbage(disk=disk, nodes=[node], rounds=3)
 
     with Then("CASGCRefWalkPlansBuilt increased"):
-        check_event_grew(node, "CASGCRefWalkPlansBuilt", before_walks)
+        check_event_grew(node, "CASGCRefWalkPlansBuilt", before_walks, gc_reports=gc_reports)
     with And("CASGCRetiredCondemned increased"):
         check_event_grew(
             node, "CASGCRetiredCondemned", before_condemned, gc_reports=gc_reports

@@ -229,6 +229,11 @@ def test_cas_log_types_without_a_successor_are_named_on_new_servers():
     absent = _common.cas_log_type_absence(Cluster(Node(compat.NEW, {})), types)
     assert set(absent) == {"gc_lease_acquire", "gc_recheck_verdict", "watermark_renew", "ref_publish"}
     assert "BlobSpare" in absent["gc_recheck_verdict"]
+    assert absent["ref_publish"] == "ref_publish has no successor and no build wrote it"
+
+
+def test_ref_drop_is_counted_on_new_servers():
+    assert compat.cas_log_counts(compat.NEW, "RefDrop\tOk\t\t3\n")["ref_drop"] == 3
 
 
 def test_per_query_profile_events_of_a_new_server_carry_renamed_counters_by_old_name():

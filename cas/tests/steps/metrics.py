@@ -102,7 +102,7 @@ def cas_event(node, name):
 def cas_event_if_counted(node, name):
     """Return ``cas_event`` for ``name``, or None when ``node`` has no counter for it."""
     found = compat.lookup(server_shape(node), EVENT, name)
-    if found is None or isinstance(found, compat.FromGcRunColumn):
+    if found is None or isinstance(found, (compat.FromGcRunColumn, compat.FromGcRunStatus)):
         return None
     return cas_event(node, name)
 
@@ -143,13 +143,22 @@ def check_event_grew(node, name, before, gc_reports=()):
     """Assert that the counter ``name`` grew since ``before`` and return its value.
 
     When ``node`` reports the value in a column of the ``SYSTEM CAS GC RUN`` rows
-    instead, sums that column over ``gc_reports`` (from ``collect_garbage``). When
-    ``node`` has no source for it, skips the current step with the reason.
+    instead, sums that column over ``gc_reports`` (from ``collect_garbage``); when
+    the value is a number of rows by status, counts those rows. When ``node`` has
+    no source for it, skips the current step with the reason.
     """
     shape = server_shape(node)
     found = compat.lookup(shape, EVENT, name)
     if found is None:
         skip(reason=compat.absence_reason(shape, EVENT, name))
+    if isinstance(found, compat.FromGcRunStatus):
+        assert gc_reports, error(
+            f"{name} is read from SYSTEM CAS GC RUN rows on {shape} servers; pass gc_reports"
+        )
+        statuses = [report["row"]["status"] for report in gc_reports]
+        total = sum(1 for status in statuses if status in found.statuses)
+        assert total > 0, error(f"{name}: no GC report has status {found.statuses}: {statuses}")
+        return total
     if isinstance(found, compat.FromGcRunColumn):
         assert gc_reports, error(
             f"{name} is read from SYSTEM CAS GC RUN rows on {shape} servers; pass gc_reports"

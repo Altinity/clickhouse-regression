@@ -280,6 +280,21 @@ class CounterHelpers(unittest.TestCase):
             1,
         )
 
+    def test_walk_plans_are_the_planning_rounds_of_the_gc_reports(self):
+        # New servers build the plan of a round before deciding to defer it, so
+        # every Ok or TooFewChanges round built one; a NotLeader round did not.
+        node = self.server(compat.NEW)
+        reports = captured_reports("typed")
+        planning = [r for r in reports if r["row"]["status"] in ("Ok", "TooFewChanges")]
+        self.assertTrue(planning and len(planning) < len(reports))
+        self.assertEqual(
+            metrics.check_event_grew(node, "CASGCRefWalkPlansBuilt", None, gc_reports=reports),
+            len(planning),
+        )
+        followers = [r for r in reports if r["row"]["status"] == "NotLeader"]
+        with self.assertRaisesRegex(AssertionError, "CASGCRefWalkPlansBuilt"):
+            metrics.check_event_grew(node, "CASGCRefWalkPlansBuilt", None, gc_reports=followers)
+
     def test_gc_count_of_zero_fails(self):
         node = self.server(compat.NEW)
         reports = captured_reports("typed")[:1]
