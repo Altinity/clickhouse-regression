@@ -71,7 +71,7 @@ def events_snapshot_new_server(self):
     assert after["CASBlobBodyPutAvoided"] == 5, error()
     assert after["S3PutObject"] == 9, error()
     assert delta["CASBlobPut"] == 4 and delta["CASRootGet"] == 4, error(delta)
-    assert delta["CASConditionalWriteCommitted"] == 4, error(delta)
+    assert "CASConditionalWriteCommitted" not in after, error(after)
     assert "CASRootHead" not in delta, error(delta)
     assert C.blob_body_puts(delta) == 4, error()
 

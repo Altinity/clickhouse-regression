@@ -169,9 +169,35 @@ class CounterHelpers(unittest.TestCase):
     def test_failure_says_how_the_new_counter_differs(self):
         node = self.server(compat.NEW, CASBlobsReused=2)
         with self.assertRaisesRegex(
-            AssertionError, "CASBlobsReused also counts blobs found by HEAD"
+            AssertionError, "CASBlobsReused also counts blobs adopted by trust"
         ):
-            metrics.cas_event_grew(node, "CASBlobAdoptTrusted", 2)
+            metrics.cas_event_grew(node, "CASBlobBodyPutAvoided", 2)
+
+    def test_counters_new_servers_cannot_tell_apart_are_not_read(self):
+        # Rejected writes, blob uploads and HEAD reuse would make these grow on a
+        # new server without the event they stand for.
+        node = self.server(compat.NEW, CASBlobsReused=5)
+        node.cells.update(
+            {
+                ("blob", "put", "ok"): 4,
+                ("ref", "compare_and_swap", "conflict"): 3,
+                ("manifest", "put", "exists"): 4,
+            }
+        )
+        for name in ("CASConditionalWriteCommitted", "CASBlobAdoptTrusted"):
+            self.assertIsNone(metrics.cas_event_if_counted(node, name), name)
+            self.assertIn(name, compat.absence_reason(compat.NEW, compat.EVENT, name))
+
+    @mock.patch.object(metrics, "skip", side_effect=fake_skip)
+    def test_redeletes_are_the_answered_deletes_of_the_gc_reports(self, _):
+        # Old servers counted every answered re-delete, a replaced blob included:
+        # blob_deletes_answered on new servers, not CASBlobsDeleted.
+        node = self.server(compat.NEW, CASBlobsDeleted=0)
+        reports = captured_reports("typed")
+        self.assertEqual(
+            metrics.check_event_grew(node, "CASGCRetiredRedeleted", None, gc_reports=reports),
+            1,
+        )
 
     def test_unrenamed_event_is_read_on_both_shapes(self):
         for shape in compat.SHAPES:
@@ -182,14 +208,14 @@ class CounterHelpers(unittest.TestCase):
         node = self.server(compat.NEW)
         node.cells.update(
             {
-                ("blob", "put", "ok"): 4,
-                ("ref", "compare_and_swap", "conflict"): 3,
-                ("manifest", "put", "exists"): 4,
-                ("ref", "compare_and_swap", "error"): 100,
+                ("other", "head", "ok"): 4,
+                ("intent", "head", "ok"): 3,
+                ("intent", "head", "miss"): 100,
+                ("other", "head", "error"): 100,
                 ("ref", "head", "ok"): 100,
             }
         )
-        self.assertEqual(metrics.cas_event(node, "CASConditionalWriteCommitted"), 11)
+        self.assertEqual(metrics.cas_event(node, "CASOtherHead"), 7)
 
     def test_request_cells_of_one_object_are_summed(self):
         node = self.server(compat.NEW)
@@ -218,7 +244,7 @@ class CounterHelpers(unittest.TestCase):
 
     def test_counted_or_none(self):
         node = self.server(compat.NEW, CASBlobsReused=1)
-        self.assertEqual(metrics.cas_event_if_counted(node, "CASBlobAdoptTrusted"), 1)
+        self.assertEqual(metrics.cas_event_if_counted(node, "CASBlobBodyPutAvoided"), 1)
         self.assertIsNone(metrics.cas_event_if_counted(node, "CASBlobUploadFanoutTasks"))
         self.assertIsNone(metrics.cas_event_if_counted(node, "CASGCRetiredGraduated"))
         old = self.server(compat.OLD, CASGCRetiredGraduated=4)

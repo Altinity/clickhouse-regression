@@ -98,7 +98,7 @@ def check_cas_metrics(self):
         before_ref_mutations = cas_event(node, "CASRefBatchedMutations")
         before_ref_flushes = cas_event(node, "CASRefBatchFlushes")
         before_cw_attempts = cas_event_if_counted(node, "CASConditionalWriteAttempts")
-        before_cw_committed = cas_event(node, "CASConditionalWriteCommitted")
+        before_cw_committed = cas_event_if_counted(node, "CASConditionalWriteCommitted")
 
     with When("insert one small part"):
         insert_cas_partitions(table_name=table, partitions=(1,), rows_per_partition=10)
@@ -128,7 +128,7 @@ def check_cas_metrics(self):
     with And("CASConditionalWriteAttempts increased"):
         check_event_grew(node, "CASConditionalWriteAttempts", before_cw_attempts)
     with And("CASConditionalWriteCommitted increased"):
-        cas_event_grew(node, "CASConditionalWriteCommitted", before_cw_committed)
+        check_event_grew(node, "CASConditionalWriteCommitted", before_cw_committed)
 
     with When("update the part"):
         alter_update(table_name=table, assignments="v = v + 10", condition="1")
@@ -147,7 +147,7 @@ def check_cas_metrics(self):
     with And("read GC counters before drop"):
         before_condemned = cas_event_if_counted(node, "CASGCRetiredCondemned")
         before_graduated = cas_event_if_counted(node, "CASGCRetiredGraduated")
-        before_redeleted = cas_event(node, "CASGCRetiredRedeleted")
+        before_redeleted = cas_event_if_counted(node, "CASGCRetiredRedeleted")
         before_walks = cas_event_if_counted(node, "CASGCRefWalkPlansBuilt")
 
     with When("drop the table and run GC until deletes can land"):
@@ -165,7 +165,9 @@ def check_cas_metrics(self):
             node, "CASGCRetiredGraduated", before_graduated, gc_reports=gc_reports
         )
     with And("CASGCRetiredRedeleted increased"):
-        cas_event_grew(node, "CASGCRetiredRedeleted", before_redeleted)
+        check_event_grew(
+            node, "CASGCRetiredRedeleted", before_redeleted, gc_reports=gc_reports
+        )
 
 
 @TestScenario
@@ -196,7 +198,7 @@ def check_cas_replication_metrics(self):
 
         with And("read leader write-path and follower relink counters"):
             before_leader_put = cas_event(leader, "CASBlobPut")
-            before_adopt = cas_event(follower, "CASBlobAdoptTrusted")
+            before_adopt = cas_event_if_counted(follower, "CASBlobAdoptTrusted")
             before_follower_put = cas_event(follower, "CASBlobPut")
             before_ref_mutations = cas_event(follower, "CASRefBatchedMutations")
             before_ref_flushes = cas_event(follower, "CASRefBatchFlushes")
@@ -205,7 +207,9 @@ def check_cas_replication_metrics(self):
                 follower, "CASManifestPutDeduplicated"
             )
             before_cw_attempts = cas_event_if_counted(follower, "CASConditionalWriteAttempts")
-            before_cw_committed = cas_event(follower, "CASConditionalWriteCommitted")
+            before_cw_committed = cas_event_if_counted(
+                follower, "CASConditionalWriteCommitted"
+            )
             before_confirm_mutation = cas_event(
                 follower, "CASRelinkConfirmRefusedRefMutationInFlight"
             )
@@ -247,7 +251,7 @@ def check_cas_replication_metrics(self):
             assert_replicas_agree(table_name=table, nodes=replicas)
 
         with And("CASBlobAdoptTrusted increased on the follower"):
-            cas_event_grew(follower, "CASBlobAdoptTrusted", before_adopt)
+            check_event_grew(follower, "CASBlobAdoptTrusted", before_adopt)
         with And("CASRefBatchedMutations increased on the follower"):
             cas_event_grew(follower, "CASRefBatchedMutations", before_ref_mutations)
         with And("CASRefBatchFlushes increased on the follower"):
@@ -268,7 +272,7 @@ def check_cas_replication_metrics(self):
         with And("CASConditionalWriteAttempts increased on the follower"):
             check_event_grew(follower, "CASConditionalWriteAttempts", before_cw_attempts)
         with And("CASConditionalWriteCommitted increased on the follower"):
-            cas_event_grew(follower, "CASConditionalWriteCommitted", before_cw_committed)
+            check_event_grew(follower, "CASConditionalWriteCommitted", before_cw_committed)
         with And("CASBlobPut did not increase on the follower"):
             cas_event_unchanged(follower, "CASBlobPut", before_follower_put)
         with And("CASRelinkConfirmRefusedRefMutationInFlight did not increase"):

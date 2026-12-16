@@ -179,10 +179,17 @@ NAMES = _REQUEST_NAMES + (
         EVENT,
         "CASBlobAdoptTrusted",
         "CASBlobAdoptTrusted",
-        "CASBlobsReused",
-        "CASBlobsReused also counts blobs found by HEAD",
+        None,
+        "CASBlobAdoptTrusted is removed: CASBlobsReused counts trusted adoption together "
+        "with blobs found by HEAD",
     ),
-    Name(EVENT, "CASGCRetiredRedeleted", "CASGCRetiredRedeleted", "CASBlobsDeleted", ""),
+    Name(
+        EVENT,
+        "CASGCRetiredRedeleted",
+        "CASGCRetiredRedeleted",
+        FromGcRunColumn("entries_bodies_deleted"),
+        "",
+    ),
     Name(
         EVENT,
         "CASGCRetiredCondemned",
@@ -201,8 +208,9 @@ NAMES = _REQUEST_NAMES + (
         EVENT,
         "CASConditionalWriteCommitted",
         "CASConditionalWriteCommitted",
-        RequestCells(None, ("put", "compare_and_swap"), ("ok", "exists", "conflict")),
-        "the put cells also count blob uploads",
+        None,
+        "CASConditionalWriteCommitted is removed: the put and compare_and_swap cells of "
+        "cas_requests_total do not tell an applied conditional write from a blob upload",
     ),
     Name(
         EVENT,
@@ -294,6 +302,13 @@ NAMES = _REQUEST_NAMES + (
         "CASMetaCreateClean is removed: an insert writes no meta marker",
     ),
     Name(GC_RUN_COLUMN, "entries_condemned", "entries_condemned", "blobs_newly_condemned", ""),
+    Name(
+        GC_RUN_COLUMN,
+        "entries_bodies_deleted",
+        "entries_bodies_deleted",
+        "blob_deletes_answered",
+        "",
+    ),
     Name(
         GC_RUN_COLUMN,
         "entries_intent_confirmed",
