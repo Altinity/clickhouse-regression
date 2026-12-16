@@ -26,6 +26,7 @@ import time
 from ..framework import assertions as assertions_mod, gc as gc_mod, observe, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
+from soak import compat
 from . import _common
 
 MIB = 1024 * 1024
@@ -93,7 +94,8 @@ def _patch_part_count(node, table):
 
 
 def _counter(delta, key):
-    return int(delta.get(key, 0) or 0)
+    """`key` in `delta`; in a window with a node down, the sum over the nodes that answered."""
+    return compat.lower_bound(delta, key)
 
 
 # ===========================================================================
@@ -319,6 +321,7 @@ class S10(Scenario):
         max_patch_parts = 0
         cas_conflicts = 0
         total_blob_puts = 0
+        not_read = []
 
         for b in range(bursts):
             counters = _common.counters_window(ctx)
@@ -357,6 +360,8 @@ class S10(Scenario):
                     max_patch_parts = max(max_patch_parts, pc)
 
             delta = counters().get("_total", {})
+            if isinstance(delta, compat.UnmeasuredCounters):
+                not_read.append(str(delta))
             cas_conflicts += _counter(delta, "CASRootCompareSwapConflict")
             total_blob_puts += _counter(delta, "CASBlobPut")
 
@@ -369,6 +374,8 @@ class S10(Scenario):
         result.observations["max_patch_parts_observed"] = max_patch_parts
         result.observations["cas_root_cas_conflicts"] = cas_conflicts
         result.observations["cas_blob_puts_total"] = total_blob_puts
+        if not_read:
+            result.observations["cas_counters_at_least"] = "; ".join(not_read)
 
         # --- oracle: surviving rows. Each insert wrote `rows` rows whose k = number % 100, i.e. each
         # insert contributes exactly `rows/100` rows to each of 100 buckets (rows is a multiple-friendly

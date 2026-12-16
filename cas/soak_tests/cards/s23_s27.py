@@ -9,6 +9,7 @@ from cas.soak_tests.oracle.events import cluster_events_delta
 from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
+from cas.tests.steps import compat
 from cas.soak_tests.steps import observe as O
 
 MIB = 1024 * 1024
@@ -38,7 +39,16 @@ _DELETE_PIPELINE_ROUNDS = 6
 
 
 def _s3_api_ops(delta):
-    return {k: int(delta.get(k, 0)) for k in _S3_API_OPS if int(delta.get(k, 0)) > 0}
+    """Nonzero S3 API op counts; with a node not read, the sums over the nodes that answered,
+    plus a "not read" entry."""
+    ops = {k: compat.lower_bound(delta, k) for k in _S3_API_OPS if compat.lower_bound(delta, k) > 0}
+    if isinstance(delta, compat.UnmeasuredCounters):
+        ops["not read"] = str(delta)
+    return ops
+
+
+def _op_count(ops):
+    return sum(v for k, v in ops.items() if k != "not read")
 
 
 def _idle_rounds(cluster, minutes, minute_s, log):
@@ -52,7 +62,7 @@ def _idle_rounds(cluster, minutes, minute_s, log):
         after = C.cluster_events_snapshot(cluster)
         ops = _s3_api_ops(cluster_events_delta(before, after).get("_total", {}))
         per_minute.append(
-            {"minute": minute, "wall_s": round(wall, 2), "s3_ops": int(sum(ops.values())), "s3_api": ops}
+            {"minute": minute, "wall_s": round(wall, 2), "s3_ops": _op_count(ops), "s3_api": ops}
         )
         rest = minute_s - wall
         if rest > 0:
@@ -148,9 +158,8 @@ class S23(Scenario):
                 after = C.cluster_events_snapshot(cl)
                 round_delta = cluster_events_delta(before, after).get("_total", {})
                 ops = _s3_api_ops(round_delta)
-                s3_ops = sum(ops.values())
                 per_minute.append(
-                    {"minute": minute, "wall_s": round(wall, 2), "s3_ops": int(s3_ops), "s3_api": ops}
+                    {"minute": minute, "wall_s": round(wall, 2), "s3_ops": _op_count(ops), "s3_api": ops}
                 )
                 rest = minute_s - wall
                 if rest > 0:
@@ -180,6 +189,14 @@ class S23(Scenario):
                     f"<= {budget} per round on an empty pool",
                     f"drain left unreachable={residual}; measured rounds {per_round_ops} "
                     "are leftover cleanup, not idle cost",
+                )
+            )
+        elif per_round_ops and max_round_ops <= budget and any("not read" in m["s3_api"] for m in per_minute):
+            result.add(
+                Verdict.inconclusive(
+                    "idle GC S3 ops per round below budget",
+                    f"<= {budget} per round on an empty pool",
+                    f"at least {per_round_ops} per round; some rounds were not read on every node",
                 )
             )
         elif per_round_ops:
@@ -427,17 +444,18 @@ class S24(Scenario):
                 "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated"))
 
         # --- VERDICT: correctness — dedup still avoids body re-uploads despite cache misses -----
-        hot_body_puts = int(hot_delta.get("CASBlobPut", 0))
+        no_puts, hot_body_puts = C.counter_at_most(
+            C.counter_values(cl, hot_delta, ("CASBlobPut",)), "CASBlobPut", 0)
         hot_reused, hot_reuse = C.blob_reuse(cl, hot_delta)
         # The hot payload is fixed (same content every re-insert), so even without a cache hit
         # the remote HEAD must detect the blob as already present and avoid the body upload.
         name = "dedup avoids body re-upload despite small cache"
         expected = "CASBlobBodyPutAvoided/Dedup > 0 on hot re-inserts"
         observed = f"body_puts={hot_body_puts} {hot_reuse}"
-        if hot_body_puts > 0 and hot_reused is None:
+        if not (hot_reused or no_puts) and (hot_reused is None or no_puts is None):
             result.add(Verdict.inconclusive(name, expected, observed))
         else:
-            ok = bool(hot_reused) or hot_body_puts == 0
+            ok = bool(hot_reused) or bool(no_puts)
             result.add(Verdict.check(
                 name, expected, observed, ok,
                 "" if ok else
@@ -848,7 +866,7 @@ class S27(Scenario):
         base_before = C.counters_window(cl)
         C.gc_drive_round(cl, log_fn=ctx.log)
         base_delta = base_before().get("_total", {})
-        result.observations["baseline_CasRootGet"] = int(base_delta.get("CASRootGet", 0))
+        result.observations["baseline_CasRootGet"] = C.counter_values(cl, base_delta, ("CASRootGet",))["CASRootGet"]
 
         # ARM LIST anomalies on any `cas/` prefix (refs used to live at cas/refs/; they now live
         # under cas/ns/stream/). Matching `cas/` keeps the injection non-vacuous across layouts.
@@ -873,7 +891,7 @@ class S27(Scenario):
             except Exception as e:
                 gc_errors.append({"op": f"gc round {r}", "err": str(e)[:150]})
         anomaly_delta = anomaly_before().get("_total", {})
-        result.observations["anomaly_CasRootGet"] = int(anomaly_delta.get("CASRootGet", 0))
+        result.observations["anomaly_CasRootGet"] = C.counter_values(cl, anomaly_delta, ("CASRootGet",))["CASRootGet"]
 
         # DISARM before the checkpoint (fsck/GC must see ground truth).
         self._ctl("/config", {"list_anomaly": None, "rate": 0.0})

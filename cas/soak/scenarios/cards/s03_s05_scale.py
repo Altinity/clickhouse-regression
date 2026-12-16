@@ -168,12 +168,13 @@ class S03(Scenario):
                 "no GC finish rows captured from the GC log for this run window"))
 
         # --- CASBlobList == 0 for journal-driven rounds -------------------------------------
-        blob_list = int(delta.get("CASBlobList", 0))
-        result.add(Verdict.check(
+        no_blob_list, blob_list = _common.counter_at_most(
+            _common.counter_values(cl, delta, ("CASBlobList",)), "CASBlobList", 0)
+        result.add(_common.decided(
             "CASBlobList == 0 for journal-driven GC",
             "0 (no full blob enumeration in regular GC rounds)",
-            blob_list, blob_list == 0,
-            "" if blob_list == 0 else "regular idle GC listed blob objects — it should be ref-log "
+            blob_list, no_blob_list,
+            "" if no_blob_list is not False else "regular idle GC listed blob objects — it should be ref-log "
                                       "driven, not an orphan sweep; investigate"))
 
         # --- CASRefRepoint == 0: this card is pure INSERT + background merge + GC, no
@@ -183,14 +184,15 @@ class S03(Scenario):
         # this "green path" workload took the standalone-repoint route unexpectedly (all-tree Tasks
         # 4/8/9's designed trigger set is freeze/ATTACH/DETACH/MOVE/REPLACE PARTITION-shaped, none of
         # which this card exercises).
-        repoints = int(delta.get("CASRefRepoint", 0))
+        no_repoints, repoints = _common.counter_at_most(
+            _common.counter_values(cl, delta, ("CASRefRepoint",)), "CASRefRepoint", 0)
         if not _common.skip_if_removed(result, cl, "CASRefRepoint",
                                        "CASRefRepoint == 0 on the non-transactional profile"):
-            result.add(Verdict.check(
+            result.add(_common.decided(
                 "CASRefRepoint == 0 on the non-transactional profile",
                 "0 (no standalone write/remove on a committed part in a pure insert/merge/GC workload)",
-                repoints, repoints == 0,
-                "" if repoints == 0 else "unexpected standalone repoint of a committed ref during idle "
+                repoints, no_repoints,
+                "" if no_repoints is not False else "unexpected standalone repoint of a committed ref during idle "
                                          "GC — investigate which op took the repointRef path"))
 
         # --- memory bounded, not by live-object count ---------------------------------------
@@ -409,14 +411,15 @@ class S04(Scenario):
 
         # --- CASRefRepoint == 0: this card's drain window is DROP TABLE + forced GC, no
         # FREEZE/ATTACH/DETACH/MOVE/REPLACE PARTITION — see S03's identical check for the rationale.
-        repoints = int(delta.get("CASRefRepoint", 0))
+        no_repoints, repoints = _common.counter_at_most(
+            _common.counter_values(cl, delta, ("CASRefRepoint",)), "CASRefRepoint", 0)
         if not _common.skip_if_removed(result, cl, "CASRefRepoint",
                                        "CASRefRepoint == 0 on the non-transactional profile"):
-            result.add(Verdict.check(
+            result.add(_common.decided(
                 "CASRefRepoint == 0 on the non-transactional profile",
                 "0 (no standalone write/remove on a committed part during a DROP+GC-drain workload)",
-                repoints, repoints == 0,
-                "" if repoints == 0 else "unexpected standalone repoint of a committed ref during "
+                repoints, no_repoints,
+                "" if no_repoints is not False else "unexpected standalone repoint of a committed ref during "
                                          "orphan drain — investigate which op took the repointRef path"))
 
         # one kept table still has queryable data -> replica oracle.
@@ -550,7 +553,8 @@ class S05(Scenario):
         # reads by EVERY consumer (writer recovery, sweeps, folds). It was replaced here not because
         # it is vacuous but because it CONFLATES consumers: this check asserts a property of the GC
         # FOLD specifically, and CASRefLogBodyGets isolates exactly the fold's body reads.
-        log_body_gets = _common.counter_values(cl, delta, ("CASRefLogBodyGets",))["CASRefLogBodyGets"]
+        body_values = _common.counter_values(cl, delta, ("CASRefLogBodyGets",))
+        log_body_gets = body_values["CASRefLogBodyGets"]
         get_per_round = log_body_gets / rounds if isinstance(log_body_gets, int) else None
         result.observations["log_body_gets_per_round_avg"] = (
             round(get_per_round, 1) if get_per_round is not None else log_body_gets)
@@ -561,9 +565,11 @@ class S05(Scenario):
         if _common.skip_if_removed(result, cl, "CASRefLogBodyGets", "idle tables don't dominate GC GETs"):
             pass
         elif get_per_round is None:
-            result.add(Verdict.inconclusive(
+            # Fewer than ntables per round on average; a failure the answering nodes prove still fails.
+            few_gets, shown = _common.counter_at_most(body_values, "CASRefLogBodyGets", rounds * ntables - 1)
+            result.add(_common.decided(
                 "idle tables don't dominate GC GETs", "CASRefLogBodyGets/round << tables",
-                log_body_gets))
+                f"{shown} over {rounds} rounds", few_gets if durs else None))
         elif durs:
             ok_get = get_per_round < ntables  # not O(tables) body GETs per round
             result.add(Verdict.check(
@@ -581,23 +587,25 @@ class S05(Scenario):
                 "CASRefLogBodyGets/round bounded by new logs since the per-table fold cursor",
                 "no GC finish rows captured to compute per-round GET cost"))
 
-        blob_list = int(delta.get("CASBlobList", 0))
-        result.add(Verdict.check(
+        no_blob_list, blob_list = _common.counter_at_most(
+            _common.counter_values(cl, delta, ("CASBlobList",)), "CASBlobList", 0)
+        result.add(_common.decided(
             "CASBlobList == 0 for sparse-write GC",
             "0 (no full blob enumeration in regular rounds)",
-            blob_list, blob_list == 0,
-            "" if blob_list == 0 else "GC enumerated blob objects on a sparse-write round"))
+            blob_list, no_blob_list,
+            "" if no_blob_list is not False else "GC enumerated blob objects on a sparse-write round"))
 
         # --- CASRefRepoint == 0: sparse INSERT + background merge + GC only, no
         # FREEZE/ATTACH/DETACH/MOVE/REPLACE PARTITION — see S03's identical check for the rationale.
-        repoints = int(delta.get("CASRefRepoint", 0))
+        no_repoints, repoints = _common.counter_at_most(
+            _common.counter_values(cl, delta, ("CASRefRepoint",)), "CASRefRepoint", 0)
         if not _common.skip_if_removed(result, cl, "CASRefRepoint",
                                        "CASRefRepoint == 0 on the non-transactional profile"):
-            result.add(Verdict.check(
+            result.add(_common.decided(
                 "CASRefRepoint == 0 on the non-transactional profile",
                 "0 (no standalone write/remove on a committed part in a pure insert/merge/GC workload)",
-                repoints, repoints == 0,
-                "" if repoints == 0 else "unexpected standalone repoint of a committed ref during "
+                repoints, no_repoints,
+                "" if no_repoints is not False else "unexpected standalone repoint of a committed ref during "
                                          "sparse-write GC — investigate which op took the repointRef path"))
 
         # --- memory does not grow with table count -----------------------------------------

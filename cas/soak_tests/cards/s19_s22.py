@@ -9,6 +9,7 @@ from cas.soak_tests.cards._p1 import scale_verdict
 from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
+from cas.tests.steps import compat
 from cas.soak_tests.steps import observe as O
 from cas.soak_tests.steps.chaos import ensure_clickhouse_daemon
 
@@ -88,14 +89,16 @@ class S19(Scenario):
         cl.node1.command(f"ALTER TABLE {dst} REPLACE PARTITION {replace_key} FROM {src}", timeout=600)
         replace_delta = counters2().get("_total", {})
         pool_after = C.pool_shape()
-        clone_body_puts = C.blob_body_puts(move_delta) + C.blob_body_puts(replace_delta)
         copied_threshold = max(1, (ppp * rows * payload) // (2 * payload) if payload else 1)
+        few_puts, clone_body_puts = C.counter_at_most(
+            C.counter_values_sum(cl, (move_delta, replace_delta), "CASBlobPut"), "CASBlobPut", copied_threshold
+        )
         result.add(
-            Verdict.check(
+            C.decided(
                 "clone moves metadata only (no body re-upload)",
                 "CASBlobPut for MOVE/REPLACE PARTITION stays small (republish refs, not copy blobs)",
                 f"CASBlobPut move+replace = {clone_body_puts}",
-                clone_body_puts <= copied_threshold,
+                few_puts,
             )
         )
         if pool_before.get("_ok") and pool_after.get("_ok"):
@@ -125,14 +128,14 @@ class S19(Scenario):
         except Exception as e:
             gate_err = str(e)
         gate_delta = counters3().get("_total", {})
-        blob_put = int(gate_delta.get("CASBlobPut", 0))
+        no_put, blob_put = C.counter_at_most(C.counter_values(cl, gate_delta, ("CASBlobPut",)), "CASBlobPut", 0)
         if gate_err is not None:
             result.add(
-                Verdict.check(
+                C.decided(
                     "gated cross-disk move fails closed",
                     "ALTER ... MOVE PARTITION TO non-CA DISK raises and writes no partial body",
                     f"raised; CASBlobPut={blob_put}",
-                    blob_put == 0,
+                    no_put,
                 )
             )
         else:
@@ -236,20 +239,23 @@ class S20(Scenario):
             time.sleep(1)
         finish = counters()
         follower = finish.get(cl.node2.container, finish.get("_total", {}))
-        body_puts = C.blob_body_puts(follower)
+        follower_values = C.counter_values(cl, follower, ("CASBlobPut", "CASRootCompareSwap"))
+        body_puts = follower_values["CASBlobPut"]
         reused, reuse = C.blob_reuse(cl, follower)
         name = "follower relinks without re-uploading big blobs"
         expected = f"body puts <= {nparts} AND (dedup>0 OR body_puts==0)"
         observed = f"CASBlobPut={body_puts} {reuse}"
-        if 0 < body_puts <= nparts and reused is None:
+        if not isinstance(body_puts, int) or (0 < body_puts <= nparts and reused is None):
             result.add(Verdict.inconclusive(name, expected, observed))
         else:
             ok = body_puts <= nparts and (bool(reused) or body_puts == 0)
             result.add(Verdict.check(name, expected, observed, ok))
-        cas = int(follower.get("CASRootCompareSwap", 0) or 0)
+        published, cas = C.counter_at_least(follower_values, "CASRootCompareSwap", 1)
         if C.skip_if_removed(result, cl, "CASRootCompareSwap", "follower publishes its own refs"):
             pass
-        elif cas > 0:
+        elif published is None:
+            result.add(Verdict.inconclusive("follower publishes its own refs", "CASRootCompareSwap > 0", cas))
+        elif published:
             result.add(Verdict.check("follower publishes its own refs", "CASRootCompareSwap > 0", cas, True))
         else:
             result.add(
@@ -345,42 +351,55 @@ class S21(Scenario):
         cw = C.counters_window(cl)
         for _ in range(nlook):
             cl.node1.query(f"SELECT * FROM {table} WHERE id = {probe_id} FORMAT Null")
-        root_get = int(cw().get("_total", {}).get("CASRootGet", 0) or 0)
         linear_floor = max(1, nlook * nparts)
+        few_gets, root_get = C.counter_at_most(
+            C.counter_values(cl, cw().get("_total", {}), ("CASRootGet",)), "CASRootGet", linear_floor - 1
+        )
         result.add(
-            Verdict.check(
+            C.decided(
                 "repeated point lookups don't re-fetch root per file",
                 f"CASRootGet << {linear_floor}",
                 root_get,
-                root_get < linear_floor,
+                few_gets,
             )
         )
         cw1 = C.counters_window(cl)
         cl.node1.query(f"SELECT sum(length(c0)) FROM {table} FORMAT Null")
-        one_get = int(cw1().get("_total", {}).get("CASBlobGet", 0) or 0)
+        one_values = C.counter_values(cl, cw1().get("_total", {}), ("CASBlobGet",))
+        one_get = one_values["CASBlobGet"]
         cw2 = C.counters_window(cl)
         all_cols = " + ".join(f"length(c{i})" for i in range(ncols))
         cl.node1.query(f"SELECT sum({all_cols}) FROM {table} FORMAT Null")
-        all_get = int(cw2().get("_total", {}).get("CASBlobGet", 0) or 0)
+        all_get = C.counter_values(cl, cw2().get("_total", {}), ("CASBlobGet",))["CASBlobGet"]
         if C.skip_if_removed(result, cl, "CASBlobGet", "column-subset fetches only required blobs"):
             pass
-        elif all_get == 0 and one_get == 0:
+        elif not isinstance(all_get, int):
             result.add(
                 Verdict.inconclusive(
                     "column-subset fetches only required blobs",
                     "1-col CASBlobGet < all-col",
-                    "both scans issued 0 CASBlobGet",
+                    f"1col={one_get} all={all_get}",
                 )
             )
         else:
-            result.add(
-                Verdict.check(
-                    "column-subset fetches only required blobs",
-                    "1-col CASBlobGet < all-col",
-                    f"1col={one_get} all={all_get}",
-                    one_get < all_get,
+            fewer, shown = C.counter_at_most(one_values, "CASBlobGet", all_get - 1)
+            if all_get == 0 and compat.floor_of(one_values, "CASBlobGet") == 0:
+                result.add(
+                    Verdict.inconclusive(
+                        "column-subset fetches only required blobs",
+                        "1-col CASBlobGet < all-col",
+                        f"both scans issued 0 CASBlobGet: 1col={shown}",
+                    )
                 )
-            )
+            else:
+                result.add(
+                    C.decided(
+                        "column-subset fetches only required blobs",
+                        "1-col CASBlobGet < all-col",
+                        f"1col={shown} all={all_get}",
+                        fewer,
+                    )
+                )
         errors = []
         lock = threading.Lock()
         sampler = C.RssSampler(cl, interval_s=1.0)

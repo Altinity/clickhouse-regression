@@ -158,16 +158,16 @@ class S01(Scenario):
                                f"{sp/GIB:.3f} GiB", "pass"))
 
         # --- multipart / blob upload counters --------------------------------------------
-        mp = {k: total.get(k, 0) for k in (
+        mp = _common.counter_values(cl, total, (
             "DiskS3CreateMultipartUpload", "DiskS3UploadPart", "DiskS3CompleteMultipartUpload",
-            "DiskS3AbortMultipartUpload", "DiskS3PutObject", "CASBlobPut")}
+            "DiskS3AbortMultipartUpload", "DiskS3PutObject", "CASBlobPut"))
         result.observations["multipart_counters"] = mp
-        result.add(Verdict.check("blob uploaded", "CASBlobPut > 0", mp.get("CASBlobPut", 0),
-                                 mp.get("CASBlobPut", 0) > 0))
+        uploaded, puts = _common.counter_at_least(mp, "CASBlobPut", 1)
+        result.add(_common.decided("blob uploaded", "CASBlobPut > 0", puts, uploaded))
         if actual_bytes >= 64 * MIB:
-            used_mp = mp.get("DiskS3CreateMultipartUpload", 0) > 0
+            used_mp, creates = _common.counter_at_least(mp, "DiskS3CreateMultipartUpload", 1)
             result.add(Verdict("multipart upload used", "> 0 for large blobs",
-                               mp.get("DiskS3CreateMultipartUpload", 0),
+                               creates,
                                "pass" if used_mp else "inconclusive",
                                "" if used_mp else "no multipart create observed at this size — "
                                                   "single PUT path (record only)"))

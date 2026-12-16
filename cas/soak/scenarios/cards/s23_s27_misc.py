@@ -23,6 +23,7 @@ import time
 from ..framework import gc as gc_mod, observe, sampler as sampler_mod, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
+from soak import compat
 from . import _common
 
 MIB = 1024 * 1024
@@ -124,9 +125,13 @@ class S23(Scenario):
                         if k.endswith(suffix):
                             return False
                     return True
-                s3_ops = sum(v for k, v in round_delta.items() if _is_cas_op_count(k))
+                # With a node down, count what the others measured: a lower bound.
+                not_read = isinstance(round_delta, compat.UnmeasuredCounters)
+                measured = round_delta.measured if not_read else round_delta
+                s3_ops = sum(v for k, v in measured.items() if _is_cas_op_count(k))
                 per_minute.append({"minute": minute, "wall_s": round(wall, 2),
-                                   "s3_ops": int(s3_ops), "delta": round_delta})
+                                   "s3_ops": int(s3_ops), "delta": str(round_delta) if not_read else round_delta,
+                                   "not_read": not_read})
                 rest = minute_s - wall
                 if rest > 0:
                     time.sleep(rest)
@@ -151,7 +156,12 @@ class S23(Scenario):
         per_round_ops = [m["s3_ops"] for m in per_minute]
         max_round_ops = max(per_round_ops) if per_round_ops else 0
         result.observations["max_s3_ops_per_round"] = max_round_ops
-        if per_round_ops:
+        if per_round_ops and max_round_ops <= budget and any(m["not_read"] for m in per_minute):
+            result.add(Verdict.inconclusive(
+                "idle GC S3 ops per round below budget",
+                f"max S3/Cas ops per explicit-GC round <= {budget} on an empty pool",
+                f"at least {per_round_ops} per round; some rounds were not read on every node"))
+        elif per_round_ops:
             result.add(Verdict.check(
                 "idle GC S3 ops per round below budget",
                 f"max S3/Cas ops per explicit-GC round <= {budget} on an empty pool",
@@ -341,17 +351,18 @@ class S24(Scenario):
                 "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated"))
 
         # --- VERDICT: correctness — dedup still avoids body re-uploads despite cache misses -----
-        hot_body_puts = int(hot_delta.get("CASBlobPut", 0))
+        no_puts, hot_body_puts = _common.counter_at_most(
+            _common.counter_values(cl, hot_delta, ("CASBlobPut",)), "CASBlobPut", 0)
         hot_reused, hot_reuse = _common.blob_reuse(cl, hot_delta)
         # The hot payload is fixed (same content every re-insert), so even without a cache hit
         # the remote HEAD must detect the blob as already present and avoid the body upload.
         name = "dedup avoids body re-upload despite small cache"
         expected = "CASBlobBodyPutAvoided/Dedup > 0 on hot re-inserts"
         observed = f"body_puts={hot_body_puts} {hot_reuse}"
-        if hot_body_puts > 0 and hot_reused is None:
+        if not (hot_reused or no_puts) and (hot_reused is None or no_puts is None):
             result.add(Verdict.inconclusive(name, expected, observed))
         else:
-            ok = bool(hot_reused) or hot_body_puts == 0
+            ok = bool(hot_reused) or bool(no_puts)
             result.add(Verdict.check(
                 name, expected, observed, ok,
                 "" if ok else
@@ -771,7 +782,7 @@ class S27(Scenario):
         base_before = _common.counters_window(ctx)
         gc_mod.gc_drive_round(cl, log_fn=ctx.log)
         base_delta = base_before().get("_total", {})
-        result.observations["baseline_CasRootGet"] = int(base_delta.get("CASRootGet", 0))
+        result.observations["baseline_CasRootGet"] = _common.counter_values(cl, base_delta, ("CASRootGet",))["CASRootGet"]
 
         # ARM LIST anomalies on any `cas/` prefix (refs used to live at cas/refs/; they now live
         # under cas/ns/stream/). Matching `cas/` keeps the injection non-vacuous across layouts.
@@ -796,7 +807,7 @@ class S27(Scenario):
             except Exception as e:
                 gc_errors.append({"op": f"gc round {r}", "err": str(e)[:150]})
         anomaly_delta = anomaly_before().get("_total", {})
-        result.observations["anomaly_CasRootGet"] = int(anomaly_delta.get("CASRootGet", 0))
+        result.observations["anomaly_CasRootGet"] = _common.counter_values(cl, anomaly_delta, ("CASRootGet",))["CASRootGet"]
 
         # DISARM before the checkpoint (fsck/GC must see ground truth).
         self._ctl("/config", {"list_anomaly": None, "rate": 0.0})

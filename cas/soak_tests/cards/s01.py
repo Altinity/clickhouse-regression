@@ -221,33 +221,28 @@ class S01(Scenario):
                     )
                 )
 
-        mp = {
-            k: total.get(k, 0)
-            for k in (
+        mp = C.counter_values(
+            cl,
+            total,
+            (
                 "DiskS3CreateMultipartUpload",
                 "DiskS3UploadPart",
                 "DiskS3CompleteMultipartUpload",
                 "DiskS3AbortMultipartUpload",
                 "DiskS3PutObject",
                 "CASBlobPut",
-            )
-        }
-        result.observations["multipart_counters"] = mp
-        result.add(
-            Verdict.check(
-                "blob uploaded",
-                "CASBlobPut > 0",
-                mp.get("CASBlobPut", 0),
-                mp.get("CASBlobPut", 0) > 0,
-            )
+            ),
         )
+        result.observations["multipart_counters"] = mp
+        uploaded, puts = C.counter_at_least(mp, "CASBlobPut", 1)
+        result.add(C.decided("blob uploaded", "CASBlobPut > 0", puts, uploaded))
         if actual_bytes >= 64 * MIB:
-            used_mp = mp.get("DiskS3CreateMultipartUpload", 0) > 0
+            used_mp, creates = C.counter_at_least(mp, "DiskS3CreateMultipartUpload", 1)
             result.add(
                 Verdict(
                     "multipart upload used",
                     "> 0 for large blobs",
-                    str(mp.get("DiskS3CreateMultipartUpload", 0)),
+                    str(creates),
                     "pass" if used_mp else "inconclusive",
                     ""
                     if used_mp

@@ -257,6 +257,17 @@ def blob_body_puts(delta):
     return int(delta.get("CASBlobPut", 0) or 0)
 
 
+def counter_values_sum(cluster, deltas, name):
+    """``counter_values`` of ``name`` summed over the windows ``deltas``: an int when
+    every window was read, else the first "not read" text with the summed lower bound."""
+    parts = [counter_values(cluster, delta, (name,)) for delta in deltas]
+    read = [part[name] for part in parts if isinstance(part[name], int)]
+    if len(read) == len(parts):
+        return {name: sum(read)}
+    missing = next(part[name] for part in parts if not isinstance(part[name], int))
+    return {name: missing, compat.at_least_key(name): sum(compat.floor_of(part, name) for part in parts)}
+
+
 REUSE_TERMS = ("CASBlobBodyPutAvoided", "CASBlobPutDeduplicated")
 
 
@@ -283,6 +294,14 @@ def idle_round(values):
     if not isinstance(deletes, int):
         deletes = values.get(compat.GC_DELETES_AT_MOST)
     return deletes == 0 and values["CASRootGet"] == 0
+
+
+def decided(name, expected, observed, ok, note=""):
+    """``Verdict.check`` of ``ok``, or ``Verdict.inconclusive`` when ``ok`` is None
+    (a counter that was not read could decide it)."""
+    if ok is None:
+        return Verdict.inconclusive(name, expected, f"{observed}")
+    return Verdict.check(name, expected, observed, ok, note)
 
 
 def counter_at_most(values, name, limit):

@@ -451,3 +451,43 @@ def test_s42_totals_skip_a_node_that_did_not_answer():
     snap = {"ch1": {"CASRefNeedsRecovery": 2}, "ch2": compat.UnmeasuredCounters("ch2: connection refused")}
     assert s42._event_total(snap, "CASRefNeedsRecovery") == 2
     assert s42._not_read(snap) == ["not read: ch2: connection refused"]
+
+
+def test_a_check_an_unread_counter_could_decide_is_inconclusive():
+    from scenarios.cards import _common
+    from scenarios.framework.report import FAIL, INCONCLUSIVE, PASS
+
+    assert _common.decided("x", "0", "at least 0 (not read: ch2)", None).status == INCONCLUSIVE
+    assert _common.decided("x", "0", "at least 3 (not read: ch2)", False).status == FAIL
+    assert _common.decided("x", "0", 0, True).status == PASS
+
+
+def test_a_sum_over_windows_keeps_what_the_nodes_that_answered_measured():
+    from scenarios.cards import _common
+
+    compat._shapes.clear()
+    cluster = Cluster(Node(compat.OLD, {}, container="ch1"))
+    gap = compat.UnmeasuredCounters("ch2: connection refused", {"CASBlobPut": 3})
+    values = _common.counter_values_sum(cluster, ({"CASBlobPut": 2}, gap), "CASBlobPut")
+    assert values == {"CASBlobPut": "not read: ch2: connection refused", "CASBlobPut at least": 5}
+    assert _common.counter_at_most(values, "CASBlobPut", 4)[0] is False
+    assert _common.counter_values_sum(cluster, ({"CASBlobPut": 2}, {"CASBlobPut": 1}), "CASBlobPut") == {
+        "CASBlobPut": 3}
+
+
+class NodeOneCluster(Cluster):
+    @property
+    def node1(self):
+        return self._nodes[0]
+
+
+def test_s38_seal_on_a_node_that_did_not_answer_is_not_decided():
+    from scenarios.cards import s38_late_put_injection as s38
+
+    compat._shapes.clear()
+    ok, shown = s38._sealed(NodeOneCluster(RefusingNode(compat.OLD, {}, container="ch1")))
+    assert ok is None
+    assert "not read" in shown
+    sealed = NodeOneCluster(Node(compat.OLD, {"system.events": "CASRefRecoveryEpochSealed\t1"}, container="ch1"))
+    compat._shapes.clear()
+    assert s38._sealed(sealed) == (True, 1)

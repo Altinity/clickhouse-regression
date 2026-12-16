@@ -141,23 +141,24 @@ class S03(Scenario):
                 )
             )
 
-        blob_list = int(delta.get("CASBlobList", 0))
+        values = C.counter_values(cl, delta, ("CASBlobList", "CASRefRepoint"))
+        no_list, blob_list = C.counter_at_most(values, "CASBlobList", 0)
         result.add(
-            Verdict.check(
+            C.decided(
                 "CASBlobList == 0 for journal-driven GC",
                 "0 (no full blob enumeration in regular GC rounds)",
                 blob_list,
-                blob_list == 0,
+                no_list,
             )
         )
-        repoints = int(delta.get("CASRefRepoint", 0))
+        no_repoint, repoints = C.counter_at_most(values, "CASRefRepoint", 0)
         if not C.skip_if_removed(result, cl, "CASRefRepoint", "CASRefRepoint == 0 on the non-transactional profile"):
             result.add(
-                Verdict.check(
+                C.decided(
                     "CASRefRepoint == 0 on the non-transactional profile",
                     "0",
                     repoints,
-                    repoints == 0,
+                    no_repoint,
                 )
             )
         peak = C.record_peak_memory(result, smp, label="peak MemoryResident during idle GC")
@@ -343,12 +344,15 @@ class S04(Scenario):
             )
         )
         if not C.skip_if_removed(result, cl, "CASRefRepoint", "CASRefRepoint == 0 on the non-transactional profile"):
+            no_repoint, repoints = C.counter_at_most(
+                C.counter_values(cl, delta, ("CASRefRepoint",)), "CASRefRepoint", 0
+            )
             result.add(
-                Verdict.check(
+                C.decided(
                     "CASRefRepoint == 0 on the non-transactional profile",
                     "0",
-                    int(delta.get("CASRefRepoint", 0)),
-                    int(delta.get("CASRefRepoint", 0)) == 0,
+                    repoints,
+                    no_repoint,
                 )
             )
         if keep_tables:
@@ -449,17 +453,18 @@ class S05(Scenario):
         gc_all = O.gc_log_all(cl, ctx.extra.get("since_event_time"))
         durs = O.finish_durations(gc_all)
         rounds = max(1, len(durs))
-        log_body_gets = int(delta.get("CASRefLogBodyGets", 0))
-        get_per_round = log_body_gets / rounds
+        values = C.counter_values(cl, delta, ("CASRefLogBodyGets", "CASBlobList", "CASRefRepoint"))
         if C.skip_if_removed(result, cl, "CASRefLogBodyGets", "idle tables don't dominate GC GETs"):
             pass
         elif durs:
+            # Fewer than ntables per round on average.
+            few_gets, log_body_gets = C.counter_at_most(values, "CASRefLogBodyGets", rounds * ntables - 1)
             result.add(
-                Verdict.check(
+                C.decided(
                     "idle tables don't dominate GC GETs",
                     f"CASRefLogBodyGets/round << {ntables}",
-                    f"{get_per_round:.0f} CASRefLogBodyGets/round over {rounds} rounds",
-                    get_per_round < ntables,
+                    f"{log_body_gets} CASRefLogBodyGets over {rounds} rounds",
+                    few_gets,
                 )
             )
         else:
@@ -470,21 +475,16 @@ class S05(Scenario):
                     "no GC finish rows captured",
                 )
             )
-        result.add(
-            Verdict.check(
-                "CASBlobList == 0 for sparse-write GC",
-                "0",
-                int(delta.get("CASBlobList", 0)),
-                int(delta.get("CASBlobList", 0)) == 0,
-            )
-        )
+        no_list, blob_list = C.counter_at_most(values, "CASBlobList", 0)
+        result.add(C.decided("CASBlobList == 0 for sparse-write GC", "0", blob_list, no_list))
         if not C.skip_if_removed(result, cl, "CASRefRepoint", "CASRefRepoint == 0 on the non-transactional profile"):
+            no_repoint, repoints = C.counter_at_most(values, "CASRefRepoint", 0)
             result.add(
-                Verdict.check(
+                C.decided(
                     "CASRefRepoint == 0 on the non-transactional profile",
                     "0",
-                    int(delta.get("CASRefRepoint", 0)),
-                    int(delta.get("CASRefRepoint", 0)) == 0,
+                    repoints,
+                    no_repoint,
                 )
             )
         peak = C.record_peak_memory(result, smp, label="peak MemoryResident with many idle tables")

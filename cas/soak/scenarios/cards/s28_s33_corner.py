@@ -139,8 +139,8 @@ class S28(Scenario):
             "" if not errors else f"some concurrent inserts failed: {errors[:4]}"))
 
         delta = counters().get("_total", {})
-        result.observations["insert_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASBlobPut", "CASBlobPutDeduplicated", "DiskS3CreateMultipartUpload", "DiskS3UploadPart")}
+        result.observations["insert_counters"] = _common.counter_values(cl, delta, (
+            "CASBlobPut", "CASBlobPutDeduplicated", "DiskS3CreateMultipartUpload", "DiskS3UploadPart"))
 
         # --- scratch high-water vs sum of concurrently-staged payloads ----------------------
         scratch_peaks = smp.peak_scratch_bytes()
@@ -274,8 +274,8 @@ class S29(Scenario):
         result.timings["insert_s"] = round(time.monotonic() - t0, 1)
 
         delta = counters().get("_total", {})
-        result.observations["insert_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASBlobPut", "DiskS3PutObject", "DiskS3CreateMultipartUpload")}
+        result.observations["insert_counters"] = _common.counter_values(cl, delta, (
+            "CASBlobPut", "DiskS3PutObject", "DiskS3CreateMultipartUpload"))
 
         # Best-effort: measure the on-disk skip-index file size from the RustFS pool (the secondary
         # index part file). We cannot map an exact suffix here, so record the total non-blob pool growth

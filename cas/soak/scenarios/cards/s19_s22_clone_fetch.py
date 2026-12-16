@@ -29,6 +29,7 @@ import time
 from ..framework import cluster_boot, observe, sampler as sampler_mod, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
+from soak import compat
 from . import _common
 
 MIB = 1024 * 1024
@@ -37,11 +38,6 @@ MIB = 1024 * 1024
 def _make_table(node, name, *, columns, order_by, partition_by=None):
     sql.create_ca_table(node, name, columns=columns, order_by=order_by,
                         partition_by=partition_by, wide=True)
-
-
-def _blob_body_puts(delta):
-    """Large blob body uploads in a counters_window delta (excludes dedup-only / avoided puts)."""
-    return int(delta.get("CASBlobPut", 0))
 
 
 # ---------------------------------------------------------------------------
@@ -132,15 +128,17 @@ class S19(Scenario):
         result.observations["pool_after_clone"] = pool_after.get("_total")
 
         # --- VERDICT: enabled clone paths move metadata only (no large CASBlobPut growth) ---------
-        clone_body_puts = _blob_body_puts(move_delta) + _blob_body_puts(replace_delta)
         # One MOVE part + one REPLACE part of `rows*payload` would be ~2 full blob payloads if copied.
         copied_threshold = max(1, (ppp * rows * payload) // (2 * payload) if payload else 1)
-        result.add(Verdict.check(
+        few_puts, clone_body_puts = _common.counter_at_most(
+            _common.counter_values_sum(cl, (move_delta, replace_delta), "CASBlobPut"),
+            "CASBlobPut", copied_threshold)
+        result.add(_common.decided(
             "clone moves metadata only (no body re-upload)",
             "CASBlobPut for MOVE/REPLACE PARTITION stays small (republish refs, not copy blobs)",
             f"CASBlobPut move+replace = {clone_body_puts}",
-            clone_body_puts <= copied_threshold,
-            "" if clone_body_puts <= copied_threshold else
+            few_puts,
+            "" if few_puts is not False else
             "clone re-uploaded large blob bodies — MOVE/REPLACE PARTITION should republish existing "
             "refs, not copy content; investigate the clone/attach path"))
 
@@ -182,16 +180,17 @@ class S19(Scenario):
             # to do with the move (observed: UNKNOWN_DISK is rejected at PLANNING with CASBlobPut=0, yet
             # CASRootCompareSwap=2 from a concurrent GC round). The real "no partial ref" invariant is
             # dangling==0, asserted by the standard end checkpoint below.
-            blob_put = int(gate_delta.get("CASBlobPut", 0))
-            result.add(Verdict.check(
+            no_put, blob_put = _common.counter_at_most(
+                _common.counter_values(cl, gate_delta, ("CASBlobPut",)), "CASBlobPut", 0)
+            result.add(_common.decided(
                 "gated cross-disk move fails closed",
                 "ALTER ... MOVE PARTITION TO non-CA DISK raises and writes no partial body",
                 f"raised ({gate_err.split('DB::Exception:')[-1].strip()[:60]}); "
                 f"CASBlobPut={blob_put} (CASRootCompareSwap="
                 f"{result.observations['gated_move_counters']['CASRootCompareSwap']}, "
                 f"background-GC-confounded, not gated)",
-                blob_put == 0,
-                "" if blob_put == 0 else
+                no_put,
+                "" if no_put is not False else
                 "gated move raised but a blob body was written during the failed attempt — a partial "
                 "object was published; verify fsck dangling stays 0"))
         else:
@@ -346,24 +345,27 @@ class S20(Scenario):
         delta = counters()
         follower_delta = delta.get(self.FOLLOWER, {})
         total_delta = delta.get("_total", {})
-        result.observations["follower_fetch_counters"] = _common.counter_values(cl, follower_delta, (
+        follower_values = _common.counter_values(cl, follower_delta, (
             "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASRootCompareSwap",
             "CASBlobHead", "CASBlobHeadFirst"))
+        result.observations["follower_fetch_counters"] = follower_values
         result.observations["total_fetch_counters"] = _common.counter_values(cl, total_delta, (
             "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASRootCompareSwap"))
 
         # --- VERDICT: follower does NOT re-upload existing large blob bodies ----------------------
-        follower_body_puts = _blob_body_puts(follower_delta)
+        follower_body_puts = follower_values["CASBlobPut"]
         follower_reused, follower_reuse = _common.blob_reuse(cl, follower_delta)
         # A re-upload of the whole table would be ~nparts full payloads worth of CASBlobPut. The
         # follower publishes its own refs/sidecars (small CASRootCompareSwap + maybe tiny metadata puts) but
         # the big bodies must be recognized as already present (dedup / body-put-avoided).
         big_body_count = nparts  # one merged part => fewer, but bounded well below this after OPTIMIZE
-        within_bound = follower_body_puts <= big_body_count
         name = "follower relinks without re-uploading big blobs"
         expected = "follower CASBlobPut for big bodies ~ 0; CASBlobPutDeduplicated/BodyPutAvoided > 0"
         observed = f"follower CASBlobPut={follower_body_puts} {follower_reuse}"
-        if within_bound and follower_body_puts > 0 and follower_reused is None:
+        if not isinstance(follower_body_puts, int):
+            result.add(Verdict.inconclusive(name, expected, observed))
+        elif (within_bound := follower_body_puts <= big_body_count) and follower_body_puts > 0 \
+                and follower_reused is None:
             result.add(Verdict.inconclusive(name, expected, observed))
         else:
             ok = within_bound and (bool(follower_reused) or follower_body_puts == 0)
@@ -372,10 +374,14 @@ class S20(Scenario):
                 "" if ok else
                 "the follower re-uploaded large blob bodies on fetch — fetch should relink shared "
                 "content (dedup), not duplicate payload per replica; investigate the fetch/relink path"))
-        follower_root_cas = int(follower_delta.get("CASRootCompareSwap", 0))
+        published, follower_root_cas = _common.counter_at_least(follower_values, "CASRootCompareSwap", 1)
         if _common.skip_if_removed(result, cl, "CASRootCompareSwap", "follower publishes its own refs"):
             pass
-        elif follower_root_cas > 0:
+        elif published is None:
+            result.add(Verdict.inconclusive(
+                "follower publishes its own refs",
+                "follower CASRootCompareSwap > 0 (own refs/sidecars)", follower_root_cas))
+        elif published:
             result.add(Verdict("follower publishes its own refs",
                                "follower CASRootCompareSwap > 0 (own refs/sidecars) without body duplication",
                                follower_root_cas, "pass"))
@@ -484,22 +490,21 @@ class S21(Scenario):
             cl.node1.query(f"SELECT * FROM {table} WHERE id = {warm_id} FORMAT Null")
         pl_s = time.monotonic() - t_pl
         pl_delta = counters_pl().get("_total", {})
-        root_get = int(pl_delta.get("CASRootGet", 0))
-        root_head = int(pl_delta.get("CASRootHead", 0))
+        pl_values = _common.counter_values(cl, pl_delta, ("CASRootGet", "CASRootHead", "CASBlobGet"))
         result.observations["point_lookup_counters"] = {
-            "CASRootGet": root_get, "CASRootHead": root_head,
-            "CASBlobGet": _common.counter_values(cl, pl_delta, ("CASBlobGet",))["CASBlobGet"],
+            "CASRootGet": pl_values["CASRootGet"], "CASRootHead": pl_values["CASRootHead"],
+            "CASBlobGet": pl_values["CASBlobGet"],
             "lookups": point_lookups, "elapsed_s": round(pl_s, 2)}
         # Bound: a linear re-decode would be ~point_lookups * (#parts) root GETs. We assert the actual
         # CASRootGet is well below that linear floor (decode cache amortizes repeats).
         linear_floor = point_lookups * nparts
-        ok_root = root_get < linear_floor
-        result.add(Verdict.check(
+        ok_root, root_get = _common.counter_at_most(pl_values, "CASRootGet", linear_floor - 1)
+        result.add(_common.decided(
             "repeated point lookups don't re-fetch root per file",
             f"CASRootGet over {point_lookups} identical lookups << {linear_floor} (= N*parts)",
             f"{root_get} CASRootGet for {point_lookups} repeated lookups across {nparts} parts",
             ok_root,
-            "" if ok_root else
+            "" if ok_root is not False else
             "CASRootGet scaled ~linearly with repeated identical lookups — the root decode cache is "
             "not amortizing repeats; each query re-fetches+re-decodes the same root shard"))
 
@@ -507,14 +512,14 @@ class S21(Scenario):
         # A 1-column scan must fetch far fewer blob bodies than an all-column scan.
         counters_1col = _common.counters_window(ctx)
         cl.node1.query(f"SELECT sum(length(c0)) FROM {table} FORMAT Null")
-        d1 = counters_1col().get("_total", {})
-        blob_get_1col = int(d1.get("CASBlobGet", 0))
+        one_values = _common.counter_values(cl, counters_1col().get("_total", {}), ("CASBlobGet",))
+        blob_get_1col = one_values["CASBlobGet"]
 
         all_cols_expr = " + ".join(f"length({c})" for c in data_cols)
         counters_allcol = _common.counters_window(ctx)
         cl.node1.query(f"SELECT sum({all_cols_expr}) FROM {table} FORMAT Null")
-        dall = counters_allcol().get("_total", {})
-        blob_get_all = int(dall.get("CASBlobGet", 0))
+        blob_get_all = _common.counter_values(
+            cl, counters_allcol().get("_total", {}), ("CASBlobGet",))["CASBlobGet"]
         result.observations["column_subset_blob_get"] = {
             "one_col_CasBlobGet": blob_get_1col, "all_col_CasBlobGet": blob_get_all,
             "ncols": ncols}
@@ -525,20 +530,25 @@ class S21(Scenario):
         # inconclusive rather than issuing a vacuous pass or a meaningless fail.
         if blob_get_removed:
             pass
-        elif blob_get_1col == 0 and blob_get_all == 0:
+        elif not isinstance(blob_get_all, int):
+            result.add(Verdict.inconclusive(
+                "column-subset fetches only required blobs",
+                f"1-column CASBlobGet << all-column CASBlobGet (~1/{ncols})",
+                f"1col={blob_get_1col} all={blob_get_all}"))
+        elif compat.floor_of(one_values, "CASBlobGet") == 0 and blob_get_all == 0:
             result.add(Verdict.inconclusive(
                 "column-subset fetches only required blobs",
                 f"1-column CASBlobGet << all-column CASBlobGet (~1/{ncols})",
                 f"1col=0 all=0 — both scans hit the blob cache entirely at this scale; "
                 "cannot compare blob-get counts (increase scale or payload to spill the cache)"))
         else:
-            ok_subset = blob_get_1col < blob_get_all
-            result.add(Verdict.check(
+            ok_subset, shown = _common.counter_at_most(one_values, "CASBlobGet", blob_get_all - 1)
+            result.add(_common.decided(
                 "column-subset fetches only required blobs",
                 f"1-column CASBlobGet << all-column CASBlobGet (~1/{ncols})",
-                f"1col={blob_get_1col} all={blob_get_all}",
+                f"1col={shown} all={blob_get_all}",
                 ok_subset,
-                "" if ok_subset else
+                "" if ok_subset is not False else
                 "a 1-column SELECT fetched as many blob bodies as an all-column scan — the read path is "
                 "not pruning unread columns' blobs"))
 

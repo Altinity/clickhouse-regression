@@ -172,7 +172,8 @@ class S06(Scenario):
                 )
             except Exception as e:
                 ctx.log(f"S06: subset scan raised: {e}")
-            subset_gets = C.counter_values(cl, cw().get("_total", {}), ("CASBlobGet",))["CASBlobGet"]
+            subset_values = C.counter_values(cl, cw().get("_total", {}), ("CASBlobGet",))
+            subset_gets = subset_values["CASBlobGet"]
             cl.node1.command("SYSTEM DROP MARK CACHE")
             cl.node1.command("SYSTEM DROP UNCOMPRESSED CACHE")
             cw2 = C.counters_window(cl)
@@ -186,7 +187,7 @@ class S06(Scenario):
             all_gets = C.counter_values(cl, cw2().get("_total", {}), ("CASBlobGet",))["CASBlobGet"]
             result.observations["s06_subset_CasBlobGet"] = subset_gets
             result.observations["s06_allcol_CasBlobGet"] = all_gets
-            if not isinstance(subset_gets, int) or not isinstance(all_gets, int):
+            if not isinstance(all_gets, int):
                 result.add(
                     Verdict.inconclusive(
                         "column-subset avoids full fetch",
@@ -195,12 +196,13 @@ class S06(Scenario):
                     )
                 )
             elif all_gets > 0:
+                few_gets, shown = C.counter_at_most(subset_values, "CASBlobGet", max(1, all_gets // 2) - 1)
                 result.add(
-                    Verdict.check(
+                    C.decided(
                         "column-subset avoids full fetch",
                         f"subset CASBlobGet << all-column ({subset_cols}/{n_cols} cols)",
-                        f"subset={subset_gets} all={all_gets}",
-                        subset_gets < max(1, all_gets // 2),
+                        f"subset={shown} all={all_gets}",
+                        few_gets,
                     )
                 )
             else:
@@ -359,8 +361,9 @@ class S08(Scenario):
                 "max": round(latencies[-1], 4),
             }
         delta = counters().get("_total", {})
-        cas_conflict = delta.get("CASRootCompareSwapConflict", 0)
-        cas_total = delta.get("CASRootCompareSwap", 0)
+        cas_values = C.counter_values(cl, delta, ("CASRootCompareSwapConflict", "CASRootCompareSwap"))
+        cas_conflict = cas_values["CASRootCompareSwapConflict"]
+        cas_total = cas_values["CASRootCompareSwap"]
         result.add(
             Verdict.check(
                 "no CA-metadata insert failures",
@@ -412,6 +415,12 @@ class S08(Scenario):
             )
         if C.skip_if_removed(result, cl, "CASRootCompareSwap", "CAS contention bounded"):
             pass
+        elif not isinstance(cas_conflict, int) or not isinstance(cas_total, int):
+            result.add(
+                Verdict.inconclusive(
+                    "CAS contention bounded", "conflict ratio bounded", f"{cas_conflict}/{cas_total}"
+                )
+            )
         elif cas_total > 0:
             ratio = cas_conflict / cas_total
             result.add(

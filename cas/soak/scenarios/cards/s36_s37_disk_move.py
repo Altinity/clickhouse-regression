@@ -44,6 +44,7 @@ from ..framework import cluster_boot, gc as gc_mod, lifecycle, observe, sql
 from ..framework import assertions as assertions_mod
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
+from soak import compat
 from . import _common
 
 MIB = 1024 * 1024
@@ -244,14 +245,18 @@ class S36(Scenario):
                                  _parts_by_disk(cl.node1, table, partition=str(move_pk)),
                                  moved_partition_ok))
 
-        blob_puts = int(to_ca_delta.get("CASBlobPut", 0)) + int(to_ca_delta.get("CASBlobPutDeduplicated", 0))
-        result.observations["to_ca_counters"] = _common.counter_values(cl, to_ca_delta, (
+        to_ca_values = _common.counter_values(cl, to_ca_delta, (
             "CASBlobPut", "CASBlobPutDeduplicated", "CASManifestPut", "CASRootCompareSwap"))
-        result.add(Verdict.check(
+        # Either counter alone proves a write; a failure needs both read as 0.
+        wrote = [_common.counter_at_least(to_ca_values, k, 1)[0] for k in ("CASBlobPut", "CASBlobPutDeduplicated")]
+        published = True if True in wrote else (False if wrote == [False, False] else None)
+        blob_puts = f"CASBlobPut={to_ca_values['CASBlobPut']} Dedup={to_ca_values['CASBlobPutDeduplicated']}"
+        result.observations["to_ca_counters"] = to_ca_values
+        result.add(_common.decided(
             "TO-CA move publishes via the normal build path",
             "blobs/manifest/refs written (CASBlobPut/CASBlobPutDeduplicated > 0)",
-            f"CASBlobPut+Dedup={blob_puts}", blob_puts > 0,
-            "" if blob_puts > 0 else "no blob/manifest writes observed during the TO-CA move"))
+            blob_puts, published,
+            "" if published is not False else "no blob/manifest writes observed during the TO-CA move"))
 
         fsck_to_ca = lifecycle.fsck_summary()
         result.observations["fsck_after_to_ca"] = fsck_to_ca
@@ -356,25 +361,28 @@ class S36(Scenario):
         counters_dedup_a = _common.counters_window(ctx)
         cl.node1.command(f"ALTER TABLE {dedup_table_a} MOVE PARTITION ID 'all' TO DISK 'ca'", timeout=300)
         delta_a = counters_dedup_a().get("_total", {})
-        a_puts = int(delta_a.get("CASBlobPut", 0))
-        a_dedup_puts = int(delta_a.get("CASBlobPutDeduplicated", 0))
+        values_a = _common.counter_values(cl, delta_a, ("CASBlobPut", "CASBlobPutDeduplicated"))
+        a_puts = values_a["CASBlobPut"]
+        a_dedup_puts = values_a["CASBlobPutDeduplicated"]
 
         counters_dedup_b = _common.counters_window(ctx)
         cl.node1.command(f"ALTER TABLE {dedup_table_b} MOVE PARTITION ID 'all' TO DISK 'ca'", timeout=300)
         delta_b = counters_dedup_b().get("_total", {})
-        b_puts = int(delta_b.get("CASBlobPut", 0))
-        b_dedup_puts = int(delta_b.get("CASBlobPutDeduplicated", 0))
+        values_b = _common.counter_values(cl, delta_b, ("CASBlobPut", "CASBlobPutDeduplicated"))
+        b_puts = values_b["CASBlobPut"]
+        b_dedup_puts = values_b["CASBlobPutDeduplicated"]
 
         result.observations["dedup_on_to_ca_counters"] = {
             "table_a_CasBlobPut": a_puts, "table_a_CasBlobPutDeduplicated": a_dedup_puts,
             "table_b_CasBlobPut": b_puts, "table_b_CasBlobPutDeduplicated": b_dedup_puts,
         }
-        dedup_ok = a_puts > 0 and b_puts == 0
-        result.add(Verdict.check(
+        dedup_ok = compat.all_of(_common.counter_at_least(values_a, "CASBlobPut", 1)[0],
+                                  _common.counter_at_most(values_b, "CASBlobPut", 0)[0])
+        result.add(_common.decided(
             "MOVE TO-CA of byte-identical content dedups instead of re-uploading",
             "table A uploads (CASBlobPut>0) and table B's byte-identical move does not (CASBlobPut==0)",
             f"table_a CASBlobPut={a_puts} / table_b CASBlobPut={b_puts}", dedup_ok,
-            "" if dedup_ok else
+            "" if dedup_ok is not False else
             "table A's real upload or table B's dedup-skip did not happen as expected"))
 
         oracle_dedup_a = cl.node1.query(sql.table_checksum_query(dedup_table_a)).strip()
@@ -568,8 +576,8 @@ class S37(Scenario):
             "disk_name=ca for every part after MATERIALIZE TTL", placement_ttl_post, ttl_moved_ok,
             "" if ttl_moved_ok else
             "TTL MOVE TO VOLUME 'cas' did not relocate the part within the poll budget"))
-        result.observations["ttl_move_counters"] = {
-            k: int(ttl_delta.get(k, 0)) for k in ("CASBlobPut", "CASBlobPutDeduplicated", "CASManifestPut")}
+        result.observations["ttl_move_counters"] = _common.counter_values(
+            cl, ttl_delta, ("CASBlobPut", "CASBlobPutDeduplicated", "CASManifestPut"))
 
         # Neutralize the (permanently-expired) TTL rule now that the TTL-driven TO-CA move is
         # verified, BEFORE the explicit move-back and the downstream legs. The rule
@@ -647,8 +655,8 @@ class S37(Scenario):
         merge_delta = counters_merge().get("_total", {})
         placement_mixed_post = _parts_by_disk(cl.node1, mixed_table)
         result.observations["mixed_placement_after_merge"] = placement_mixed_post
-        result.observations["mixed_merge_counters"] = {
-            k: int(merge_delta.get(k, 0)) for k in ("CASBlobPut", "CASBlobPutDeduplicated", "CASManifestPut")}
+        result.observations["mixed_merge_counters"] = _common.counter_values(
+            cl, merge_delta, ("CASBlobPut", "CASBlobPutDeduplicated", "CASManifestPut"))
         merged_ok = len(placement_mixed_post) == 1 and next(iter(placement_mixed_post.values())) in (
             "local1", "local2", "ca")
         result.add(Verdict.check(

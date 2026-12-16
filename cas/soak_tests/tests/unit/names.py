@@ -444,6 +444,58 @@ def s13_cas_log_sums_without_rows(self):
     assert s13._ca_event_sum(empty, None, ("precommit",)) is None, error()
 
 
+@TestScenario
+@Name("a check an unread counter could decide is inconclusive")
+def decided_waits_for_an_unread_counter(self):
+    from cas.soak_tests.oracle.verdict import FAIL, INCONCLUSIVE, PASS
+
+    assert C.decided("x", "0", "at least 0 (not read: ch2)", None).status == INCONCLUSIVE, error()
+    assert C.decided("x", "0", "at least 3 (not read: ch2)", False).status == FAIL, error()
+    assert C.decided("x", "0", 0, True).status == PASS, error()
+
+
+@TestScenario
+@Name("a sum over windows keeps what the nodes that answered measured")
+def counter_values_sum_with_a_node_down(self):
+    fresh_shapes()
+    cluster = FakeCluster(FakeHttpNode("ch1", compat.OLD, []))
+    gap = compat.UnmeasuredCounters("ch2: connection refused", {"CASBlobPut": 3})
+    values = C.counter_values_sum(cluster, ({"CASBlobPut": 2}, gap), "CASBlobPut")
+    assert values == {"CASBlobPut": "not read: ch2: connection refused", "CASBlobPut at least": 5}, error(values)
+    assert C.counter_at_most(values, "CASBlobPut", 4)[0] is False, error()
+    both = C.counter_values_sum(cluster, ({"CASBlobPut": 2}, {"CASBlobPut": 1}), "CASBlobPut")
+    assert both == {"CASBlobPut": 3}, error(both)
+
+
+@TestScenario
+@Name("S23 round ops with a node down are a lower bound")
+def s23_round_ops_with_a_node_down(self):
+    from cas.soak_tests.cards import s23_s27
+
+    gap = compat.UnmeasuredCounters("ch2: connection refused", {"S3GetObject": 4})
+    ops = s23_s27._s3_api_ops(gap)
+    assert ops == {"S3GetObject": 4, "not read": "not read: ch2: connection refused"}, error(ops)
+    assert s23_s27._op_count(ops) == 4, error()
+    assert s23_s27._s3_api_ops({"S3GetObject": 2, "S3PutObject": 0}) == {"S3GetObject": 2}, error()
+
+
+@TestScenario
+@Name("S38 seal on a node that did not answer is not decided")
+def s38_seal_with_node1_down(self):
+    from cas.soak_tests.cards import s38
+
+    class Refusing(FakeHttpNode):
+        def query(self, sql, timeout=None, settings=None):
+            raise ConnectionRefusedError("connection refused")
+
+    fresh_shapes()
+    ok, shown = s38._sealed(FakeCluster(Refusing("ch1", compat.OLD, [])))
+    assert ok is None and "not read" in shown, error((ok, shown))
+    fresh_shapes()
+    sealed = FakeCluster(FakeHttpNode("ch1", compat.OLD, [("event LIKE 'CAS%'", "CASRefRecoveryEpochSealed\t1")]))
+    assert s38._sealed(sealed) == (True, 1), error()
+
+
 @TestFeature
 @Name("names")
 def feature(self):

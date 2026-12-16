@@ -167,6 +167,13 @@ def _zstd_compress(data: bytes) -> bytes:
     return zstandard.ZstdCompressor().compress(data)
 
 
+def _sealed(cl):
+    """`(ok, shown)` for "node1 has sealed an epoch since its start"; `ok` is None when node1's
+    counters were not read."""
+    values = _common.counter_values(cl, observe.events_snapshot(cl.node1), ("CASRefRecoveryEpochSealed",))
+    return _common.counter_at_least(values, "CASRefRecoveryEpochSealed", 1)
+
+
 def _s3_client():
     import boto3
     from botocore.config import Config
@@ -389,16 +396,16 @@ class S38(Scenario):
         # CAS-walk closes every epoch below the live one.
         # =====================================================================================
         pre_inject_checksum = cl.node1.query(sql.table_checksum_query(_TABLE)).strip()
-        sealed = observe.events_snapshot(cl.node1).get("CASRefRecoveryEpochSealed", 0)
+        sealed_ok, sealed = _sealed(cl)
         result.observations["recovery_seal"] = {"CASRefRecoveryEpochSealed": sealed}
-        result.add(Verdict.check(
+        result.add(_common.decided(
             "the unclean restart's recovery sealed the dead epoch",
             "CASRefRecoveryEpochSealed > 0 (system.events, fresh since this process's start)",
-            sealed, sealed > 0,
-            "" if sealed > 0 else "no epoch seal was minted since ch1 restarted — the CAS-walk closes "
+            sealed, sealed_ok,
+            "" if sealed_ok is not False else "no epoch seal was minted since ch1 restarted — the CAS-walk closes "
                                   "every epoch below the live one by arithmetic, so a zero here means "
                                   "the walk never ran or the namespace has no dead epoch at all"))
-        if not sealed:
+        if not sealed_ok:
             _common.standard_end(ctx, result, [_TABLE])
             return
 
@@ -557,7 +564,7 @@ class S38(Scenario):
 
         rerecovered_checksum = cl.node1.query(sql.table_checksum_query(_TABLE)).strip()
         still_unaffected = rerecovered_checksum == pre_inject_checksum
-        clean_sealed = observe.events_snapshot(cl.node1).get("CASRefRecoveryEpochSealed", 0)
+        clean_sealed_ok, clean_sealed = _sealed(cl)
         result.observations["clean_restart"] = {
             "healthy": healthy_clean, "CASRefRecoveryEpochSealed": clean_sealed,
             "checksum": rerecovered_checksum}
@@ -567,11 +574,11 @@ class S38(Scenario):
             f"pre={pre_inject_checksum!r} re-recovered={rerecovered_checksum!r}", still_unaffected,
             "" if still_unaffected else "a from-scratch recovery ABSORBED the injected log — the "
                                         "seal did not cover the region above it"))
-        result.add(Verdict.check(
+        result.add(_common.decided(
             "a CLEAN restart seals its predecessor's epoch too",
             "CASRefRecoveryEpochSealed > 0 on the cleanly-restarted process",
-            clean_sealed, clean_sealed > 0,
-            "" if clean_sealed > 0 else "the cleanly-restarted process minted no seal — sealing must "
+            clean_sealed, clean_sealed_ok,
+            "" if clean_sealed_ok is not False else "the cleanly-restarted process minted no seal — sealing must "
                                         "be decided by arithmetic (every epoch below the live one is "
                                         "closed), not by an unclean-boundary flag"))
 
