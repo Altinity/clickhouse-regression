@@ -611,7 +611,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     try:
         residual = drive_gc_to_fixpoint(
             cluster,
-            lambda: run_fsck(FSCK_CONTAINER, detail=False, timeout_s=FSCK_SUMMARY_TIMEOUT_S, partial=True)["unreachable"],
+            lambda: run_fsck(FSCK_CONTAINER, detail=False, timeout_s=FSCK_SUMMARY_TIMEOUT_S, partial=True).get("unreachable"),
             pool_bytes_fn=lambda: pool_size()[1],
             drain_interval_s=METRICS_INTERVAL_S,
             log_fn=log,

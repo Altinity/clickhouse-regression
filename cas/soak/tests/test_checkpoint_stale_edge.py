@@ -154,3 +154,21 @@ def test_a_timed_out_fsck_skips_the_assert_rather_than_faking_it(stubbed):
     stubbed["install"](fsck)
     _run()
     assert not any("stale_edge=0" in m for m in stubbed["log"])
+
+
+def test_an_unmeasured_unreachable_reaches_the_gc_drive_as_none(stubbed, monkeypatch):
+    seen = []
+
+    def drive(cluster, unreachable_fn, **kwargs):
+        seen.append(unreachable_fn())
+        return None
+
+    monkeypatch.setattr(run_mod, "drive_gc_to_fixpoint", drive)
+    summary = dict(CLEAN_SUMMARY)
+    del summary["unreachable"]
+    stubbed["install"](lambda detail: dict(summary))
+    try:
+        _run()
+    except CheckpointFailure:
+        pass
+    assert seen == [None]
