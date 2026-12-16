@@ -5,34 +5,54 @@ import json
 from testflows.asserts import error
 from testflows.core import *
 
-# ``SYSTEM CAS GC RUN`` result, one row per disk. Names and types match
-# ``contentAddressedGcRoundColumns`` in InterpreterSystemQuery.cpp.
-# Counters on a deferred row, or a row that did not acquire the lease, are zero.
-# The SRS text also names ``entries_redelete_failed``; the command does not return it.
-GC_RUN_COLUMNS = (
-    "disk",
-    "acquired_lease",
-    "deferred",
-    "round",
-    "candidates_marked",
-    "objects_deleted",
-    "objects_absent",
-    "objects_replaced",
-    "objects_spared",
-    "manifests_deleted",
-    "entries_condemned",
-    "entries_graduated",
-    "entries_redeleted",
-    "fence_outs",
-    "anomalies",
-    "pending_candidates",
-    "pending_condemned",
-    "pending_retired",
-)
+# Builds that report the same version string return different
+# ``SYSTEM CAS GC RUN`` columns, so the row's own keys select the shape.
+# Each shape lists the columns the suite reads. A row must have all of them:
+# a missing column fails the parse rather than being read as zero. Columns the
+# suite does not read may come and go.
+GC_RUN_SHAPES = {
+    # The outcome is in two flags.
+    "legacy": (
+        "disk",
+        "acquired_lease",
+        "deferred",
+        "objects_deleted",
+        "manifests_deleted",
+    ),
+    # Named as in ``system.cas_gc_log``, with the outcome in ``status``.
+    "typed": (
+        "disk_name",
+        "status",
+        "blobs_deleted",
+        "manifests_deleted",
+    ),
+}
+
+# A failed or cancelled round raises instead of returning a row.
+GC_RUN_STATUSES = ("Ok", "NotLeader", "TooFewChanges")
+
+
+def gc_run_shape(row):
+    """Return the name of the ``GC_RUN_SHAPES`` entry whose columns ``row`` has."""
+    for name, columns in GC_RUN_SHAPES.items():
+        if all(column in row for column in columns):
+            return name
+
+    differences = "\n".join(
+        f"  {name}: missing {[column for column in columns if column not in row]}"
+        for name, columns in GC_RUN_SHAPES.items()
+    )
+    assert False, error(
+        f"unknown SYSTEM CAS GC RUN row shape:\n{differences}\nrow: {row}"
+    )
 
 
 def parse_gc_run_report(output, disk):
-    """Parse the one JSONEachRow object ``SYSTEM CAS GC RUN`` printed for ``disk``."""
+    """Parse the one JSONEachRow object ``SYSTEM CAS GC RUN`` printed for ``disk``.
+
+    Returns the same keys for every shape: ``disk``, ``shape``, ``status``
+    (one of ``GC_RUN_STATUSES``), ``blobs_deleted`` and ``manifests_deleted``.
+    """
     rows = []
     for line in output.splitlines():
         line = line.strip()
@@ -44,13 +64,32 @@ def parse_gc_run_report(output, disk):
     )
 
     row = rows[0]
-    missing = [name for name in GC_RUN_COLUMNS if name not in row]
-    assert not missing, error(f"GC report for {disk} is missing {missing}: {row}")
-    assert row["disk"] == disk, error(row)
+    shape = gc_run_shape(row)
+    empty = [name for name in GC_RUN_SHAPES[shape] if row[name] is None]
+    assert not empty, error(f"GC report for {disk} has NULL in {empty}: {row}")
+    if shape == "legacy":
+        if not int(row["acquired_lease"]):
+            status = "NotLeader"
+        elif int(row["deferred"]):
+            status = "TooFewChanges"
+        else:
+            status = "Ok"
+        parsed = {
+            "disk": row["disk"],
+            "status": status,
+            "blobs_deleted": int(row["objects_deleted"]),
+        }
+    else:
+        parsed = {
+            "disk": row["disk_name"],
+            "status": row["status"],
+            "blobs_deleted": int(row["blobs_deleted"]),
+        }
 
-    parsed = {"disk": row["disk"]}
-    for name in GC_RUN_COLUMNS[1:]:
-        parsed[name] = int(row[name])
+    parsed["shape"] = shape
+    parsed["manifests_deleted"] = int(row["manifests_deleted"])
+    assert parsed["disk"] == disk, error(row)
+    assert parsed["status"] in GC_RUN_STATUSES, error(row)
     return parsed
 
 
@@ -71,7 +110,7 @@ def run_garbage_collection(self, disk, node=None):
 
     The row is the ``SYSTEM CAS GC RUN`` result. Reclamation is staged: a round
     condemns unreachable blobs, a later round graduates them, and a round after
-    that deletes the bodies. ``objects_deleted`` on the condemning round stays 0.
+    that deletes the bodies. ``blobs_deleted`` on the condemning round stays 0.
     """
     if node is None:
         node = self.context.node
