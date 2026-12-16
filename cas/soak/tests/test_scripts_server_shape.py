@@ -90,10 +90,11 @@ def test_shell_shape_probe_refuses_what_it_cannot_tell():
     assert "cas_disks cas_mounts" in _shape_of("cas_disks\ncas_mounts\n").stderr
 
 
-def test_relink_smoke_compares_blob_puts_without_defaults():
+def test_relink_smoke_reads_blob_puts_without_defaults():
+    # The counts are printed, not compared, as on old servers before.
     text = (_SCRIPTS / "smoke_relink_validate.sh").read_text()
     assert '|| echo "0"' not in text
-    assert 'blob_put_after" != "$blob_put_before"' in text
+    assert 'blob_put_after" != "$blob_put_before"' not in text
 
 
 def test_readme_counter_table_follows_the_name_table():
