@@ -142,6 +142,99 @@ def summary_zero_with_no_unreferenced_blobs_is_genuinely_clean(self):
     assert verdict == "clean", error()
 
 
+NEW_SUMMARY_LINE = (
+    "status=Ok first_failure_reason= is_partial=0 blobs_missing=0 "
+    "manifests_missing_or_mismatched=0 namespaces_chain_broken=0 gc_runs_corrupted=0 "
+    "keys_unparsable=0 namespaces_unchecked=0 ref_records_walked=9 intents_stored_bytes=96 "
+    "blobs_listed_stored_bytes=4000 blobs_reachable=120 blobs_referenced=120 "
+    "blob_references=456 blob_references_payload_bytes=8192 blobs_unreferenced=5 "
+    "blobs_unreferenced_scheduled_for_deletion=3 blobs_awaiting_fold=2 blobs_unaccounted=0 "
+    "manifests_unreferenced=2"
+)
+
+
+@TestScenario
+@Name("new fsck summary gets the old keys")
+def new_summary_gets_the_old_keys(self):
+    r = parse_fsck_stdout(
+        "cas-fsck: walking refs: 9 refs\n" + NEW_SUMMARY_LINE + "\n", exit_code=0, detail=False
+    )
+    assert r["status"] == "Ok" and r["reachable"] == 120, error()
+    assert r["dangling"] == 0 and r["unreachable"] == 7, error()
+    assert r["pending_gc"] == 3 and r["awaiting_gc"] == 2 and r["unaccounted"] == 0, error()
+    assert r["physical_bytes"] == 4096 and r["referenced_logical_bytes"] == 8192, error()
+    assert r["distinct_blobs"] == 120 and r["total_blob_refs"] == 456, error()
+    assert r["partial"] == 0 and "reason" not in r, error()
+
+
+@TestScenario
+@Name("new partial fsck summary carries the failure reason")
+def new_partial_summary_reason(self):
+    line = NEW_SUMMARY_LINE.replace(
+        "status=Ok first_failure_reason= is_partial=0",
+        "status=Partial first_failure_reason=DeadlineExceeded is_partial=1",
+    )
+    r = parse_fsck_summary(line)
+    assert r["partial"] == 1 and r["reason"] == "DeadlineExceeded", error()
+
+
+@TestScenario
+@Name("new fsck detail classes get the old names")
+def new_detail_classes_get_the_old_names(self):
+    out = (
+        NEW_SUMMARY_LINE + "\n"
+        "missing\tpool/blobs/aa/1\t10\n"
+        "manifest-unreferenced\tpool/cas/manifests/ns/m1\t20\treclaimable-pre-precommit\n"
+        "pending-gc\tpool/blobs/bb/2\t30\n"
+    )
+    r = parse_fsck_stdout(out, exit_code=1, detail=True)
+    assert [row["class"] for row in r["detail"]] == ["dangling", "unreachable", "pending-gc"], error()
+    assert "unknown_detail_classes" not in r, error()
+
+
+@TestScenario
+@Name("unmeasured stale_edge of a new server is unchecked")
+def new_unmeasured_stale_edge_is_unchecked(self):
+    r = parse_fsck_summary(NEW_SUMMARY_LINE)
+    assert "stale_edge" not in r, error()
+    for detail in (False, True):
+        verdict, why = stale_edge_verdict(r, detail=detail)
+        assert verdict == "unchecked", error()
+        assert "blobs_with_stale_references" in why, error()
+
+
+@TestScenario
+@Name("new summary with no unreferenced objects is clean")
+def new_summary_without_unreferenced_is_clean(self):
+    line = NEW_SUMMARY_LINE.replace("blobs_unreferenced=5", "blobs_unreferenced=0").replace(
+        "manifests_unreferenced=2", "manifests_unreferenced=0"
+    )
+    verdict, _ = stale_edge_verdict(parse_fsck_summary(line), detail=False)
+    assert verdict == "clean", error()
+
+
+@TestScenario
+@Name("measured stale_edge of a new server is read")
+def new_measured_stale_edge_is_read(self):
+    r = parse_fsck_summary(NEW_SUMMARY_LINE + " blobs_with_stale_references=2")
+    verdict, _ = stale_edge_verdict(r, detail=True)
+    assert r["stale_edge"] == 2 and verdict == "found", error()
+
+
+@TestScenario
+@Name("parse dryrun of a new server")
+def parse_dryrun_new_server(self):
+    out = (
+        "is_snapshot_adopted=1\n"
+        "blobs_previewed=1\n"
+        "gc_shard=0 blobs_previewed=1 status=Ok reason_code=\n"
+        "condemned\tpool/blobs/ab/abcd\t100\n"
+    )
+    r = parse_dryrun(out)
+    assert r["count"] == 1, error()
+    assert [e["key"] for e in r["entries"]] == ["pool/blobs/ab/abcd"], error()
+
+
 @TestFeature
 @Name("fsck")
 def feature(self):

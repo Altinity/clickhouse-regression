@@ -2,6 +2,8 @@
 
 import re
 
+from cas.tests.steps import compat
+
 PARTIAL_MARGIN_S = 20
 
 # clickhouse disks writes cursor-control and color even when stdout is a file.
@@ -28,7 +30,17 @@ def parse_fsck_summary(line: str) -> dict:
 
     On a ``--partial`` scan the line ends with ``reason='...'`` which can contain
     spaces; that field is trimmed off and parsed separately.
+
+    A line of a new server (``status=...``) also gets the old keys, summed from
+    the new ones; ``reason`` is then ``first_failure_reason``.
     """
+    if line.strip().startswith(compat.FSCK_NEW_SUMMARY_START):
+        out = compat.fsck_summary_as_old(compat.parse_key_values(line))
+        out["new_summary"] = True
+        if out.get("first_failure_reason"):
+            out["reason"] = out["first_failure_reason"]
+        return out
+
     marker = " reason='"
     reason = None
     idx = line.find(marker)
@@ -52,6 +64,7 @@ def parse_fsck_detail(stdout: str) -> tuple[list[dict], list[str]]:
     unknown_classes: set[str] = set()
     for ln in stdout.splitlines():
         parts = ln.split("\t")
+        parts[0] = compat.FSCK_DETAIL_CLASSES.get(parts[0], parts[0])
         if (
             len(parts) >= 3
             and parts[0] not in KNOWN_DETAIL_CLASSES
@@ -74,7 +87,11 @@ def _plain_fsck_line(line: str) -> str:
 def parse_fsck_stdout(stdout: str, *, exit_code: int, detail: bool) -> dict:
     """Build the fsck result dict the checkpoint asserts on."""
     summary_line = next(
-        (plain for ln in stdout.splitlines() if (plain := _plain_fsck_line(ln)).startswith("reachable=")),
+        (
+            plain
+            for ln in stdout.splitlines()
+            if (plain := _plain_fsck_line(ln)).startswith(("reachable=", compat.FSCK_NEW_SUMMARY_START))
+        ),
         "",
     )
     res = parse_fsck_summary(summary_line) if summary_line else {}
@@ -92,8 +109,20 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
     """Decide whether an fsck result proves the stale-edge class is empty.
 
     Verdict is one of ``absent``, ``found``, ``clean``, ``unchecked``.
-    A missing ``stale_edge`` key fails closed (binary predates the class).
+    A missing ``stale_edge`` key fails closed (binary predates the class), except
+    on a new server, which prints it only when the scan measured it.
     """
+    if "stale_edge" not in fsck_result and fsck_result.get("new_summary"):
+        if not detail and not fsck_result.get("partial") and fsck_result.get("unreachable") == 0:
+            return (
+                "clean",
+                "stale_edge == 0 implied: the summary counted zero unreferenced blobs",
+            )
+        return (
+            "unchecked",
+            "stale_edge was NOT checked: cas-fsck prints blobs_with_stale_references "
+            "only when a --detail scan measured it, and this scan did not",
+        )
     if "stale_edge" not in fsck_result:
         return (
             "absent",
@@ -144,7 +173,7 @@ def parse_dryrun(text: str) -> dict:
         line = raw.strip()
         if not line:
             continue
-        if line.startswith("preview_deletes="):
+        if line.startswith(tuple(f"{key}=" for key in compat.DRYRUN_COUNT_KEYS.values())):
             count = int(line.split("=", 1)[1])
         else:
             parts = line.split("\t")
