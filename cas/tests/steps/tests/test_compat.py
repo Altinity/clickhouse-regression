@@ -268,6 +268,29 @@ class RequestCells(unittest.TestCase):
         gc_get = compat.lookup(NEW, EVENT, "CASGCGet")
         self.assertEqual(compat.request_cells_sum(cells, gc_get), 11)
 
+    def test_a_line_the_parser_does_not_know_fails(self):
+        for text in (
+            "blob\tput\tok\n",
+            "blob\tput\tok\tmany\n",
+            "blobs\tput\tok\t1\n",
+            "blob\tupload\tok\t1\n",
+            "blob\tput\tgone\t1\n",
+        ):
+            with self.assertRaises(ValueError, msg=text):
+                compat.parse_request_cells(text)
+
+    def test_unmeasured_counters_cannot_be_read(self):
+        gap = compat.UnmeasuredCounters("ch2: connection refused")
+        for read in (
+            lambda: gap["CASBlobPut"],
+            lambda: gap.get("CASBlobPut", 0),
+            lambda: "CASBlobPut" in gap,
+            lambda: list(gap.items()),
+            lambda: bool(gap),
+        ):
+            with self.assertRaisesRegex(compat.CountersUnavailable, "ch2: connection refused"):
+                read()
+
     def test_missing_cell_is_zero(self):
         cells = compat.parse_request_cells(self.CELLS)
         self.assertEqual(

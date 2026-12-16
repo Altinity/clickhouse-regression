@@ -12,6 +12,7 @@ from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
 from cas.soak_tests.steps.chaos import apply_fault
 from cas.soak_tests.steps.observe import wait_cluster_healthy
+from cas.tests.steps import compat
 
 _TABLE = "s42_alloc"
 _UNACCOUNTED_POLLS = 4
@@ -58,8 +59,8 @@ def _events(node):
         txt = node.query(
             f"SELECT event, value FROM system.events WHERE event IN ('{names}') FORMAT TabSeparated"
         )
-    except Exception:
-        return {}
+    except Exception as e:
+        return compat.UnmeasuredCounters(f"{node.container}: {e}")
     out = {}
     for line in (txt or "").splitlines():
         if "\t" in line:

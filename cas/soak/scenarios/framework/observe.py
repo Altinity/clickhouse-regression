@@ -142,15 +142,16 @@ def classify_pool_path(key: str) -> str:
 
 def events_snapshot(node) -> dict:
     """Snapshot the cumulative `Cas*`/`DiskS3*`/`S3*` counters from `system.events` on one node.
-    Returns {event_name: value}. Empty dict on a legitimate probe gap (node unreachable); any other
-    query failure RAISES rather than returning an empty snapshot (`_is_benign_probe_gap`) —
+    Returns {event_name: value}. On a legitimate probe gap (node unreachable) returns
+    `compat.UnmeasuredCounters`, which raises when a counter is read; any other
+    query failure RAISES (`_is_benign_probe_gap`) —
     `system.events` is a built-in table that always exists, so anything else here is a harness bug.
 
     On new servers the old CAS counter names are added from their successors (`compat.NAMES`), so a
     delta of two snapshots reads `CASBlobPut` and the other old names on both server shapes. A counter
     with no successor stays absent: check `shape.removed_event_reason` before reading one."""
+    shape = server_shape(node)
     try:
-        shape = server_shape(node)
         txt = node.query(
             "SELECT event, value FROM system.events "
             "WHERE event LIKE 'CAS%' OR event LIKE 'DiskS3%' OR event LIKE 'S3%' "
@@ -159,7 +160,7 @@ def events_snapshot(node) -> dict:
     except Exception as e:
         if not _is_benign_probe_gap(e):
             raise
-        return {}
+        return compat.UnmeasuredCounters(f"{node.container}: {e}")
     out = {}
     for line in txt.splitlines():
         if "\t" in line:
@@ -172,18 +173,7 @@ def events_snapshot(node) -> dict:
     return out
 
 
-def events_delta(before: dict, after: dict) -> dict:
-    """after - before for every key present in `after`, dropping zero deltas. Negative deltas (a
-    counter reset by a server restart mid-window) are clamped to the raw `after` value and flagged
-    via a companion key so the report can see the reset happened."""
-    out = {}
-    for k, v in after.items():
-        d = v - before.get(k, 0)
-        if d > 0:
-            out[k] = d
-        elif d < 0:
-            out[k] = v  # counter reset (restart) — report the post-reset absolute count
-    return out
+events_delta = compat.counters_delta
 
 
 def cluster_events_snapshot(cluster) -> dict:
@@ -191,17 +181,7 @@ def cluster_events_snapshot(cluster) -> dict:
     return {n.container: events_snapshot(n) for n in cluster.nodes()}
 
 
-def cluster_events_delta(before: dict, after: dict) -> dict:
-    """Per-node delta + a `_total` summing matched keys across nodes."""
-    per_node = {}
-    total = {}
-    for cont, aft in after.items():
-        d = events_delta(before.get(cont, {}), aft)
-        per_node[cont] = d
-        for k, v in d.items():
-            total[k] = total.get(k, 0) + v
-    per_node["_total"] = total
-    return per_node
+cluster_events_delta = compat.cluster_counters_delta
 
 
 def _rates_from_counters(ev: dict) -> dict:

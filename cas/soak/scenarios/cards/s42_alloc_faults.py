@@ -94,18 +94,15 @@ def _events(node) -> dict:
     """Absolute values of `_EVENTS_OF_INTEREST` on one node. `system.events` omits zero-valued rows,
     so a missing key means zero — never "unknown". A counter the server has no successor for is left
     out; `armed_delta` then names it as not counted."""
-    try:
-        shape = server_shape(node)
-    except Exception:
-        return {}
+    shape = server_shape(node)
     server_names = {k: found for k in _EVENTS_OF_INTEREST
                     if isinstance(found := compat.lookup(shape, compat.EVENT, k), str)}
     names = "','".join(server_names.values())
     try:
         txt = node.query(
             f"SELECT event, value FROM system.events WHERE event IN ('{names}') FORMAT TabSeparated")
-    except Exception:
-        return {}
+    except Exception as e:
+        return compat.UnmeasuredCounters(f"{node.container}: {e}")
     out = {}
     for line in txt.splitlines():
         if "\t" in line:

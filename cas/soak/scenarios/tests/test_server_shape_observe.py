@@ -40,6 +40,41 @@ class Cluster:
         return list(self._nodes)
 
 
+class DownNode(Node):
+    """A node that answered the shape probe and then went away."""
+
+    def query(self, sql, timeout=None, settings=None):
+        if sql == compat.SHAPE_PROBE:
+            return super().query(sql, timeout, settings)
+        raise ConnectionRefusedError("connection refused")
+
+
+def test_a_node_that_went_away_gives_no_counter_values():
+    compat._shapes.clear()
+    up = Node(compat.OLD, {"system.events": "CASBlobPut\t3"}, container="ch1")
+    down = DownNode(compat.OLD, {}, container="ch2")
+    cluster = Cluster(up, down)
+    before = observe.cluster_events_snapshot(cluster)
+    after = observe.cluster_events_snapshot(cluster)
+    delta = observe.cluster_events_delta(before, after)
+    with pytest.raises(compat.CountersUnavailable, match="ch2"):
+        delta["ch2"].get("CASBlobPut", 0)
+    with pytest.raises(compat.CountersUnavailable, match="ch2"):
+        delta["_total"].get("CASBlobPut", 0)
+    assert delta["ch1"].get("CASBlobPut", 0) == 0
+
+
+def test_a_failed_shape_probe_is_a_run_error():
+    compat._shapes.clear()
+
+    class Unprobed(Node):
+        def query(self, sql, timeout=None, settings=None):
+            raise ConnectionRefusedError("connection refused")
+
+    with pytest.raises(ConnectionRefusedError):
+        observe.events_snapshot(Unprobed(compat.OLD, {}))
+
+
 def test_events_snapshot_of_a_new_server_carries_the_old_request_names():
     node = Node(compat.NEW, {
         "system.events": "CASBlobsReused\t3\nCASRefBatchFlushes\t2",

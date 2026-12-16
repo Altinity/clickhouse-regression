@@ -909,14 +909,87 @@ def server_shape_by_probe(key, run_probe):
     return _shapes[key]
 
 
+# Labels of ``cas_requests_total``, from ``Backend/CasRequestMetrics.cpp``.
+REQUEST_CELL_LABELS = (
+    frozenset({"blob", "manifest", "ref", "intent", "server_root", "gc_state", "other"}),
+    frozenset({"put", "compare_and_swap", "head", "get", "delete", "delete_batch", "list"}),
+    frozenset({"ok", "exists", "conflict", "miss", "error"}),
+)
+
+
 def parse_request_cells(text):
-    """Parse ``REQUEST_CELLS_QUERY`` output into ``{(object, request, outcome): value}``."""
+    """Parse ``REQUEST_CELLS_QUERY`` output into ``{(object, request, outcome): value}``.
+
+    Raises ``ValueError`` on a line it cannot read, so a cell is never dropped.
+    """
     cells = {}
     for line in text.splitlines():
+        if not line.strip():
+            continue
         parts = line.split("\t")
-        if len(parts) == 4:
-            cells[tuple(parts[:3])] = int(float(parts[3]))
+        if len(parts) != 4 or any(
+            label not in known for label, known in zip(parts, REQUEST_CELL_LABELS)
+        ):
+            raise ValueError(f"unexpected cas_requests_total line: {line!r}")
+        cells[tuple(parts[:3])] = int(float(parts[3]))
     return cells
+
+
+class CountersUnavailable(Exception):
+    """A counter was read from a node whose counters could not be read."""
+
+
+class UnmeasuredCounters(dict):
+    """Counters of a node that did not answer, or a delta or total that uses them.
+
+    Every read raises ``CountersUnavailable``, so a gap is never read as zero.
+    """
+
+    def __init__(self, reason):
+        super().__init__()
+        self.reason = reason
+
+    def _refuse(self, *args, **kwargs):
+        raise CountersUnavailable(f"counters not read: {self.reason}")
+
+    __getitem__ = get = __contains__ = __iter__ = __len__ = keys = values = items = _refuse
+
+    def __repr__(self):
+        return f"UnmeasuredCounters({self.reason!r})"
+
+
+def counters_delta(before, after):
+    """``after - before`` per counter, zero deltas dropped. A counter that went
+    down (a restart) gives its ``after`` value. A gap in either gives a gap."""
+    for snap in (after, before):
+        if isinstance(snap, UnmeasuredCounters):
+            return UnmeasuredCounters(snap.reason)
+    out = {}
+    for k, v in after.items():
+        d = v - before.get(k, 0)
+        if d > 0:
+            out[k] = d
+        elif d < 0:
+            out[k] = v
+    return out
+
+
+def cluster_counters_delta(before, after):
+    """Per-node ``counters_delta`` plus ``_total``, which is a gap when any node's delta is."""
+    per_node = {}
+    total = {}
+    for node, aft in after.items():
+        d = counters_delta(before.get(node, {}), aft)
+        per_node[node] = d
+        if isinstance(d, UnmeasuredCounters):
+            if not isinstance(total, UnmeasuredCounters):
+                total = UnmeasuredCounters(f"{node}: {d.reason}")
+            continue
+        if not isinstance(total, UnmeasuredCounters):
+            for k, v in d.items():
+                total[k] = total.get(k, 0) + v
+    per_node["_total"] = total
+    return per_node
 
 
 def request_cells_sum(cells, wanted):

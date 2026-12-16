@@ -363,13 +363,17 @@ def assert_replicas_agree(
 
 def events_snapshot(node) -> dict:
     """Counters of ``node`` by name. On new servers the old CAS names are added from
-    their successors, so a delta of two snapshots reads them by the old name."""
+    their successors, so a delta of two snapshots reads them by the old name.
+
+    A node that does not answer gives ``compat.UnmeasuredCounters``, which raises
+    when a counter is read.
+    """
+    shape = server_shape(node)
     try:
-        shape = server_shape(node)
         txt = node.query(EVENTS_SQL)
         cells = node.query(compat.REQUEST_CELLS_QUERY) if shape == compat.NEW else ""
-    except Exception:
-        return {}
+    except Exception as e:
+        return compat.UnmeasuredCounters(f"{node.container}: {e}")
     out = {}
     for line in txt.splitlines():
         if "\t" in line:

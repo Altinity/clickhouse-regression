@@ -52,6 +52,46 @@ def fresh_shapes():
 
 
 @TestScenario
+@Name("a node that went away gives no counter values")
+def events_snapshot_of_a_node_that_went_away(self):
+    fresh_shapes()
+
+    def refused():
+        raise ConnectionRefusedError("connection refused")
+
+    up = FakeHttpNode("ch1", compat.OLD, [("event LIKE 'CAS%'", "CASBlobPut\t3")])
+    down = FakeHttpNode("ch2", compat.OLD, [("event LIKE 'CAS%'", refused)])
+    cluster = FakeCluster(up, down)
+    finish = C.counters_window(cluster)
+    delta = finish()
+    for key in ("ch2", "_total"):
+        try:
+            delta[key].get("CASBlobPut", 0)
+        except compat.CountersUnavailable as e:
+            assert "ch2" in str(e), error()
+        else:
+            assert False, error(f"{key} read a counter of a node that did not answer")
+    assert delta["ch1"].get("CASBlobPut", 0) == 0, error()
+
+
+@TestScenario
+@Name("a failed shape probe is a run error")
+def failed_shape_probe_is_a_run_error(self):
+    fresh_shapes()
+
+    class Unprobed(FakeHttpNode):
+        def query(self, sql, timeout=None, settings=None):
+            raise ConnectionRefusedError("connection refused")
+
+    try:
+        C.events_snapshot(Unprobed("ch1", compat.OLD, []))
+    except ConnectionRefusedError:
+        pass
+    else:
+        assert False, error("a snapshot without a shape was returned")
+
+
+@TestScenario
 @Name("events snapshot of a new server carries the old request names")
 def events_snapshot_new_server(self):
     fresh_shapes()
