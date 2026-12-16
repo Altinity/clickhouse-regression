@@ -218,7 +218,52 @@ NAMES = _REQUEST_NAMES + (
         "CASGCRefWalkPlansBuilt is removed: it equals the PlanFold rows of "
         "system.cas_gc_log, which this suite does not enable",
     ),
+    Name(
+        EVENT,
+        "CASGCClampSuppressedPasses",
+        "CASGCClampSuppressedPasses",
+        "CASGCFoldsSuppressed",
+        "CASGCFoldsSuppressed also counts folds suppressed by an anomaly",
+    ),
+    Name(
+        EVENT,
+        "CASRefSnapshotPublishBackoff",
+        "CASRefSnapshotPublishBackoff",
+        "CASRefSnapshotPublishBackoffs",
+        "",
+    ),
+    Name(
+        EVENT,
+        "CASRefAppendPreAttemptRefused",
+        "CASRefAppendPreAttemptRefused",
+        None,
+        "CASRefAppendPreAttemptRefused is removed: ref-log append chunks refused "
+        "before the first request are not counted",
+    ),
+    Name(
+        EVENT,
+        "CASRefAppendSealRejected",
+        "CASRefAppendSealRejected",
+        None,
+        "CASRefAppendSealRejected is removed: ref-log transactions rejected by a "
+        "successor's seal are not counted",
+    ),
+    Name(
+        EVENT,
+        "CASRefRecoveryStragglerAdopted",
+        "CASRefRecoveryStragglerAdopted",
+        None,
+        "CASRefRecoveryStragglerAdopted is removed: stragglers adopted by a ref-log "
+        "recovery are not counted",
+    ),
     # Gone before the series: deletion intents replaced the meta markers.
+    Name(
+        EVENT,
+        "CASGCCondemnMarkerUnconfirmedCarry",
+        None,
+        None,
+        "CASGCCondemnMarkerUnconfirmedCarry is removed: nothing writes or reads a condemn marker",
+    ),
     Name(
         EVENT,
         "CASMetaPut",
@@ -285,6 +330,55 @@ GC_LOG_COLUMNS = {
     "objects_replaced": "blobs_replaced",
     "objects_spared": "blobs_spared",
     "duration_ms": "intDiv(duration_microseconds, 1000)",
+    "candidates_marked": "blobs_newly_condemned",
+    "entries_condemned": "blobs_newly_condemned",
+    "entries_intent_confirmed": "blobs_scheduled_for_deletion",
+    "entries_graduated": "blobs_scheduled_for_deletion",
+    "entries_bodies_deleted": "blob_deletes_answered",
+    "entries_redeleted": "blob_deletes_answered",
+    "entries_body_delete_failed": "blob_delete_failures",
+    "entries_redelete_failed": "blob_delete_failures",
+    "fence_outs": "mounts_fenced",
+}
+
+# ``system.cas_gc_log`` phase rows: one row per phase a round attempt reached.
+GC_LOG_PHASE_FINISH = {OLD: "Phase", NEW: "PhaseFinish"}
+GC_LOG_PHASE_COLUMNS = {
+    "round_id": "gc_round_attempt_id",
+    "phase_duration_microseconds": "duration_microseconds",
+}
+# Old phase names and the new ones. A new phase that is not here keeps its name.
+GC_PHASES = {
+    "lease": "AcquireLease",
+    "pre_fold_ref_drain": "ReconcileNamespaceCatalog",
+    "heartbeat_floor": "CheckMountLeases",
+    "defer_decision": "PlanFold",
+    "parent_seal_read": "LoadParentRuns",
+    "fold_ref_group": "GroupRefObjects",
+    "fold_seal_read": "LoadFoldState",
+    "fold_ref_intake": "ReadRefChanges",
+    "intent_sweep_list": "ListDeletionIntents",
+    "fold_reduce": "ReduceBlobReferences",
+    "fold_seal_write": "WriteFoldSeal",
+    "pending_deletes": "DeleteScheduledBlobs",
+    "round_commit": "CommitRound",
+    "handoff_reclaim": "ReclaimUnusedGenerations",
+    "manifest_deletes": "DeleteRemovedPartManifests",
+    "orphan_sweep": "DeleteOrphanManifests",
+    "namespace_cleanup": "DeleteRemovedNamespaceObjects",
+    "ref_object_cleanup": "DeleteFoldedRefObjects",
+}
+# ``phase_metrics`` keys by (old phase, old key): the new key on the phase that
+# ``GC_PHASES`` names, or None when new servers have no such key.
+GC_PHASE_METRICS = {
+    ("fold_ref_intake", "logs_accounted"): "ref_logs_accounted",
+    ("fold_ref_intake", "logs_applied"): "ref_logs_applied",
+    ("fold_ref_group", "ref_folding_aborted"): "is_ref_folding_aborted",
+    ("fold_reduce", "transactions_unapplied"): None,
+}
+GC_PHASE_METRIC_REASONS = {
+    ("fold_reduce", "transactions_unapplied"): "fold_reduce.transactions_unapplied is removed: "
+    "CASGCUnappliedFoldedTransactions counts the same transactions",
 }
 
 # Old ``system.cas_log`` event types, keyed with the old ``outcome`` a check
@@ -922,3 +1016,23 @@ def fsck_summary_as_old(new_summary):
         if all(k in new_summary for k in new_keys):
             out[old_key] = sum(int(new_summary[k]) for k in new_keys)
     return out
+
+
+def gc_phase_column(shape):
+    """Return SQL for the ``phase`` of ``system.cas_gc_log`` under its old name."""
+    if shape == OLD:
+        return "phase"
+    new = ", ".join(f"'{name}'" for name in GC_PHASES.values())
+    old = ", ".join(f"'{name}'" for name in GC_PHASES)
+    return f"transform(phase, [{new}], [{old}], phase)"
+
+
+def gc_phase_metric_key(shape, phase, key):
+    """Return the ``phase_metrics`` key that ``shape`` uses for an old phase and key.
+
+    None when the shape has no such key: a missing map key reads as zero, so the
+    caller must not read it.
+    """
+    if shape == OLD:
+        return key
+    return GC_PHASE_METRICS.get((phase, key), key)

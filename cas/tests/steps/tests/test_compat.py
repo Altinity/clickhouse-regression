@@ -7,6 +7,7 @@ Run from the repository root:
 
 import json
 import os
+import re
 import unittest
 
 from cas.tests.steps import compat
@@ -127,6 +128,29 @@ class NameTable(unittest.TestCase):
             compat.server_name(NEW, EVENT, "CASBlobBodyPutAvoided"), "CASBlobsReused"
         )
 
+    def test_renamed_signal_counters(self):
+        self.assertEqual(
+            compat.server_name(NEW, EVENT, "CASGCClampSuppressedPasses"), "CASGCFoldsSuppressed"
+        )
+        self.assertEqual(
+            compat.server_name(NEW, EVENT, "CASRefSnapshotPublishBackoff"),
+            "CASRefSnapshotPublishBackoffs",
+        )
+
+    def test_removed_signal_counters(self):
+        for name in (
+            "CASRefAppendPreAttemptRefused",
+            "CASRefAppendSealRejected",
+            "CASRefRecoveryStragglerAdopted",
+        ):
+            self.assertEqual(compat.server_name(OLD, EVENT, name), name)
+            self.assertIn(name, compat.absence_reason(NEW, EVENT, name))
+        for shape in compat.SHAPES:
+            self.assertIn(
+                "marker",
+                compat.absence_reason(shape, EVENT, "CASGCCondemnMarkerUnconfirmedCarry"),
+            )
+
     def test_request_event_is_a_cell_on_new_servers(self):
         self.assertEqual(compat.server_name(OLD, EVENT, "CASBlobPut"), "CASBlobPut")
         self.assertEqual(
@@ -240,12 +264,60 @@ class GcLog(unittest.TestCase):
             "blobs_deleted - blobs_already_absent AS objects_deleted",
         )
 
+    def test_pipeline_columns_carry_the_old_names(self):
+        sql = compat.gc_log_columns(
+            NEW,
+            ("candidates_marked", "entries_condemned", "entries_graduated", "entries_redeleted", "fence_outs"),
+        )
+        self.assertEqual(
+            sql,
+            "blobs_newly_condemned AS candidates_marked, blobs_newly_condemned AS entries_condemned, "
+            "blobs_scheduled_for_deletion AS entries_graduated, "
+            "blob_deletes_answered AS entries_redeleted, mounts_fenced AS fence_outs",
+        )
+
     def test_failed_round_with_a_transient_code_is_aborted(self):
         outcome = compat.GC_LOG_COLUMNS["outcome"]
         aborted = outcome.index("'Aborted'")
         error = outcome.index("'Error'")
         self.assertLess(aborted, error)
         self.assertIn("error_code IN (499, 210, 236, 159, 209, 241)", outcome)
+
+
+class GcPhases(unittest.TestCase):
+    def test_old_phase_column_is_unchanged(self):
+        self.assertEqual(compat.gc_phase_column(OLD), "phase")
+
+    def test_new_phase_names_map_back_to_old_ones(self):
+        sql = compat.gc_phase_column(NEW)
+        match = re.fullmatch(r"transform\(phase, \[(.*)\], \[(.*)\], phase\)", sql)
+        self.assertIsNotNone(match, sql)
+        new_names, old_names = (re.findall(r"'(\w+)'", group) for group in match.groups())
+        self.assertEqual(dict(zip(old_names, new_names)), compat.GC_PHASES)
+        self.assertEqual(len(compat.GC_PHASES), 18)
+
+    def test_phase_metric_keys(self):
+        self.assertEqual(
+            compat.gc_phase_metric_key(OLD, "fold_ref_intake", "logs_applied"), "logs_applied"
+        )
+        self.assertEqual(
+            compat.gc_phase_metric_key(NEW, "fold_ref_intake", "logs_applied"), "ref_logs_applied"
+        )
+        self.assertEqual(
+            compat.gc_phase_metric_key(NEW, "fold_ref_group", "ref_folding_aborted"),
+            "is_ref_folding_aborted",
+        )
+        self.assertIsNone(compat.gc_phase_metric_key(NEW, "fold_reduce", "transactions_unapplied"))
+        self.assertEqual(compat.gc_phase_metric_key(NEW, "fold_reduce", "other_key"), "other_key")
+
+    def test_removed_phase_metrics_have_a_reason_naming_them(self):
+        for (phase, key), new in compat.GC_PHASE_METRICS.items():
+            if new is None:
+                self.assertIn(f"{phase}.{key}", compat.GC_PHASE_METRIC_REASONS[(phase, key)])
+
+    def test_phase_rows(self):
+        self.assertEqual(compat.GC_LOG_PHASE_FINISH, {OLD: "Phase", NEW: "PhaseFinish"})
+        self.assertEqual(compat.GC_LOG_PHASE_COLUMNS["round_id"], "gc_round_attempt_id")
 
 
 class CasLog(unittest.TestCase):
