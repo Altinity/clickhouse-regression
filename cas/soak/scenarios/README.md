@@ -113,22 +113,22 @@ with the reason.
 | `CASBlobHead` | `cas_requests_total` cells object blob, request head, outcome ok |
 | `CASBlobHeadMiss` | `cas_requests_total` cells object blob, request head, outcome miss |
 | `CASBlobBodyPutAvoided` | `CASBlobsReused`; CASBlobsReused also counts blobs adopted by trust in a manifest |
-| `CASBlobDelete` | `cas_requests_total` cells object blob, request delete or delete_batch, outcome ok or miss or conflict; the delete cells count a batch request once, where the old counter counted each key |
+| `CASBlobDelete` | not counted: the delete_batch cells count one request per batch, under other when its keys are of more than one object; the old counter counted each key by its own object |
 | `CASBlobList` | `cas_requests_total` cells object blob, request list, outcome ok |
 | `CASBlobGet` | not counted: blob data is read by the object-storage disk, not through the CAS backend, so no server read counted in it |
-| `CASRootGet` | `cas_requests_total` cells object ref, request get, outcome ok or miss; the get cells also count streamed reads |
+| `CASRootGet` | `cas_requests_total` cells object ref, request get, outcome ok or miss |
 | `CASRootHead` | `cas_requests_total` cells object ref, request head, outcome ok |
 | `CASRootCompareSwap` | not counted: no caller passed the operation, so it never counted |
 | `CASRootCompareSwapConflict` | `cas_requests_total` cells object ref, request compare_and_swap, outcome conflict |
 | `CASRootList` | `cas_requests_total` cells object ref, request list, outcome ok |
-| `CASGCGet` | `cas_requests_total` cells object gc_state or server_root, request get, outcome ok or miss; the get cells also count streamed reads |
+| `CASGCGet` | not counted: the gc_state get cells also count the streamed source-edge runs |
 | `CASGCHead` | `cas_requests_total` cells object gc_state or server_root, request head, outcome ok |
 | `CASGCCompareSwapConflict` | `cas_requests_total` cells object gc_state or server_root, request compare_and_swap, outcome conflict |
-| `CASGCDelete` | `cas_requests_total` cells object gc_state or server_root, request delete or delete_batch, outcome ok or miss or conflict; the delete cells count a batch request once, where the old counter counted each key |
+| `CASGCDelete` | not counted: the delete_batch cells count one request per batch, under other when its keys are of more than one object; the old counter counted each key by its own object |
 | `CASGCList` | `cas_requests_total` cells object gc_state or server_root, request list, outcome ok |
 | `CASGCPut` | `cas_requests_total` cells object gc_state or server_root, request put, outcome ok |
 | `CASRefGlobalListPages` | not counted: its pages are part of the ref list cell |
-| `CASRefLogBodyGets` | not counted: the ReadRefChanges phase row of system.cas_gc_log counts it as ref_log_reads_used |
+| `CASRefLogBodyGets` | not counted: no counter of new servers counts the ref log body reads alone |
 | `CASRefAppendDefiniteFailure` | not counted: the error cells of cas_requests_total also count transport failures |
 
 `system.cas_gc_log` columns and `system.cas_log` event types are read the same way:
