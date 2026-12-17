@@ -563,3 +563,12 @@ def test_unread_request_cells_keep_the_events_that_were_read():
     assert values["CASRootGet"].startswith("not read:") and "cells timed out" in values["CASRootGet"]
     assert _common.counter_at_most(values, "CASRootGet", 0)[0] is None
     assert s38._sealed(cluster) == (True, 1)
+
+
+def test_s03_idle_budget_waits_for_fsck_dangling():
+    from scenarios.cards import s03_s05_scale as s03
+
+    assert s03._idle_budget({"CASGCGet": 50}, None) == (None, 50)
+    assert s03._idle_budget({"CASGCGet": 50}, 0) == (False, 50)
+    assert s03._idle_budget({"CASGCGet": 3}, 0) == (True, 3)
+    assert s03._idle_budget({"CASGCGet": "not read: ch2: x", "CASGCGet at least": 50}, 0)[0] is False

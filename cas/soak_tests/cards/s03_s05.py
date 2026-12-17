@@ -11,6 +11,15 @@ from cas.tests.steps import compat
 MIB = 1024 * 1024
 
 
+def _idle_budget(values, dangling):
+    """``(ok, shown)`` for the idle GC round budget: ``CASGCGet`` under 50 and fsck
+    ``dangling`` 0. Not decided without ``dangling``."""
+    gets_ok, gets = C.counter_at_most(values, "CASGCGet", 49)
+    if dangling is None:
+        return None, gets
+    return compat.all_of(gets_ok, dangling == 0), gets
+
+
 def _scale_verdict(result, expected, observed, note):
     result.add(Verdict("scale used", expected, observed, "pass", note))
 
@@ -186,8 +195,7 @@ class S03(Scenario):
         ):
             pass
         else:
-            gets_ok, gets = C.counter_at_most(idle_round_values, "CASGCGet", 49)
-            ok = compat.all_of(gets_ok, None if dangling is None else dangling == 0)
+            ok, gets = _idle_budget(idle_round_values, dangling)
             if ok is None:
                 result.add(
                     Verdict.inconclusive(

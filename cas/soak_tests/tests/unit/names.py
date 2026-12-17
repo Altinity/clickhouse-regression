@@ -322,6 +322,18 @@ def restart_window_reads_a_node_from_its_start(self):
 
 
 @TestScenario
+@Name("S03 idle budget waits for fsck dangling")
+def s03_idle_budget_waits_for_fsck(self):
+    from cas.soak_tests.cards import s03_s05
+
+    assert s03_s05._idle_budget({"CASGCGet": 50}, None) == (None, 50), error()
+    assert s03_s05._idle_budget({"CASGCGet": 50}, 0) == (False, 50), error()
+    assert s03_s05._idle_budget({"CASGCGet": 3}, 0) == (True, 3), error()
+    gap = {"CASGCGet": "not read: ch2: x", "CASGCGet at least": 50}
+    assert s03_s05._idle_budget(gap, 0)[0] is False, error()
+
+
+@TestScenario
 @Name("events snapshot of an old server reads system.events only")
 def events_snapshot_old_server(self):
     fresh_shapes()

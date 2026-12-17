@@ -26,6 +26,15 @@ from . import _common
 MIB = 1024 * 1024
 
 
+def _idle_budget(values, dangling):
+    """`(ok, shown)` for the idle GC round budget: `CASGCGet` under 50 and fsck `dangling` 0.
+    Not decided without `dangling`."""
+    gets_ok, gets = _common.counter_at_most(values, "CASGCGet", 49)
+    if dangling is None:
+        return None, gets
+    return compat.all_of(gets_ok, dangling == 0), gets
+
+
 def _make_table(node, name, *, columns="id UInt64, payload String", order_by="id",
                 partition_by=None):
     sql.create_ca_table(node, name, columns=columns, order_by=order_by,
@@ -244,9 +253,7 @@ class S03(Scenario):
                 result, cl, "CASGCGet", "idle GC round ops budget (Phase 4 Lever A skip-unchanged)"):
             pass
         else:
-            gets_ok, gets = _common.counter_at_most(
-                result.observations["idle_round_ops_budget"], "CASGCGet", 49)
-            ok_idle_budget = compat.all_of(gets_ok, None if dangling is None else dangling == 0)
+            ok_idle_budget, gets = _idle_budget(result.observations["idle_round_ops_budget"], dangling)
             if ok_idle_budget is None:
                 result.add(Verdict.inconclusive(
                     "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
