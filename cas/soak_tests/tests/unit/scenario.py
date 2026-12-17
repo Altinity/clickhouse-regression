@@ -298,6 +298,46 @@ def replica_agree_genuine_divergence_fails(self):
     assert len(sleeps) == 2, error()
 
 
+class _DumpNode:
+    def __init__(self, container, count):
+        self.container = container
+        self.count = count
+        self.sql = []
+
+    def query(self, sql, timeout=None, **kw):
+        self.sql.append(sql)
+        if sql.startswith("SELECT count()"):
+            return f"{self.count}\thash{self.count}"
+        if "FORMAT TSVWithNames" in sql:
+            return "col\n" + self.container
+        return ""
+
+
+@TestScenario
+@Name("divergence dumps every replica's state")
+def divergence_dumps_state(self):
+    r = ScenarioResult(scenario="S99", title="t", priority="P0", seed=1)
+    nodes = [_DumpNode("ch1", 50), _DumpNode("ch2", 49)]
+    cl = _FakeCluster(*nodes)
+    query = "SELECT count(), sum(sipHash64(*)) FROM s99_t FORMAT TabSeparated"
+    agree = assert_replicas_agree(r, cl, query, name="agree s99_t", attempts=2, sleep_fn=lambda s: None)
+    assert agree is False, error()
+    dump = r.observations["divergence_dump"]["agree s99_t"]
+    assert set(dump) == {"ch1", "ch2"}, error()
+    assert set(dump["ch1"]) == {"rows per part", "parts", "mutations", "replication queue", "replica state", "part log"}, error()
+    assert dump["ch2"]["parts"] == "col\nch2", error()
+    assert all("'s99_t'" in q or "FROM s99_t" in q for n in nodes for q in n.sql if "FORMAT TSVWithNames" in q), error()
+
+
+@TestScenario
+@Name("agreeing replicas are not dumped")
+def agreement_not_dumped(self):
+    r = ScenarioResult(scenario="S99", title="t", priority="P0", seed=1)
+    cl = _FakeCluster(_DumpNode("ch1", 50), _DumpNode("ch2", 50))
+    assert assert_replicas_agree(r, cl, "SELECT count() FROM s99_t", sleep_fn=lambda s: None) is True, error()
+    assert "divergence_dump" not in r.observations, error()
+
+
 @TestScenario
 @Name("replica agree error is not agreement")
 def replica_agree_error_is_not_agreement(self):
