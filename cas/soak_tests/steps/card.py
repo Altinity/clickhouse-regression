@@ -514,6 +514,10 @@ def standard_end(*, cluster, result, tables, optimize=True, expect_exception=Fal
     if expect_exception:
         note("end checkpoint: skipping quiesce (expect_exception card)")
     else:
+        # A card that killed or restarted a node left its cached shell dead.
+        from cas.soak_tests.steps.chaos import refresh_node_shells
+
+        refresh_node_shells()
         for table in tables:
             note(f"end checkpoint: quiesce {table}")
             try:

@@ -137,6 +137,13 @@ def confirm_stopped(
         raise RuntimeError(f"server still running after SIGKILL in {', '.join(still)}")
 
 
+def _fresh_shells():
+    """Drop the cached ``docker exec`` shells: a stopped or killed container kills them."""
+    from cas.soak_tests.steps.chaos import refresh_node_shells
+
+    refresh_node_shells()
+
+
 def _run(cmd, timeout=600):
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     if proc.returncode != 0:
@@ -156,12 +163,15 @@ class Operations:
     def start_killed_replicas(self):
         from cas.soak_tests.tests.scenarios import _ensure_cleanup_daemons
 
+        _fresh_shells()
+
         _ensure_cleanup_daemons()
 
     def drop_tables(self):
         variants._drop_user_tables(self.context)
 
     def stop_nodes(self):
+        _fresh_shells()
         variants._stop_pair(self.context)
 
     def ensure_stopped(self):
@@ -174,6 +184,7 @@ class Operations:
         _run(wipe_local_scratch_command(self.instances_dir))
 
     def start_nodes(self):
+        _fresh_shells()
         variants._start_pair(self.context)
 
     def wait_ready(self):
