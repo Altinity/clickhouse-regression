@@ -518,3 +518,29 @@ def test_an_incomplete_dryrun_fails_on_a_printed_violation_and_never_passes():
     result = ScenarioResult("S99", "t", "P1", 1)
     [v] = assertions.assert_dryrun_subset(result, fsck_detail, {"count": 1, "entries": [{"key": "pool/blobs/aa"}]})
     assert v.status == "pass"
+
+
+class CellsDownNode(Node):
+    """A new server whose `system.events` answers and whose request cells time out."""
+
+    def query(self, sql, timeout=None, settings=None):
+        if sql == compat.REQUEST_CELLS_QUERY:
+            raise TimeoutError("cells timed out")
+        return super().query(sql, timeout, settings)
+
+
+def test_unread_request_cells_keep_the_events_that_were_read():
+    from scenarios.cards import _common, s38_late_put_injection as s38
+
+    compat._shapes.clear()
+    node = CellsDownNode(compat.NEW, {"system.events": "CASRefRecoveryStreamHole\t1\nCASRefRecoveryEpochSealed\t1"})
+    cluster = Cluster(node)
+    cluster.node1 = node
+    start = {"ch1": observe.events_snapshot(Node(compat.NEW, {"system.events": "", compat.REQUEST_CELLS_QUERY: ""}))}
+    delta = observe.cluster_events_delta(start, observe.cluster_events_snapshot(cluster))
+    values = _common.counter_values(cluster, delta["_total"], ("CASRefRecoveryStreamHole", "CASRootGet"))
+    assert values["CASRefRecoveryStreamHole"] == 1
+    assert _common.counter_at_most(values, "CASRefRecoveryStreamHole", 0)[0] is False
+    assert values["CASRootGet"].startswith("not read:") and "cells timed out" in values["CASRootGet"]
+    assert _common.counter_at_most(values, "CASRootGet", 0)[0] is None
+    assert s38._sealed(cluster) == (True, 1)

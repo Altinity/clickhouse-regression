@@ -406,6 +406,36 @@ class RequestCells(unittest.TestCase):
         self.assertEqual(compat.lower_bound(total, "CASBlobGet"), 0)
         self.assertEqual(compat.lower_bound({"CASBlobList": 4}, "CASBlobList"), 4)
 
+    def test_unread_request_cells_keep_the_events_that_were_read(self):
+        events = {"CASRefRecoveryStreamHole": 1, "CASRootGet": 4}
+        snap = compat.request_cells_unread("ch1: timeout", events)
+        self.assertEqual(compat.read_value(snap, "CASRefRecoveryStreamHole"), 1)
+        self.assertEqual(compat.read_value(snap, "CASRefRecoveryEpochSealed"), 0)
+        self.assertIsNone(compat.read_value(snap, "CASRootGet"))
+        self.assertIsNone(compat.read_value(snap, compat.GC_DELETES_AT_MOST))
+        self.assertIsNone(compat.read_value(compat.UnmeasuredCounters("ch1: x"), "CASRefRecoveryStreamHole"))
+        self.assertEqual(compat.read_value({"CASRootGet": 2}, "CASRootGet"), 2)
+
+        before = {"ch1": {"CASRefRecoveryStreamHole": 0, "CASRootGet": 1}, "ch2": {"CASRootGet": 2}}
+        after = {"ch1": snap, "ch2": {"CASRootGet": 7, "CASRefRecoveryStreamHole": 2}}
+        delta = compat.cluster_counters_delta(before, after)
+        self.assertEqual(compat.read_value(delta["ch1"], "CASRefRecoveryStreamHole"), 1)
+        self.assertIsNone(compat.read_value(delta["ch1"], "CASRootGet"))
+        total = delta["_total"]
+        self.assertEqual(compat.read_value(total, "CASRefRecoveryStreamHole"), 3)
+        self.assertIsNone(compat.read_value(total, "CASRootGet"))
+        self.assertEqual(compat.lower_bound(total, "CASRootGet"), 5)
+
+        # A cell counter read only after the window is not a lower bound of the window.
+        reverse = compat.counters_delta(snap, {"CASRootGet": 9, "CASRefRecoveryStreamHole": 1})
+        self.assertEqual(compat.lower_bound(reverse, "CASRootGet"), 0)
+        self.assertEqual(compat.read_value(reverse, "CASRefRecoveryStreamHole"), 0)
+
+        down = dict(after, ch2=compat.UnmeasuredCounters("ch2: connection refused"))
+        total = compat.cluster_counters_delta(before, down)["_total"]
+        self.assertIsNone(compat.read_value(total, "CASRefRecoveryStreamHole"))
+        self.assertEqual(compat.lower_bound(total, "CASRefRecoveryStreamHole"), 1)
+
     def test_a_lower_bound_decides_only_what_it_proves(self):
         gap = "not read: ch2: connection refused"
         self.assertIs(compat.within_limit(17, 17, 16), False)

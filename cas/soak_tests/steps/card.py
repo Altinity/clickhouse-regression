@@ -442,16 +442,23 @@ def events_snapshot(node) -> dict:
 
     A node that does not answer, the shape probe included, gives
     ``compat.UnmeasuredCounters``, which raises when a counter is read. A shape the
-    suite does not know still raises ``AssertionError``.
+    suite does not know still raises ``AssertionError``. When only the request
+    cells of a new server are not read, the other counters still are
+    (``compat.request_cells_unread``).
     """
     try:
         shape = server_shape(node)
         txt = node.query(EVENTS_SQL)
-        cells = node.query(compat.REQUEST_CELLS_QUERY) if shape == compat.NEW else ""
     except AssertionError:
         raise
     except Exception as e:
         return compat.UnmeasuredCounters(f"{node.container}: {e}")
+    cells, cells_error = "", ""
+    if shape == compat.NEW:
+        try:
+            cells = node.query(compat.REQUEST_CELLS_QUERY)
+        except Exception as e:
+            cells_error = f"{node.container}: {e}"
     out = {}
     for line in txt.splitlines():
         if "\t" in line:
@@ -461,7 +468,7 @@ def events_snapshot(node) -> dict:
             except ValueError:
                 pass
     out.update(compat.suite_event_values(shape, out, compat.parse_request_cells(cells)))
-    return out
+    return compat.request_cells_unread(cells_error, out) if cells_error else out
 
 
 def removed_event_reason(cluster, name):
@@ -497,19 +504,18 @@ def counter_values(cluster, delta, names):
     did not answer to a "not read" text, instead of a zero; there
     ``compat.at_least_key`` keeps what the other nodes measured (read it with
     ``compat.floor_of``)."""
-    if isinstance(delta, compat.UnmeasuredCounters):
-        out = {}
-        for name in names:
-            out[name] = str(delta)
-            out[compat.at_least_key(name)] = compat.lower_bound(delta, name)
-        return out
     out = {}
     for name in names:
+        value = compat.read_value(delta, name)
+        if value is None:
+            out[name] = str(delta)
+            out[compat.at_least_key(name)] = compat.lower_bound(delta, name)
+            continue
         reason = removed_event_reason(cluster, name)
-        out[name] = f"not counted: {reason}" if reason else int(delta.get(name, 0))
-        if reason and name in compat.UPPER_BOUNDS:
-            bound = compat.UPPER_BOUNDS[name]
-            out[bound] = int(delta.get(bound, 0))
+        out[name] = f"not counted: {reason}" if reason else value
+        bound = compat.read_value(delta, compat.UPPER_BOUNDS[name]) if reason and name in compat.UPPER_BOUNDS else None
+        if bound is not None:
+            out[compat.UPPER_BOUNDS[name]] = bound
     return out
 
 

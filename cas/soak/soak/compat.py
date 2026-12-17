@@ -385,6 +385,12 @@ NAMES = _REQUEST_NAMES + (
 )
 
 NAMES_BY_KEY = {(item.kind, item.suite_name): item for item in NAMES}
+
+# Counters that new servers give only through ``cas_requests_total``.
+REQUEST_CELL_COUNTERS = frozenset(
+    [item.suite_name for item in NAMES if item.kind == EVENT and isinstance(item.new, RequestCells)]
+    + [GC_DELETES_AT_MOST]
+)
 assert len(NAMES_BY_KEY) == len(NAMES), "NAMES has two rows for one item"
 
 # The CAS system tables that describe a disk and its pool, for diagnostic dumps.
@@ -1045,12 +1051,14 @@ class UnmeasuredCounters:
     Every read raises ``CountersUnavailable``, so a gap is never read as zero.
     Not a ``dict``: a report that stores one prints ``str()``, the reason,
     instead of an empty mapping. ``measured`` holds the sums over the nodes that
-    answered; read it with ``lower_bound``.
+    answered; read it with ``lower_bound``. ``unread`` None means no counter was
+    read in full; a set names the only counters that were not (``read_value``).
     """
 
-    def __init__(self, reason, measured=None):
+    def __init__(self, reason, measured=None, unread=None):
         self.reason = reason
         self.measured = dict(measured or {})
+        self.unread = unread
 
     def _refuse(self, *args, **kwargs):
         raise CountersUnavailable(f"counters not read: {self.reason}")
@@ -1065,20 +1073,36 @@ class UnmeasuredCounters:
         return f"UnmeasuredCounters({self.reason!r})"
 
 
+def read_value(counters, name):
+    """``name`` in ``counters`` when it was read in full, else None."""
+    if isinstance(counters, UnmeasuredCounters):
+        if counters.unread is None or name in counters.unread:
+            return None
+        return int(counters.measured.get(name, 0))
+    return int(counters.get(name, 0))
+
+
 def counters_delta(before, after):
     """``after - before`` per counter, zero deltas dropped. A counter that went
-    down (a restart) gives its ``after`` value. A gap in either gives a gap."""
-    for snap in (after, before):
-        if isinstance(snap, UnmeasuredCounters):
+    down (a restart) gives its ``after`` value. A gap in either gives a gap that
+    keeps the counters both read in full."""
+    gaps = [snap for snap in (after, before) if isinstance(snap, UnmeasuredCounters)]
+    for snap in gaps:
+        if snap.unread is None:
             return UnmeasuredCounters(snap.reason)
+    unread = frozenset().union(*(snap.unread for snap in gaps))
+    after_values = after.measured if isinstance(after, UnmeasuredCounters) else after
+    before_values = before.measured if isinstance(before, UnmeasuredCounters) else before
     out = {}
-    for k, v in after.items():
-        d = v - before.get(k, 0)
+    for k, v in after_values.items():
+        if k in unread:
+            continue
+        d = v - before_values.get(k, 0)
         if d > 0:
             out[k] = d
         elif d < 0:
             out[k] = v
-    return out
+    return UnmeasuredCounters(gaps[0].reason, out, unread) if gaps else out
 
 
 def cluster_counters_delta(before, after):
@@ -1086,15 +1110,21 @@ def cluster_counters_delta(before, after):
     per_node = {}
     total = {}
     gap = ""
+    unread = frozenset()
     for node, aft in after.items():
         d = counters_delta(before.get(node, {}), aft)
         per_node[node] = d
         if isinstance(d, UnmeasuredCounters):
             gap = gap or f"{node}: {d.reason}"
-            continue
+            if d.unread is None:
+                unread = None
+                continue
+            if unread is not None:
+                unread |= d.unread
+            d = d.measured
         for k, v in d.items():
             total[k] = total.get(k, 0) + v
-    per_node["_total"] = UnmeasuredCounters(gap, total) if gap else total
+    per_node["_total"] = UnmeasuredCounters(gap, total, unread) if gap else total
     return per_node
 
 
@@ -1166,6 +1196,13 @@ def request_cells_sum(cells, wanted):
         if request in wanted.requests and outcome in wanted.outcomes:
             total += value
     return total
+
+
+def request_cells_unread(reason, values):
+    """Counters of a new server whose ``system.events`` answered and whose
+    ``cas_requests_total`` did not: only the counters built from it are not read."""
+    measured = {k: v for k, v in values.items() if k not in REQUEST_CELL_COUNTERS}
+    return UnmeasuredCounters(reason, measured, REQUEST_CELL_COUNTERS)
 
 
 def suite_event_values(shape, events, cells):

@@ -124,19 +124,18 @@ def counter_values(cluster, delta, names):
     "not counted" text, and every counter of a window with a node that did not answer to a
     "not read" text, instead of a zero; there `compat.at_least_key` keeps what the other nodes
     measured (read it with `compat.floor_of`)."""
-    if isinstance(delta, compat.UnmeasuredCounters):
-        out = {}
-        for name in names:
-            out[name] = str(delta)
-            out[compat.at_least_key(name)] = compat.lower_bound(delta, name)
-        return out
     out = {}
     for name in names:
+        value = compat.read_value(delta, name)
+        if value is None:
+            out[name] = str(delta)
+            out[compat.at_least_key(name)] = compat.lower_bound(delta, name)
+            continue
         reason = removed_event_reason(cluster, name)
-        out[name] = f"not counted: {reason}" if reason else int(delta.get(name, 0))
-        if reason and name in compat.UPPER_BOUNDS:
-            bound = compat.UPPER_BOUNDS[name]
-            out[bound] = int(delta.get(bound, 0))
+        out[name] = f"not counted: {reason}" if reason else value
+        bound = compat.read_value(delta, compat.UPPER_BOUNDS[name]) if reason and name in compat.UPPER_BOUNDS else None
+        if bound is not None:
+            out[compat.UPPER_BOUNDS[name]] = bound
     return out
 
 

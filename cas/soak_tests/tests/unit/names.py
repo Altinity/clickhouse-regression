@@ -269,6 +269,36 @@ def events_snapshot_new_server(self):
 
 
 @TestScenario
+@Name("unread request cells keep the events that were read")
+def unread_request_cells_keep_the_events(self):
+    from cas.soak_tests.cards import s38
+
+    fresh_shapes()
+    state = {"events": "", "cells": "ref\tget\tok\t1\n"}
+
+    def cells():
+        if state["cells"] is None:
+            raise TimeoutError("cells timed out")
+        return state["cells"]
+
+    node = FakeHttpNode(
+        "ch1",
+        compat.NEW,
+        [("event LIKE 'CAS%'", lambda: state["events"]), (compat.REQUEST_CELLS_QUERY, cells)],
+    )
+    cluster = FakeCluster(node)
+    finish = C.counters_window(cluster)
+    state["events"] = "CASRefRecoveryStreamHole\t1\nCASRefRecoveryEpochSealed\t1"
+    state["cells"] = None
+    values = C.counter_values(cluster, finish()["_total"], ("CASRefRecoveryStreamHole", "CASRootGet"))
+    assert values["CASRefRecoveryStreamHole"] == 1, error(values)
+    assert C.counter_at_most(values, "CASRefRecoveryStreamHole", 0)[0] is False, error(values)
+    assert "cells timed out" in values["CASRootGet"], error(values)
+    assert C.counter_at_most(values, "CASRootGet", 0)[0] is None, error(values)
+    assert s38._sealed(cluster) == (True, 1), error()
+
+
+@TestScenario
 @Name("events snapshot of an old server reads system.events only")
 def events_snapshot_old_server(self):
     fresh_shapes()

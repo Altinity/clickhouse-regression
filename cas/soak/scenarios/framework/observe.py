@@ -149,18 +149,27 @@ def events_snapshot(node) -> dict:
 
     On new servers the old CAS counter names are added from their successors (`compat.NAMES`), so a
     delta of two snapshots reads `CASBlobPut` and the other old names on both server shapes. A counter
-    with no successor stays absent: check `shape.removed_event_reason` before reading one."""
+    with no successor stays absent: check `shape.removed_event_reason` before reading one. When only
+    the request cells of a new server are not read, the other counters still are
+    (`compat.request_cells_unread`)."""
     try:
         shape = server_shape(node)
         txt = node.query(
             "SELECT event, value FROM system.events "
             "WHERE event LIKE 'CAS%' OR event LIKE 'DiskS3%' OR event LIKE 'S3%' "
             "FORMAT TabSeparated")
-        cells = node.query(compat.REQUEST_CELLS_QUERY) if shape == compat.NEW else ""
     except Exception as e:
         if not _is_benign_probe_gap(e):
             raise
         return compat.UnmeasuredCounters(f"{node.container}: {e}")
+    cells, cells_error = "", ""
+    if shape == compat.NEW:
+        try:
+            cells = node.query(compat.REQUEST_CELLS_QUERY)
+        except Exception as e:
+            if not _is_benign_probe_gap(e):
+                raise
+            cells_error = f"{node.container}: {e}"
     out = {}
     for line in txt.splitlines():
         if "\t" in line:
@@ -170,7 +179,7 @@ def events_snapshot(node) -> dict:
             except ValueError:
                 pass
     out.update(compat.suite_event_values(shape, out, compat.parse_request_cells(cells)))
-    return out
+    return compat.request_cells_unread(cells_error, out) if cells_error else out
 
 
 events_delta = compat.counters_delta
