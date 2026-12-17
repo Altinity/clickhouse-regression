@@ -421,7 +421,8 @@ class S41(Scenario):
 
     # -- verdicts / diagnosis ----------------------------------------------------------------------
     def _verdicts(self, ctx, result, plain, ca, rows):
-        pe_ca = ca["query_log"].get("profile_events", {}) or {}
+        cl = ctx.cluster
+        pe_ca =ca["query_log"].get("profile_events", {}) or {}
         pe_pl = plain["query_log"].get("profile_events", {}) or {}
 
         # (a) CA-vs-plain slowdown factor.

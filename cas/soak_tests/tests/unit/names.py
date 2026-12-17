@@ -507,6 +507,36 @@ def s38_seal_with_node1_down(self):
     assert s38._sealed(sealed) == (True, 1), error()
 
 
+def _s41_leg(profile_events):
+    return {
+        "wall_s": 2.0,
+        "query_log": {"profile_events": profile_events, "query_duration_ms": 2000, "written_bytes": 1 << 20},
+        "trace_real_buckets": {"s3_network": 3, "_total": 4},
+        "trace_real_thread_spread": {"top_fraction": 0.5},
+        "parts": {"new_parts": 2},
+    }
+
+
+@TestScenario
+@Name("S41 verdicts run on both server shapes")
+def s41_verdicts_run_on_both_shapes(self):
+    from types import SimpleNamespace
+
+    from cas.soak_tests.cards.s41 import S41
+
+    for shape, put in ((compat.OLD, 3), (compat.NEW, "not counted per query")):
+        fresh_shapes()
+        ctx = SimpleNamespace(cluster=FakeCluster(FakeHttpNode("ch1", shape, [])))
+        result = ScenarioResult(scenario="S41", title="t", priority="P1", seed=1)
+        S41()._verdicts(ctx, result, _s41_leg({"S3PutObject": 1}), _s41_leg({"CASBlobPut": 3}), 10)
+        observed = result.observations["dedup_head_gate"]["CASBlobPut"]
+        assert observed == put if isinstance(put, int) else str(observed).startswith(put), error(observed)
+        statuses = {v.name: v.status for v in result.verdicts}
+        expected = "pass" if shape == compat.OLD else SKIPPED
+        assert statuses["(d) HEAD-before-PUT dedup-gate share"] == expected, error(statuses)
+        assert statuses["(e) S3 op budget (CA leg)"] == expected, error(statuses)
+
+
 @TestFeature
 @Name("names")
 def feature(self):
