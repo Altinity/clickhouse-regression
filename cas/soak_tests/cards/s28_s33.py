@@ -345,9 +345,13 @@ class S31(Scenario):
         # gc_shards>1 it can be BLIND to deletable candidates routed to shard >= 1.
         try:
             dry = C.run_cas_gc_dryrun()
-            if dry.get("count") is None:
+            # A refused shard ends the dry-run after the rows it printed; S31 compares those.
+            dry_count = dry.get("count")
+            if dry_count is None:
+                dry_count = dry.get("printed_count")
+            if dry_count is None:
                 raise RuntimeError(dry.get("unavailable"))
-            dry_count = int(dry["count"])
+            dry_count = int(dry_count)
             dry_keys = {e.get("key") for e in dry["entries"] if e.get("key")}
             result.observations["dryrun_preview_count"] = dry_count
             result.observations["dryrun_preview_sample"] = sorted(dry_keys)[:32]

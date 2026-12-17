@@ -299,7 +299,10 @@ def failed_dryrun_keeps_printed_rows(self):
         r = cas_gc_dryrun(node=Node(out))
         assert r["count"] is None and r["unavailable"], error(r)
         assert [e["key"] for e in r["entries"]] == ["pool/blobs/ab/abcd"], error(r)
+        assert r["printed_count"] == 1, error(r)
     assert cas_gc_dryrun(node=Node(""))["entries"] is None, error()
+    short = cas_gc_dryrun(node=Node(old.replace("preview_deletes=1", "preview_deletes=2")))
+    assert short["printed_count"] is None and len(short["entries"]) == 1, error(short)
 
 
 @TestFeature

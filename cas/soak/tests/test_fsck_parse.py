@@ -60,7 +60,16 @@ def test_failed_dryrun_keeps_the_rows_it_printed(monkeypatch, stdout):
     r = fsck.run_dryrun("ch1")
     assert r["count"] is None
     assert r["entries"] == [{"reason": "unreachable", "key": "pool/blobs/ab/abcd", "size": 100}]
+    assert r["printed_count"] == 1
     assert "CORRUPTED_DATA" in r["unavailable"]
+
+
+def test_failed_dryrun_with_a_count_that_is_not_its_rows_has_no_printed_count(monkeypatch):
+    stdout = "preview_deletes=2\nunreachable\tpool/blobs/ab/abcd\t100\nrefused_shards=1\n"
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(
+        a[0], 1, stdout=stdout, stderr="CORRUPTED_DATA"))
+    r = fsck.run_dryrun("ch1")
+    assert r["printed_count"] is None and len(r["entries"]) == 1
 
 
 def test_dryrun_that_failed_before_its_preview_has_no_rows(monkeypatch):

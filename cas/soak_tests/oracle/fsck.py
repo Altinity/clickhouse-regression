@@ -177,15 +177,21 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
 def dryrun_partial(reason: str, text: str) -> dict:
     """A dry-run that failed: ``count`` is None; ``entries`` holds the rows it printed
     before failing, or None when it printed no count line (no preview at all). A row
-    there is a real candidate, but the list may miss some."""
+    there is a real candidate, but the list may miss some. ``printed_count`` is the
+    printed count when it equals the printed rows, else None."""
     result = {"count": None, "entries": None, "unavailable": reason}
     lines = [raw.strip() for raw in text.splitlines()]
-    if any(line.startswith(tuple(f"{key}=" for key in compat.DRYRUN_COUNT_KEYS.values())) for line in lines):
+    count_prefixes = tuple(f"{key}=" for key in compat.DRYRUN_COUNT_KEYS.values())
+    counts = [line.split("=", 1)[1] for line in lines if line.startswith(count_prefixes)]
+    result["printed_count"] = None
+    if counts:
         result["entries"] = [
             {"reason": parts[0], "key": parts[1], "size": int(parts[2])}
             for parts in (line.split("\t") for line in lines)
             if len(parts) == 3 and parts[2].isdigit()
         ]
+        if counts == [str(len(result["entries"]))]:
+            result["printed_count"] = len(result["entries"])
     return result
 
 
