@@ -1103,14 +1103,21 @@ def counters_delta(before, after):
     return UnmeasuredCounters(gaps[0].reason, out, unread) if gaps else out
 
 
-def cluster_counters_delta(before, after):
-    """Per-node ``counters_delta`` plus ``_total``, which is a gap when any node's delta is."""
+def cluster_counters_delta(before, after, restarted=False):
+    """Per-node ``counters_delta`` plus ``_total``, which is a gap when any node's delta is.
+
+    ``restarted``: every node restarted inside the window, so a node not read
+    before it counts from zero.
+    """
     per_node = {}
     total = {}
     gap = ""
     unread = frozenset()
     for node, aft in after.items():
-        d = counters_delta(before.get(node, {}), aft)
+        prior = before.get(node, {})
+        if restarted and isinstance(prior, UnmeasuredCounters):
+            prior = {}
+        d = counters_delta(prior, aft)
         per_node[node] = d
         if isinstance(d, UnmeasuredCounters):
             gap = gap or f"{node}: {d.reason}"

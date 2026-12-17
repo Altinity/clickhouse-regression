@@ -436,6 +436,16 @@ class RequestCells(unittest.TestCase):
         self.assertIsNone(compat.read_value(total, "CASRefRecoveryStreamHole"))
         self.assertEqual(compat.lower_bound(total, "CASRefRecoveryStreamHole"), 1)
 
+    def test_a_restart_window_reads_a_node_not_read_before_from_its_start(self):
+        before = {"ch1": {"CASBlobList": 2}, "ch2": compat.UnmeasuredCounters("ch2: connection refused")}
+        after = {"ch1": {"CASBlobList": 3}, "ch2": {"CASBlobList": 17}}
+        self.assertEqual(compat.cluster_counters_delta(before, after, restarted=True)["_total"], {"CASBlobList": 18})
+        total = compat.cluster_counters_delta(before, after)["_total"]
+        self.assertIsNone(compat.read_value(total, "CASBlobList"))
+        down = dict(after, ch2=compat.UnmeasuredCounters("ch2: connection refused"))
+        total = compat.cluster_counters_delta(before, down, restarted=True)["_total"]
+        self.assertIsNone(compat.read_value(total, "CASBlobList"))
+
     def test_a_lower_bound_decides_only_what_it_proves(self):
         gap = "not read: ch2: connection refused"
         self.assertIs(compat.within_limit(17, 17, 16), False)

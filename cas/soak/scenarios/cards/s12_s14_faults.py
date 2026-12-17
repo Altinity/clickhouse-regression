@@ -641,7 +641,7 @@ class S14(Scenario):
                                             "no first-query samples collected (tables not queryable)"))
 
         # Startup CA counters: CASRootList / CASRootGet should dominate, scaling with metadata.
-        delta = counters().get("_total", {})
+        delta = counters(restarted=healthy).get("_total", {})
         startup_counters = _common.counter_values(cl, delta, (
             "CASRootList", "CASRootGet", "CASRootHead", "CASBlobList", "CASBlobHead", "CASBlobGet"))
         result.observations["startup_ca_counters"] = startup_counters

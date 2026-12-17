@@ -164,7 +164,7 @@ class S14(Scenario):
                     "no first-query samples collected",
                 )
             )
-        delta = counters().get("_total", {})
+        delta = counters(restarted=healthy).get("_total", {})
         startup_counters = C.counter_values(
             cl, delta, ("CASRootList", "CASRootGet", "CASRootHead", "CASBlobList", "CASBlobHead", "CASBlobGet")
         )

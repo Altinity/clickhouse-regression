@@ -299,6 +299,25 @@ def unread_request_cells_keep_the_events(self):
 
 
 @TestScenario
+@Name("S14 window reads a node not read before the restart from its start")
+def restart_window_reads_a_node_from_its_start(self):
+    fresh_shapes()
+    state = {"down": True}
+
+    def ch2_events():
+        if state["down"]:
+            raise ConnectionRefusedError("connection refused")
+        return "CASBlobList\t17"
+
+    ch1 = FakeHttpNode("ch1", compat.OLD, [("event LIKE 'CAS%'", "CASBlobList\t2")])
+    ch2 = FakeHttpNode("ch2", compat.OLD, [("event LIKE 'CAS%'", ch2_events)])
+    finish = C.counters_window(FakeCluster(ch1, ch2))
+    state["down"] = False
+    values = C.counter_values(FakeCluster(ch1), finish(restarted=True)["_total"], ("CASBlobList",))
+    assert C.counter_at_most(values, "CASBlobList", 16) == (False, 17), error(values)
+
+
+@TestScenario
 @Name("events snapshot of an old server reads system.events only")
 def events_snapshot_old_server(self):
     fresh_shapes()

@@ -536,11 +536,13 @@ def cluster_events_snapshot(cluster) -> dict:
 
 
 def counters_window(cluster):
+    """Snapshot now; the returned ``finish(restarted=False)`` gives the per-node delta
+    (``compat.cluster_counters_delta``)."""
     before = cluster_events_snapshot(cluster)
 
-    def finish():
+    def finish(restarted=False):
         after = cluster_events_snapshot(cluster)
-        return cluster_events_delta(before, after)
+        return cluster_events_delta(before, after, restarted=restarted)
 
     return finish
 

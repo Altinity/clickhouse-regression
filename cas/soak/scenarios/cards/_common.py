@@ -75,9 +75,9 @@ def counters_window(ctx):
     cluster = ctx.cluster
     before = observe.cluster_events_snapshot(cluster)
 
-    def finish():
+    def finish(restarted=False):
         after = observe.cluster_events_snapshot(cluster)
-        return observe.cluster_events_delta(before, after)
+        return observe.cluster_events_delta(before, after, restarted=restarted)
     return finish
 
 

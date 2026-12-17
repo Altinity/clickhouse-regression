@@ -520,6 +520,21 @@ def test_an_incomplete_dryrun_fails_on_a_printed_violation_and_never_passes():
     assert v.status == "pass"
 
 
+def test_a_restart_window_reads_a_node_not_read_before_from_its_start():
+    from types import SimpleNamespace
+
+    from scenarios.cards import _common
+
+    compat._shapes.clear()
+    ch1 = Node(compat.OLD, {"system.events": "CASBlobList\t2"}, container="ch1")
+    ch2 = DownNode(compat.OLD, {"system.events": "CASBlobList\t17"}, container="ch2")
+    ctx = SimpleNamespace(cluster=Cluster(ch1, ch2))
+    finish = _common.counters_window(ctx)
+    ch2.__class__ = Node
+    values = _common.counter_values(ctx.cluster, finish(restarted=True)["_total"], ("CASBlobList",))
+    assert _common.counter_at_most(values, "CASBlobList", 16) == (False, 17)
+
+
 class CellsDownNode(Node):
     """A new server whose `system.events` answers and whose request cells time out."""
 
