@@ -602,6 +602,98 @@ def s41_verdicts_run_on_both_shapes(self):
         assert statuses["(e) S3 op budget (CA leg)"] == expected, error(statuses)
 
 
+@TestScenario
+@Name("S13 precommit verdict needs a reclaim when precommits were added")
+def s13_precommit_verdict(self):
+    from cas.soak_tests.cards import s13
+
+    for added, reclaimed, status in ((0, 0, "pass"), (2, 1, "pass"), (2, 0, "inconclusive")):
+        result = ScenarioResult(scenario="S13", title="t", priority="P0", seed=1)
+        s13._precommit_verdict(
+            result, {"precommit": added, "precommit_reclaim": reclaimed, "precommit_removed": 0}
+        )
+        assert result.verdicts[0].status == status, error((added, reclaimed))
+
+
+@TestScenario
+@Name("S23 idle rounds count S3 API ops per round")
+def s23_idle_rounds_count_ops(self):
+    from cas.soak_tests.cards import s23_s27
+
+    fresh_shapes()
+    calls = {"n": 0}
+
+    def events():
+        calls["n"] += 1
+        return f"S3GetObject\t{calls['n'] * 2}"
+
+    cluster = FakeCluster(FakeHttpNode("ch1", compat.OLD, [("event LIKE 'CAS%'", events)]))
+    drive = C.gc_drive_round
+    C.gc_drive_round = lambda *args, **kwargs: None
+    try:
+        rounds = s23_s27._idle_rounds(cluster, 2, 0, print)
+    finally:
+        C.gc_drive_round = drive
+    assert [r["s3_ops"] for r in rounds] == [2, 2], error(rounds)
+
+
+@TestScenario
+@Name("S39 watermark renew count reads the renamed cas_log rows")
+def s39_watermark_renew_count(self):
+    from cas.soak_tests.cards import s39
+
+    class ScalarNode(FakeHttpNode):
+        def scalar(self, sql, timeout=None, settings=None):
+            return self.query(sql, timeout=timeout, settings=settings)
+
+    for shape in (compat.OLD, compat.NEW):
+        fresh_shapes()
+        node = ScalarNode("ch1", shape, [("SYSTEM FLUSH LOGS", ""), ("system.cas_log", "3")])
+        assert s39._watermark_renew_count(node, "2026-01-01 00:00:00", "failed") == 3, error()
+        condition = compat.cas_log_condition(shape, "watermark_renew", "failed")
+        assert any(condition in q for q in node.queries), error(node.queries)
+    fresh_shapes()
+    refused = ScalarNode("ch1", compat.OLD, [])
+    assert s39._watermark_renew_count(refused, "2026-01-01 00:00:00", "failed") == -1, error()
+
+
+@TestScenario
+@Name("S42 events read every counter, or not read for a node down")
+def s42_events(self):
+    from cas.soak_tests.cards import s42
+
+    node = FakeHttpNode("ch1", compat.OLD, [("system.events", "CASRefNeedsRecovery\t2")])
+    values = s42._events(node)
+    assert values["CASRefNeedsRecovery"] == 2 and values["QueryMemoryLimitExceeded"] == 0, error(values)
+    assert set(values) == set(s42._EVENTS), error(values)
+
+    def refused():
+        raise ConnectionRefusedError("connection refused")
+
+    down = s42._events(FakeHttpNode("ch2", compat.OLD, [("system.events", refused)]))
+    assert isinstance(down, compat.UnmeasuredCounters), error()
+
+
+@TestScenario
+@Name("S42 unaccounted poll runs GC rounds until fsck settles")
+def s42_unaccounted_poll(self):
+    from cas.soak_tests.cards import s42
+
+    fresh_shapes()
+    reports = [{"unaccounted": 2}, {"unaccounted": 1}, {"unaccounted": 0}]
+    gc_rounds = []
+    saved = (C.gc_round, C.run_cas_fsck, s42._UNACCOUNTED_PAUSE_S)
+    C.gc_round = lambda node, timeout=None: gc_rounds.append(node.name)
+    C.run_cas_fsck = lambda detail=False: reports.pop(0)
+    s42._UNACCOUNTED_PAUSE_S = 0
+    try:
+        last, samples = s42._fsck_once_unaccounted_settles(FakeCluster(FakeHttpNode("ch1", compat.OLD, [])), print)
+    finally:
+        C.gc_round, C.run_cas_fsck, s42._UNACCOUNTED_PAUSE_S = saved
+    assert samples == [2, 1, 0] and last == {"unaccounted": 0}, error(samples)
+    assert gc_rounds == ["ch1", "ch1"], error(gc_rounds)
+
+
 @TestFeature
 @Name("names")
 def feature(self):
