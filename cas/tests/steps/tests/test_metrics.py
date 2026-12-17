@@ -125,8 +125,7 @@ class CounterHelpers(unittest.TestCase):
         node.events.update(CASBlobsWritten=9, CASBlobsReused=5)
         delta = metrics.cas_events_delta(before, metrics.cas_events_snapshot(node))
         self.assertEqual(metrics.blob_body_puts(delta), 4)
-        # New servers do not count avoided body uploads apart from trusted adoption.
-        self.assertIsNone(metrics.blob_puts_avoided_or_deduped(delta))
+        self.assertEqual(metrics.blob_puts_avoided_or_deduped(delta), 6)
 
     def test_snapshot_without_the_reuse_counter_fails(self):
         node = self.server(compat.OLD)
@@ -168,9 +167,9 @@ class CounterHelpers(unittest.TestCase):
         ):
             metrics.cas_event_unchanged(node, "CASBlobPut", 1)
 
-    def test_avoided_body_puts_are_not_read_on_new_servers(self):
+    def test_avoided_body_puts_are_read_as_reused_blobs_on_new_servers(self):
         node = self.server(compat.NEW, CASBlobsReused=2)
-        self.assertIsNone(metrics.cas_event_if_counted(node, "CASBlobBodyPutAvoided"))
+        self.assertEqual(metrics.cas_event_if_counted(node, "CASBlobBodyPutAvoided"), 2)
 
     def test_counters_new_servers_cannot_tell_apart_are_not_read(self):
         # Rejected writes, blob uploads and HEAD reuse would make these grow on a

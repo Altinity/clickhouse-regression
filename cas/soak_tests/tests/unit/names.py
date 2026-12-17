@@ -87,13 +87,12 @@ def blob_reuse_with_an_uncounted_term(self):
     fresh_shapes()
     new = FakeCluster(FakeHttpNode("new1", compat.NEW, []))
     assert C.blob_reuse(new, {"CASBlobPutDeduplicated": 1})[0] is True, error()
-    # CASBlobsReused bounds the avoided body puts: 0 proves none, a positive value proves nothing.
+    # CASBlobsReused stands for the old CASBlobBodyPutAvoided: a measured value decides.
     reused, values = C.blob_reuse(new, {"CASBlobPut": 3})
     assert reused is False, error(values)
-    assert values["CASBlobBodyPutAvoided"].startswith("not counted"), error(values)
-    assert values[compat.BODY_PUTS_AVOIDED_AT_MOST] == 0, error(values)
-    bounded = {"CASBlobPut": 3, compat.BODY_PUTS_AVOIDED_AT_MOST: 2}
-    assert C.blob_reuse(new, bounded)[0] is None, error()
+    assert values["CASBlobBodyPutAvoided"] == 0, error(values)
+    assert C.blob_reuse(new, {"CASBlobPut": 3, "CASBlobBodyPutAvoided": 2})[0] is True, error()
+    assert C.blob_reuse(new, compat.UnmeasuredCounters("ch2: x"))[0] is None, error()
     assert C.blob_reuse(old, compat.UnmeasuredCounters("ch2: x"))[0] is None, error()
     measured = compat.UnmeasuredCounters("ch2: x", {"CASBlobPutDeduplicated": 1})
     assert C.blob_reuse(old, measured)[0] is True, error()
@@ -264,7 +263,7 @@ def events_snapshot_new_server(self):
     after = C.events_snapshot(node)
     delta = events_delta(before, after)
     assert after["CASGCClampSuppressedPasses"] == 5, error()
-    assert "CASBlobBodyPutAvoided" not in after, error(after)
+    assert after["CASBlobBodyPutAvoided"] == 5, error(after)
     assert after["S3PutObject"] == 9, error()
     assert delta["CASBlobPut"] == 4 and delta["CASRootGet"] == 4, error(delta)
     assert "CASConditionalWriteCommitted" not in after, error(after)
@@ -376,7 +375,7 @@ def per_query_request_counters(self):
     new = FakeCluster(FakeHttpNode("new6", compat.NEW, []))
     old = FakeCluster(FakeHttpNode("old6", compat.OLD, []))
     reason = C.per_query_absence_reason(new, ("CASBlobPut", "CASRefBatchFlushes", "CASBlobBodyPutAvoided"))
-    assert reason.startswith("CASBlobPut, CASBlobBodyPutAvoided not counted per query"), error(reason)
+    assert reason.startswith("CASBlobPut not counted per query"), error(reason)
     assert C.per_query_absence_reason(new, ("CASRefBatchFlushes",)) == "", error()
     assert C.per_query_absence_reason(old, ("CASBlobPut",)) == "", error()
 

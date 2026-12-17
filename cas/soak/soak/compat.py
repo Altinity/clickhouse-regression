@@ -83,15 +83,9 @@ GC_DELETE_CELLS = RequestCells(
     ("ok", "exists", "conflict", "miss", "error"),
 )
 
-# New servers count in ``CASBlobsReused`` both the bodies found by HEAD (the old
-# ``CASBlobBodyPutAvoided``) and the blobs adopted by trust in a manifest. So 0
-# there proves that no body put was avoided; a positive value proves nothing.
-BODY_PUTS_AVOIDED_AT_MOST = "CASBlobBodyPutAvoided upper bound"
-
 # Old counters that new servers do not have, and the key of their upper bound.
 UPPER_BOUNDS = {
     "CASGCDelete": GC_DELETES_AT_MOST,
-    "CASBlobBodyPutAvoided": BODY_PUTS_AVOIDED_AT_MOST,
 }
 
 # The value a check reads from a column of the ``SYSTEM CAS GC RUN`` rows instead.
@@ -246,9 +240,8 @@ NAMES = _REQUEST_NAMES + (
         EVENT,
         "CASBlobBodyPutAvoided",
         "CASBlobBodyPutAvoided",
-        None,
-        "CASBlobBodyPutAvoided is removed: CASBlobsReused also counts blobs adopted by "
-        "trust in a manifest, so it grows while the writer re-uploads",
+        "CASBlobsReused",
+        "",
     ),
     Name(
         EVENT,
@@ -1273,7 +1266,6 @@ def suite_event_values(shape, events, cells):
         elif isinstance(item.new, str) and item.new in events:
             values[item.suite_name] = events[item.new]
     values[GC_DELETES_AT_MOST] = request_cells_sum(cells, GC_DELETE_CELLS)
-    values[BODY_PUTS_AVOIDED_AT_MOST] = events.get("CASBlobsReused", 0)
     return values
 
 

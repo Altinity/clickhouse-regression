@@ -263,11 +263,9 @@ class NameTable(unittest.TestCase):
             "CASRefSnapshotPublishBackoffs",
         )
 
-    def test_body_puts_avoided_are_not_read_on_new_servers(self):
-        # CASBlobsReused also grows when a replica adopts blobs by trust in a
-        # manifest, so it cannot stand for avoided body uploads.
-        self.assertIsNone(compat.lookup(NEW, EVENT, "CASBlobBodyPutAvoided"))
-        self.assertIn("CASBlobsReused", compat.absence_reason(NEW, EVENT, "CASBlobBodyPutAvoided"))
+    def test_body_puts_avoided_are_read_as_reused_blobs_on_new_servers(self):
+        self.assertEqual(compat.lookup(NEW, EVENT, "CASBlobBodyPutAvoided"), "CASBlobsReused")
+        self.assertEqual(compat.absence_reason(NEW, EVENT, "CASBlobBodyPutAvoided"), "")
         self.assertEqual(compat.lookup(OLD, EVENT, "CASBlobBodyPutAvoided"), "CASBlobBodyPutAvoided")
 
     def test_renamed_signal_counters(self):
@@ -434,7 +432,6 @@ class RequestCells(unittest.TestCase):
         self.assertEqual(values["CASBlobPutDeduplicated"], 1)
         self.assertEqual(values["CASRootGet"], 5)
         self.assertEqual(values["CASGCClampSuppressedPasses"], 7)
-        self.assertNotIn("CASBlobBodyPutAvoided", values)
         self.assertNotIn("CASBlobGet", values)
         self.assertNotIn("CASBlobUploadFanoutTasks", values)
 
@@ -453,17 +450,12 @@ class RequestCells(unittest.TestCase):
         values = compat.suite_event_values(NEW, {}, cells)
         self.assertEqual(values[compat.GC_DELETES_AT_MOST], 7)
 
-    def test_avoided_body_puts_are_bounded_by_reused_blobs(self):
+    def test_avoided_body_puts_are_the_reused_blobs(self):
         values = compat.suite_event_values(NEW, {"CASBlobsReused": 3}, {})
-        self.assertEqual(values[compat.BODY_PUTS_AVOIDED_AT_MOST], 3)
-        self.assertEqual(compat.suite_event_values(NEW, {}, {})[compat.BODY_PUTS_AVOIDED_AT_MOST], 0)
-        self.assertEqual(
-            compat.UPPER_BOUNDS,
-            {
-                "CASGCDelete": compat.GC_DELETES_AT_MOST,
-                "CASBlobBodyPutAvoided": compat.BODY_PUTS_AVOIDED_AT_MOST,
-            },
-        )
+        self.assertEqual(values["CASBlobBodyPutAvoided"], 3)
+        # A counter the server did not report is left out, never read as 0.
+        self.assertNotIn("CASBlobBodyPutAvoided", compat.suite_event_values(NEW, {}, {}))
+        self.assertEqual(compat.UPPER_BOUNDS, {"CASGCDelete": compat.GC_DELETES_AT_MOST})
 
     def test_a_window_with_a_node_down_keeps_what_the_others_measured(self):
         before = {"ch1": {"CASBlobList": 2}, "ch2": {"CASBlobList": 5}}

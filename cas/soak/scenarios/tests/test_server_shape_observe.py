@@ -117,7 +117,7 @@ def test_events_snapshot_of_a_new_server_carries_the_old_request_names():
     assert snap["CASBlobPutDeduplicated"] == 1
     assert snap["CASRootGet"] == 4
     assert snap["CASGCClampSuppressedPasses"] == 3
-    assert "CASBlobBodyPutAvoided" not in snap
+    assert "CASBlobBodyPutAvoided" not in snap, "the fixture reports no CASBlobsReused"
     assert snap["CASRefBatchFlushes"] == 2
     # No successor: absent, so a check must skip it rather than read a zero.
     assert "CASBlobGet" not in snap
@@ -226,7 +226,7 @@ def test_per_query_counts_of_request_events_exist_only_on_old_servers():
     compat._shapes.clear()
     reason = _common.per_query_absence_reason(
         Cluster(Node(compat.NEW, {})), ["CASBlobPut", "CASBlobBodyPutAvoided", "CASBlobGet"])
-    assert reason.startswith("CASBlobPut, CASBlobBodyPutAvoided, CASBlobGet not counted per query")
+    assert reason.startswith("CASBlobPut, CASBlobGet not counted per query")
 
 
 def test_a_per_query_value_a_new_server_does_not_count_is_not_zero():
@@ -306,7 +306,7 @@ def test_per_query_profile_events_of_a_new_server_carry_renamed_counters_by_old_
 
     pe = {"CASBlobsReused": 5, "CASRefBatchFlushes": 2}
     out = s41._with_old_event_names(Cluster(Node(compat.NEW, {})), pe)
-    assert "CASBlobBodyPutAvoided" not in out
+    assert out["CASBlobBodyPutAvoided"] == 5
     assert out["CASRefBatchFlushes"] == 2
     assert "CASBlobPut" not in out
     compat._shapes.clear()
@@ -419,12 +419,12 @@ def test_blob_reuse_is_unknown_when_only_an_uncounted_term_could_show_it():
     compat._shapes.clear()
     new = Cluster(Node(compat.NEW, {}))
     assert _common.blob_reuse(new, {"CASBlobPutDeduplicated": 1})[0] is True
-    # CASBlobsReused bounds the avoided body puts: 0 proves none, a positive value proves nothing.
+    # CASBlobsReused stands for the old CASBlobBodyPutAvoided: a measured value decides.
     reused, values = _common.blob_reuse(new, {"CASBlobPut": 3})
     assert reused is False, values
-    assert values["CASBlobBodyPutAvoided"].startswith("not counted: CASBlobBodyPutAvoided")
-    assert values[compat.BODY_PUTS_AVOIDED_AT_MOST] == 0
-    assert _common.blob_reuse(new, {"CASBlobPut": 3, compat.BODY_PUTS_AVOIDED_AT_MOST: 2})[0] is None
+    assert values["CASBlobBodyPutAvoided"] == 0
+    assert _common.blob_reuse(new, {"CASBlobPut": 3, "CASBlobBodyPutAvoided": 2})[0] is True
+    assert _common.blob_reuse(new, compat.UnmeasuredCounters("ch2: x"))[0] is None
     gap = compat.UnmeasuredCounters("ch2: x")
     assert _common.blob_reuse(old, gap)[0] is None
     # What the nodes that answered measured still shows reuse.
