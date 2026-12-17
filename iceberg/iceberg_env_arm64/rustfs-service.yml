@@ -6,6 +6,9 @@ services:
       - RUSTFS_ACCESS_KEY=${MINIO_ROOT_USER:-}
       - RUSTFS_SECRET_KEY=${MINIO_ROOT_PASSWORD:-}
       - RUSTFS_RUNTIME_MAX_BLOCKING_THREADS=64
+      # A GET holds one read permit until its response body is sent. Merges keep many partly read
+      # streams open, and with the default of 64 permits they wait on each other until requests time out.
+      - RUSTFS_OBJECT_MAX_CONCURRENT_DISK_READS=256
       - RUSTFS_RUNTIME_THREAD_KEEP_ALIVE=5
       - RUSTFS_ALLOCATOR_RECLAIM_ENABLED=true
       - RUSTFS_ALLOCATOR_RECLAIM_INTERVAL_SECS=30
