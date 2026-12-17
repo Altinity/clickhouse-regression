@@ -1155,14 +1155,17 @@ def floor_of(values, name):
     return value if isinstance(value, int) else int(values.get(at_least_key(name), 0))
 
 
-def grew_from(first, last, last_floor, grew):
+def grew_from(first, last, last_floor, grew, first_floor=0):
     """``grew(first, last)`` when both were read; True when ``first`` was read and
-    ``grew(first, last_floor)`` already holds (``grew`` must rise with its second
-    argument); else None."""
+    ``grew(first, last_floor)`` already holds; False when ``last`` was read and
+    ``grew(first_floor, last)`` does not hold; else None. ``grew`` must rise with
+    its second argument and fall with its first."""
     if isinstance(first, int) and isinstance(last, int):
         return grew(first, last)
     if isinstance(first, int) and grew(first, last_floor):
         return True
+    if isinstance(last, int) and not grew(first_floor, last):
+        return False
     return None
 
 

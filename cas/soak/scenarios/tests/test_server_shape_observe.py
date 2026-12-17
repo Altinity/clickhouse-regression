@@ -442,6 +442,10 @@ def test_gc_fanout_growth_measured_on_the_nodes_that_answered_is_growth():
     assert _common.root_gets_grew(first, {"CASRootGet": gap, "CASRootGet at least": 1}, grew) is True
     assert _common.root_gets_grew(first, {"CASRootGet": gap, "CASRootGet at least": 0}, grew) is None
     assert _common.root_gets_grew(first, {"CASRootGet": 0}, grew) is False
+    partial_first = {"CASRootGet": gap, "CASRootGet at least": 5}
+    assert _common.root_gets_grew(partial_first, {"CASRootGet": 0}, grew) is False
+    assert _common.root_gets_grew(partial_first, {"CASRootGet": 8}, lambda a, b: b > a * 1.5) is None
+    assert _common.root_gets_grew(partial_first, {"CASRootGet": 7}, lambda a, b: b > a * 1.5) is False
 
 
 def test_a_counter_limit_is_decided_by_what_the_nodes_that_answered_measured():

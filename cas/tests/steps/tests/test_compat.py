@@ -473,6 +473,8 @@ class RequestCells(unittest.TestCase):
         self.assertIs(compat.grew_from(0, "not read: ch2", 1, grew), True)
         self.assertIsNone(compat.grew_from(1, "not read: ch2", 1, grew))
         self.assertIsNone(compat.grew_from("not read: ch2", 5, 5, grew))
+        self.assertIsNone(compat.grew_from("not read: ch2", 6, 6, grew, first_floor=5))
+        self.assertIs(compat.grew_from("not read: ch2", 5, 5, grew, first_floor=5), False)
 
     def test_all_of_checks_fails_on_one_failure_and_waits_for_a_gap(self):
         self.assertIs(compat.all_of(True, None, False), False)

@@ -329,7 +329,11 @@ def root_gets_grew(first, last, grew):
     """Whether ``CASRootGet`` grew from GC batch ``first`` to ``last`` by ``grew(a, b)``;
     None when a batch with a node down cannot tell (``compat.grew_from``)."""
     return compat.grew_from(
-        first.get("CASRootGet"), last.get("CASRootGet"), compat.floor_of(last, "CASRootGet"), grew
+        first.get("CASRootGet"),
+        last.get("CASRootGet"),
+        compat.floor_of(last, "CASRootGet"),
+        grew,
+        first_floor=compat.floor_of(first, "CASRootGet"),
     )
 
 

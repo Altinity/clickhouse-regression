@@ -200,6 +200,10 @@ def gc_fanout_growth_with_a_node_down(self):
     assert C.root_gets_grew(first, {"CASRootGet": gap, "CASRootGet at least": 1}, grew) is True, error()
     assert C.root_gets_grew(first, {"CASRootGet": gap, "CASRootGet at least": 0}, grew) is None, error()
     assert C.root_gets_grew(first, {"CASRootGet": 0}, grew) is False, error()
+    partial_first = {"CASRootGet": gap, "CASRootGet at least": 5}
+    assert C.root_gets_grew(partial_first, {"CASRootGet": 0}, grew) is False, error()
+    assert C.root_gets_grew(partial_first, {"CASRootGet": 8}, lambda a, b: b > a * 1.5) is None, error()
+    assert C.root_gets_grew(partial_first, {"CASRootGet": 7}, lambda a, b: b > a * 1.5) is False, error()
 
 
 @TestScenario
