@@ -11,11 +11,17 @@ come back, and S14 to S45 failed in milliseconds on a ZooKeeper "DNS error".
 1. start any replica that a card killed
 2. drop every user table on both nodes
 3. stop both nodes
-4. delete everything in the object-store bucket (the CAS pools)
-5. delete the local scratch the tables leave behind (``shadow``, ``tmp``, extra local disks)
-6. start both nodes and wait until they answer ``/ping``
+4. confirm that no server process is left in either container, killing it if needed
+5. delete everything in the object-store bucket (the CAS pools)
+6. delete the local scratch the tables leave behind (``shadow``, ``tmp``, extra local disks)
+7. start both nodes and wait until they answer ``/ping``
 
-Every step is tried even when an earlier one failed, and nothing here raises. Each step's
+Steps 5 and 6 run only when step 4 confirmed both servers are gone. A server that is
+still alive keeps writing blobs and manifests into a pool that was just emptied, and the
+next start then refuses it with ``Code: 668`` ("missing _pool_meta over a non-empty pool
+prefix"). That is what broke S14, S21, S38, S41 and S46 after an earlier scenario's
+cleanup failed to stop ``clickhouse1``. Every other step is tried even when an earlier
+one failed, and nothing here raises. Each step's
 outcome comes back as a ``Step`` so the caller can note it. ``free_gb`` is read before and
 after, so the run log shows what the reset recovered and whether the disk is still short.
 
@@ -37,6 +43,13 @@ LOW_FREE_GB = 20.0
 
 # Under /var/lib/clickhouse. Removed while the servers are stopped.
 LOCAL_SCRATCH = ("shadow", "tmp", "local_disks")
+
+# Seconds to wait for the server process to exit after the stop, then after SIGKILL.
+STOP_WAIT_S = 30
+KILL_WAIT_S = 30
+
+# Steps that delete data under a running server's feet if the server is not stopped.
+NEEDS_STOPPED_NODES = ("wipe_bucket", "wipe_local_scratch")
 
 
 @dataclass
@@ -75,6 +88,55 @@ def wipe_local_scratch_command(instances_dir, nodes=("clickhouse1", "clickhouse2
     ]
 
 
+def server_running_command(container):
+    """Exit status 0 when a ``clickhouse server`` process exists in the container."""
+    return ["docker", "exec", container, "pgrep", "-f", "^clickhouse server"]
+
+
+def kill_server_command(container):
+    return ["docker", "exec", container, "pkill", "-9", "-f", "^clickhouse server"]
+
+
+def _server_running(container):
+    return subprocess.run(server_running_command(container), capture_output=True).returncode == 0
+
+
+def confirm_stopped(
+    containers,
+    running=_server_running,
+    kill=None,
+    sleep=time.sleep,
+    clock=time.monotonic,
+    stop_wait_s=STOP_WAIT_S,
+    kill_wait_s=KILL_WAIT_S,
+):
+    """Wait for the server in each container to exit; SIGKILL it if it does not.
+
+    Raises when a server is still there after the kill, so the caller does not wipe
+    the pool under it.
+    """
+    if kill is None:
+        kill = lambda c: subprocess.run(kill_server_command(c), capture_output=True)
+
+    def wait(container, seconds):
+        end = clock() + seconds
+        while running(container):
+            if clock() >= end:
+                return False
+            sleep(1)
+        return True
+
+    still = []
+    for container in containers:
+        if wait(container, stop_wait_s):
+            continue
+        kill(container)
+        if not wait(container, kill_wait_s):
+            still.append(container)
+    if still:
+        raise RuntimeError(f"server still running after SIGKILL in {', '.join(still)}")
+
+
 def _run(cmd, timeout=600):
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     if proc.returncode != 0:
@@ -102,6 +164,9 @@ class Operations:
     def stop_nodes(self):
         variants._stop_pair(self.context)
 
+    def ensure_stopped(self):
+        confirm_stopped([variants._container(1), variants._container(2)])
+
     def wipe_bucket(self):
         _run(wipe_bucket_command())
 
@@ -121,6 +186,7 @@ _ORDER = (
     ("start killed replicas", "start_killed_replicas"),
     ("drop tables", "drop_tables"),
     ("stop nodes", "stop_nodes"),
+    ("confirm nodes stopped", "ensure_stopped"),
     ("wipe bucket", "wipe_bucket"),
     ("wipe local scratch", "wipe_local_scratch"),
     ("start nodes", "start_nodes"),
@@ -133,12 +199,18 @@ def reset_environment(ops, free=free_gb, clock=time.monotonic):
     started = clock()
     before = free()
     steps = []
+    stopped = True
     for label, attr in _ORDER:
+        if attr in NEEDS_STOPPED_NODES and not stopped:
+            steps.append(Step(label, False, "skipped: nodes not confirmed stopped"))
+            continue
         try:
             getattr(ops, attr)()
             steps.append(Step(label, True))
         except Exception as e:
             steps.append(Step(label, False, f"{type(e).__name__}: {e}"[:300]))
+            if attr == "ensure_stopped":
+                stopped = False
     return steps, before, free(), clock() - started
 
 

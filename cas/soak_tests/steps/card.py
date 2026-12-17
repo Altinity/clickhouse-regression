@@ -520,6 +520,14 @@ def standard_end(*, cluster, result, tables, optimize=True, expect_exception=Fal
                 quiesce(table=table, materialize_ttl=False)
             except Exception as e:
                 note(f"end checkpoint: quiesce {table} raised: {e}")
+                result.add(
+                    Verdict.check(
+                        f"end checkpoint quiesce {table}",
+                        "replication and mutations drained",
+                        f"raised {type(e).__name__}: {str(e)[:200]}",
+                        False,
+                    )
+                )
     try:
         gc_round(cluster.node1, timeout=120)
     except Exception as e:
