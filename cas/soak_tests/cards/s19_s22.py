@@ -10,7 +10,7 @@ from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
 from cas.soak_tests.steps import observe as O
-from cas.soak_tests.steps.chaos import ensure_clickhouse_daemon
+from cas.soak_tests.steps.chaos import ensure_clickhouse_daemon, refresh_node_shells
 
 MIB = 1024 * 1024
 _CH2 = os.environ.get("CA_SOAK_TESTS_NODE2_CONTAINER", "soak_tests_env-clickhouse2-1")
@@ -189,9 +189,11 @@ class S20(Scenario):
         C.create_ca_table(cl.node1, table)
         ctx.log(f"S20: stopping follower {_CH2}")
         stop = subprocess.run(["docker", "stop", _CH2], capture_output=True, text=True, timeout=120)
+        refresh_node_shells()
         if stop.returncode != 0:
             subprocess.run(["docker", "start", _CH2], capture_output=True, timeout=120)
             ensure_clickhouse_daemon(_CH2)
+            refresh_node_shells()
             result.add(
                 Verdict.inconclusive(
                     "follower relinks without re-uploading big blobs",
@@ -209,6 +211,7 @@ class S20(Scenario):
             ctx.log(f"S20: starting follower {_CH2}")
             subprocess.run(["docker", "start", _CH2], capture_output=True, timeout=120)
             ensure_clickhouse_daemon(_CH2)
+            refresh_node_shells()
         healthy = O.wait_cluster_healthy(cl, timeout_s=fetch_wait, log_fn=ctx.log)
         if not healthy:
             result.add(
