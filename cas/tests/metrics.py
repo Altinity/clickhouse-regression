@@ -29,6 +29,7 @@ from cas.tests.steps import (
     stop_garbage_collection,
     sync_replica,
 )
+from cas.tests.steps import compat
 from cas.tests.steps.compat import server_shape
 
 
@@ -44,15 +45,17 @@ def cas_metric_registry_matches_binary(self):
     """
     node = self.context.node
     events, gauges = cas_metrics(node)
-    expected_events = CAS_PROFILE_EVENTS[server_shape(node)]
+    shape = server_shape(node)
+    expected_events = CAS_PROFILE_EVENTS[shape]
     note(
         f"binary: {len(events)} events, {len(gauges)} gauges; "
         f"list: {len(expected_events)} events, {len(CAS_CURRENT_METRICS)} gauges"
     )
 
     with Then("system.events CAS* names match CAS_PROFILE_EVENTS"):
-        extra = sorted(set(events) - set(expected_events))
-        missing = sorted(set(expected_events) - set(events))
+        extra, missing, not_read = compat.event_registry_difference(shape, events)
+        for name, reason in not_read.items():
+            note(f"{name} not read: {reason}")
         assert not extra and not missing, error(
             f"new in binary: {extra}; gone from binary: {missing}"
         )

@@ -1,0 +1,225 @@
+{
+ "source": "src/Storages/System/attachSystemTables.cpp (tables), src/Common/ProfileEvents.cpp (events), src/Storages/System/StorageSystemCasGc.cpp (columns of system.cas_gc) of each revision; candidates lists every item checked, an item not in a revision's items is absent there",
+ "candidates": [
+  "table:cas_mounts",
+  "table:cas_disks",
+  "table:cas_gc",
+  "event:CASEventDroppedContextExpired",
+  "event:CASFsckRunsFailed",
+  "event:CASLogRowsDroppedLogNotReady",
+  "event:CASGcLogRowsDroppedLogNotReady",
+  "event:CASLogEarlyLimitReached",
+  "event:CASGCLogEarlyLimitReached",
+  "event:CASBlobPut",
+  "event:CASBlobsWritten",
+  "column:cas_gc.phases_in_round",
+  "column:cas_gc.last_round_status",
+  "column:cas_gc.too_few_changes_rounds",
+  "column:cas_gc.deferred_rounds"
+ ],
+ "revisions": [
+  {
+   "revision": "ce48c5289fb5",
+   "shape": "old",
+   "what": "antalya-26.8 before the series",
+   "items": [
+    "table:cas_mounts",
+    "event:CASEventDroppedContextExpired",
+    "event:CASBlobPut"
+   ]
+  },
+  {
+   "revision": "8a363c30998c",
+   "shape": "old",
+   "what": "head of pull request 3120",
+   "items": [
+    "table:cas_mounts",
+    "event:CASEventDroppedContextExpired",
+    "event:CASBlobPut"
+   ]
+  },
+  {
+   "revision": "da4e91815f45",
+   "shape": "old",
+   "what": "antalya-26.8 after merging pull request 3120",
+   "items": [
+    "table:cas_mounts",
+    "event:CASEventDroppedContextExpired",
+    "event:CASBlobPut"
+   ]
+  },
+  {
+   "revision": "2dbd1f1a22f9",
+   "shape": "old",
+   "what": "first commit of pull request 3121",
+   "items": [
+    "table:cas_mounts",
+    "event:CASEventDroppedContextExpired",
+    "event:CASLogRowsDroppedLogNotReady",
+    "event:CASGcLogRowsDroppedLogNotReady",
+    "event:CASBlobPut"
+   ]
+  },
+  {
+   "revision": "6d9b055b3afe",
+   "shape": "old",
+   "what": "commit of pull request 3121 merged into 3122",
+   "items": [
+    "table:cas_mounts",
+    "event:CASLogEarlyLimitReached",
+    "event:CASGCLogEarlyLimitReached",
+    "event:CASBlobPut"
+   ]
+  },
+  {
+   "revision": "20a939d7b91f",
+   "shape": "old",
+   "what": "head of pull request 3121",
+   "items": [
+    "table:cas_mounts",
+    "event:CASBlobPut"
+   ]
+  },
+  {
+   "revision": "1d56c05169a0",
+   "shape": "old",
+   "what": "pull request 3122: merge of the early log queue",
+   "items": [
+    "table:cas_mounts",
+    "event:CASLogEarlyLimitReached",
+    "event:CASGCLogEarlyLimitReached",
+    "event:CASBlobPut"
+   ]
+  },
+  {
+   "revision": "0df47ff93bae",
+   "shape": "old",
+   "what": "pull request 3122: last commit before the renames",
+   "items": [
+    "table:cas_mounts",
+    "event:CASLogEarlyLimitReached",
+    "event:CASGCLogEarlyLimitReached",
+    "event:CASBlobPut"
+   ]
+  },
+  {
+   "revision": "12839ffad898",
+   "shape": null,
+   "what": "pull request 3122: first rename (request counters)",
+   "items": [
+    "table:cas_mounts",
+    "event:CASLogEarlyLimitReached",
+    "event:CASGCLogEarlyLimitReached",
+    "event:CASBlobsWritten"
+   ]
+  },
+  {
+   "revision": "c5c154e06fd0",
+   "shape": null,
+   "what": "pull request 3122: typed cas_log columns, system.cas_mounts still there",
+   "items": [
+    "table:cas_mounts",
+    "event:CASLogEarlyLimitReached",
+    "event:CASGCLogEarlyLimitReached",
+    "event:CASBlobsWritten"
+   ]
+  },
+  {
+   "revision": "2d5e75b8db1e",
+   "shape": null,
+   "what": "pull request 3122: system.cas_disks and system.cas_gc",
+   "items": [
+    "table:cas_disks",
+    "table:cas_gc",
+    "event:CASLogEarlyLimitReached",
+    "event:CASGCLogEarlyLimitReached",
+    "event:CASBlobsWritten",
+    "column:cas_gc.phases_in_round",
+    "column:cas_gc.last_round_status:Nullable(Enum8(...))",
+    "column:cas_gc.deferred_rounds"
+   ]
+  },
+  {
+   "revision": "f5162110b5e2",
+   "shape": null,
+   "what": "pull request 3122: deferred_rounds renamed, status still Enum8",
+   "items": [
+    "table:cas_disks",
+    "table:cas_gc",
+    "event:CASBlobsWritten",
+    "column:cas_gc.phases_in_round",
+    "column:cas_gc.last_round_status:Nullable(Enum8(...))",
+    "column:cas_gc.too_few_changes_rounds"
+   ]
+  },
+  {
+   "revision": "21496f11cf77",
+   "shape": null,
+   "what": "head of pull request 3122: old cas-fsck keys, no CASFsckRunsFailed",
+   "items": [
+    "table:cas_disks",
+    "table:cas_gc",
+    "event:CASBlobsWritten",
+    "column:cas_gc.phases_in_round",
+    "column:cas_gc.last_round_status:LowCardinality(Nullable(String))",
+    "column:cas_gc.too_few_changes_rounds"
+   ]
+  },
+  {
+   "revision": "5a40a4403ac0",
+   "shape": "new",
+   "what": "pull request 3123: a commit with every new marker; SYSTEM CAS FSCK status still Enum8, same spellings",
+   "items": [
+    "table:cas_disks",
+    "table:cas_gc",
+    "event:CASFsckRunsFailed",
+    "event:CASBlobsWritten",
+    "column:cas_gc.phases_in_round",
+    "column:cas_gc.last_round_status:LowCardinality(Nullable(String))",
+    "column:cas_gc.too_few_changes_rounds"
+   ]
+  },
+  {
+   "revision": "db321d4c9203",
+   "shape": "new",
+   "what": "head of pull request 3123",
+   "items": [
+    "table:cas_disks",
+    "table:cas_gc",
+    "event:CASFsckRunsFailed",
+    "event:CASBlobsWritten",
+    "column:cas_gc.phases_in_round",
+    "column:cas_gc.last_round_status:LowCardinality(Nullable(String))",
+    "column:cas_gc.too_few_changes_rounds"
+   ]
+  },
+  {
+   "revision": "18188eda4024",
+   "shape": "new",
+   "what": "head of pull request 3133",
+   "items": [
+    "table:cas_disks",
+    "table:cas_gc",
+    "event:CASFsckRunsFailed",
+    "event:CASBlobsWritten",
+    "column:cas_gc.phases_in_round",
+    "column:cas_gc.last_round_status:LowCardinality(Nullable(String))",
+    "column:cas_gc.too_few_changes_rounds"
+   ]
+  },
+  {
+   "revision": "8ef1dc217872",
+   "shape": "new",
+   "what": "head of pull request 3144",
+   "items": [
+    "table:cas_disks",
+    "table:cas_gc",
+    "event:CASFsckRunsFailed",
+    "event:CASBlobsWritten",
+    "column:cas_gc.phases_in_round",
+    "column:cas_gc.last_round_status:LowCardinality(Nullable(String))",
+    "column:cas_gc.too_few_changes_rounds"
+   ]
+  }
+ ]
+}

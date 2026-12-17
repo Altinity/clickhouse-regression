@@ -10,7 +10,7 @@ from cas.soak_tests.steps import observe as O
 from cas.tests.steps import compat
 
 MARKERS = {
-    compat.OLD: "table:cas_mounts\nevent:CASEventDroppedContextExpired",
+    compat.OLD: "table:cas_mounts\nevent:CASBlobPut",
     compat.NEW: (
         "table:cas_disks\nevent:CASFsckRunsFailed\ncolumn:cas_gc.phases_in_round\n"
         "column:cas_gc.last_round_status:LowCardinality(Nullable(String))\n"

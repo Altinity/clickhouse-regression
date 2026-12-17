@@ -90,13 +90,38 @@ def test_shell_shape_probe_names_one_shape(tmp_path):
     assert _shape_of(_markers(compat.OLD)).stdout == "old\n"
 
 
+_FIXTURE = (pathlib.Path(__file__).resolve().parents[2] / "tests" / "steps" / "tests"
+            / "server_fixtures" / "shape_probe_items.json")
+
+
+def _revision_answer(revision):
+    """What the shape probe returns from `revision` of `server_fixtures/shape_probe_items.json`."""
+    import re
+
+    items = next(r["items"] for r in json.loads(_FIXTURE.read_text())["revisions"]
+                 if r["revision"] == revision)
+    answer = []
+    for part in compat.SHAPE_PROBE.split("UNION ALL"):
+        kind = "table" if "system.tables" in part else "event" if "system.events" in part else "column"
+        asked = re.findall(r"'([^']+)'", re.search(r" IN \(([^)]*)\)", part).group(1))
+        answer += [i for i in items
+                   if i.split(":")[0] == kind and i.split(":")[1].split(".")[-1] in asked]
+    return "\n".join(answer) + "\n"
+
+
+def test_shell_shape_probe_reads_the_early_log_queue_head_as_old():
+    # 20a939d7b91f has no CASEventDroppedContextExpired and renames nothing the scripts read.
+    p = _shape_of(_revision_answer("20a939d7b91f"))
+    assert (p.returncode, p.stdout) == (0, "old\n"), p.stderr
+
+
 def test_shell_shape_probe_refuses_what_it_cannot_tell():
-    inside_the_series = _markers(compat.OLD, "event:CASLogRowsDroppedLogNotReady")
-    for answer, status in (("", 0), ("table:cas_disks\n", 0), (inside_the_series, 0),
+    first_rename = _revision_answer("12839ffad898")
+    for answer, status in (("", 0), ("table:cas_disks\n", 0), (first_rename, 0),
                            (_markers(compat.NEW), 7)):
         p = _shape_of(answer, status)
         assert p.returncode != 0 and p.stdout == "", (answer, status, p.stdout)
-    assert "CASLogRowsDroppedLogNotReady" in _shape_of(inside_the_series).stderr
+    assert "table:cas_mounts" in _shape_of(first_rename).stderr
 
 
 def test_relink_smoke_reads_blob_puts_without_defaults():

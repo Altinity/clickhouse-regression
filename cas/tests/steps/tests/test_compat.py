@@ -7,12 +7,14 @@ Run from the repository root:
 
 import json
 import os
+import re
 import unittest
 
 from cas.tests.steps import compat
 from cas.tests.steps.compat import EVENT, GC_RUN_COLUMN, NEW, OLD, SYSTEM_TABLE
 
 ROWS = os.path.join(os.path.dirname(__file__), "gc_run_rows")
+FIXTURES = os.path.join(os.path.dirname(__file__), "server_fixtures")
 
 
 class Result:
@@ -55,7 +57,7 @@ class ShapeProbe(unittest.TestCase):
             self.assertEqual(compat.shape_from_markers(markers), shape)
 
     def test_markers_of_two_shapes_fail(self):
-        mixed = {"table:cas_disks", "event:CASEventDroppedContextExpired"}
+        mixed = {"table:cas_disks", "event:CASBlobPut"}
         with self.assertRaisesRegex(AssertionError, "matches no CAS name shape"):
             compat.shape_from_markers(mixed)
 
@@ -92,15 +94,6 @@ class ShapeProbe(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "found .*cas_gc.phases_in_round", msg=build):
                 compat.shape_from_markers(markers)
 
-    def test_early_build_with_the_log_drop_events_fails(self):
-        # 2dbd1f1a22f9: still system.cas_mounts, with the two log-not-ready events.
-        markers = set(compat.SHAPE_MARKERS[OLD]) | {
-            "event:CASLogRowsDroppedLogNotReady",
-            "event:CASGcLogRowsDroppedLogNotReady",
-        }
-        with self.assertRaisesRegex(AssertionError, "CASLogRowsDroppedLogNotReady"):
-            compat.shape_from_markers(markers)
-
     def test_extra_marker_fails(self):
         markers = set(compat.SHAPE_MARKERS[NEW]) | {"table:cas_mounts"}
         with self.assertRaises(AssertionError):
@@ -131,7 +124,7 @@ class ShapeProbe(unittest.TestCase):
             compat.first_shape(["unknown", "up"], shape_of)
 
     def test_forget_probes_again(self):
-        node = ProbedServer("n2", "event:CASEventDroppedContextExpired\ntable:cas_mounts\n")
+        node = ProbedServer("n2", "event:CASBlobPut\ntable:cas_mounts\n")
         self.assertEqual(compat.server_shape(node), OLD)
         compat.forget_server_shape(node)
         node.output = NEW_PROBE_ANSWER
@@ -142,6 +135,85 @@ class ShapeProbe(unittest.TestCase):
             for marker in markers:
                 name = marker.split(":")[1].split(".")[-1]
                 self.assertIn(f"'{name}'", compat.SHAPE_PROBE)
+
+
+def probe_answer(server_items):
+    """The rows ``SHAPE_PROBE`` returns from a server that has ``server_items``."""
+    answer = []
+    for part in compat.SHAPE_PROBE.split("UNION ALL"):
+        kind = "table" if "system.tables" in part else "event" if "system.events" in part else "column"
+        asked = re.findall(r"'([^']+)'", re.search(r" IN \(([^)]*)\)", part).group(1))
+        for item in server_items:
+            item_kind, rest = item.split(":", 1)
+            name = rest.split(":")[0].split(".")[-1]
+            if item_kind == kind and name in asked:
+                answer.append(item)
+    return answer
+
+
+class ShapeOfServerRevisions(unittest.TestCase):
+    """The probe against the tables, events and ``system.cas_gc`` columns of
+    server revisions before, inside and after the rename series."""
+
+    with open(os.path.join(FIXTURES, "shape_probe_items.json")) as f:
+        fixture = json.load(f)
+
+    def test_probe_asks_only_for_items_the_fixture_checked(self):
+        candidates = {c.split(":")[1].split(".")[-1] for c in self.fixture["candidates"]}
+        for part in compat.SHAPE_PROBE.split("UNION ALL"):
+            asked = re.findall(r"'([^']+)'", re.search(r" IN \(([^)]*)\)", part).group(1))
+            self.assertTrue(asked)
+            self.assertLessEqual(set(asked), candidates)
+
+    def test_each_revision_gets_its_shape(self):
+        for revision in self.fixture["revisions"]:
+            markers = probe_answer(revision["items"])
+            with self.subTest(revision=revision["revision"], what=revision["what"], markers=markers):
+                if revision["shape"] is None:
+                    with self.assertRaisesRegex(AssertionError, "matches no CAS name shape"):
+                        compat.shape_from_markers(markers)
+                else:
+                    self.assertEqual(compat.shape_from_markers(markers), revision["shape"])
+
+
+class EventRegistry(unittest.TestCase):
+    """The CAS events a server lists against ``PROFILE_EVENTS`` of its shape."""
+
+    def test_same_list(self):
+        for shape in compat.SHAPES:
+            self.assertEqual(
+                compat.event_registry_difference(shape, compat.PROFILE_EVENTS[shape]), ([], [], {})
+            )
+
+    def test_old_server_without_the_context_expired_event(self):
+        # 20a939d7b91f removed it; the other old names stay.
+        events = set(compat.PROFILE_EVENTS[OLD]) - {"CASEventDroppedContextExpired"}
+        extra, missing, not_read = compat.event_registry_difference(OLD, events)
+        self.assertEqual((extra, missing), ([], []))
+        self.assertEqual(list(not_read), ["CASEventDroppedContextExpired"])
+        self.assertIn("CASEventDroppedContextExpired", not_read["CASEventDroppedContextExpired"])
+
+    def test_old_server_with_the_early_limit_events(self):
+        # 1d56c05169a0 and 0df47ff93bae: before the renames, with the early queue events.
+        events = (set(compat.PROFILE_EVENTS[OLD]) - {"CASEventDroppedContextExpired"}) | {
+            "CASLogEarlyLimitReached",
+            "CASGCLogEarlyLimitReached",
+        }
+        extra, missing, _ = compat.event_registry_difference(OLD, events)
+        self.assertEqual((extra, missing), ([], []))
+
+    def test_other_differences_are_reported(self):
+        events = (set(compat.PROFILE_EVENTS[OLD]) - {"CASBlobPut"}) | {"CASSomethingNew"}
+        extra, missing, _ = compat.event_registry_difference(OLD, events)
+        self.assertEqual((extra, missing), (["CASSomethingNew"], ["CASBlobPut"]))
+
+    def test_new_server_has_no_optional_events(self):
+        events = set(compat.PROFILE_EVENTS[NEW]) | {"CASLogEarlyLimitReached"}
+        events.discard("CASBlobsWritten")
+        self.assertEqual(
+            compat.event_registry_difference(NEW, events),
+            (["CASLogEarlyLimitReached"], ["CASBlobsWritten"], {}),
+        )
 
 
 class NameTable(unittest.TestCase):
@@ -727,13 +799,6 @@ class ShapeCommand(unittest.TestCase):
         code, out, err = self.run_main(["shape"], "table:cas_disks\n")
         self.assertEqual((code, out), (1, ""))
         self.assertIn("matches no CAS name shape", err)
-
-    def test_build_inside_the_series_matches_neither_shape(self):
-        for event in ("CASLogRowsDroppedLogNotReady", "CASGcLogRowsDroppedLogNotReady"):
-            self.assertIn(event, compat.SHAPE_PROBE)
-            for shape in compat.SHAPES:
-                with self.assertRaises(AssertionError):
-                    compat.shape_from_markers(compat.SHAPE_MARKERS[shape] | {f"event:{event}"})
 
     def test_new_markers_include_the_last_renamed_column(self):
         self.assertIn("column:cas_gc.too_few_changes_rounds", compat.SHAPE_MARKERS[NEW])

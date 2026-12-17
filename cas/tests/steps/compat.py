@@ -13,14 +13,14 @@ NEW = "new"
 SHAPES = (OLD, NEW)
 
 # A server has a shape when the items ``SHAPE_PROBE`` finds are exactly that
-# shape's markers. The probe also asks for two events that only builds inside the
-# rename series have, so those builds match neither shape. A build inside the
-# series that has neither event, and has every new marker, is read as new; the
-# ``too_few_changes_rounds`` column comes from the last renames. A check that
-# reads a surface with no marker here, such as the ``cas-fsck`` keys, relies on
-# the series having landed whole.
+# shape's markers. Checked against the server source of every commit from
+# ce48c5289fb5 to 8ef1dc217872: old builds run up to 0df47ff93bae, the last
+# commit before the renames, and include 20a939d7b91f; new builds have the last
+# renames and the typed ``SYSTEM CAS FSCK`` (from 5a40a4403ac0). Builds between
+# the two, 21496f11cf77 among them, match neither shape. A check that reads a
+# surface with no marker here, such as the ``cas-fsck`` keys, relies on that.
 SHAPE_MARKERS = {
-    OLD: frozenset({"table:cas_mounts", "event:CASEventDroppedContextExpired"}),
+    OLD: frozenset({"table:cas_mounts", "event:CASBlobPut"}),
     NEW: frozenset(
         {
             "table:cas_disks",
@@ -36,12 +36,28 @@ SHAPE_PROBE = (
     "SELECT concat('table:', name) FROM system.tables "
     "WHERE database = 'system' AND name IN ('cas_mounts', 'cas_disks') "
     "UNION ALL SELECT concat('event:', event) FROM system.events "
-    "WHERE event IN ('CASEventDroppedContextExpired', 'CASFsckRunsFailed', "
-    "'CASLogRowsDroppedLogNotReady', 'CASGcLogRowsDroppedLogNotReady') "
+    "WHERE event IN ('CASBlobPut', 'CASFsckRunsFailed') "
     "UNION ALL SELECT concat('column:', table, '.', name, "
     "if(name = 'last_round_status', concat(':', type), '')) FROM system.columns "
     "WHERE database = 'system' AND table = 'cas_gc' "
     "AND name IN ('phases_in_round', 'last_round_status', 'too_few_changes_rounds')"
+)
+
+# Old builds differ in a few CAS events, none of them read by a check. The
+# early CAS log queue removed the first set and its commits added the second.
+OLD_BUILD_MISSING_EVENTS = {
+    "CASEventDroppedContextExpired": (
+        "CASEventDroppedContextExpired is removed by the early CAS log queue "
+        "(20a939d7b91f): CAS log rows no longer depend on a storage Context"
+    ),
+}
+OLD_BUILD_EXTRA_EVENTS = frozenset(
+    {
+        "CASLogEarlyLimitReached",
+        "CASGCLogEarlyLimitReached",
+        "CASLogRowsDroppedLogNotReady",
+        "CASGcLogRowsDroppedLogNotReady",
+    }
 )
 
 # Kinds of items in ``NAMES``.
@@ -1001,6 +1017,30 @@ def row_value(row, shape, kind, suite_name):
         f"but the row has no such column: {row}"
     )
     return row[column]
+
+
+def event_registry_difference(shape, server_events):
+    """Compare the CAS events a server lists with ``PROFILE_EVENTS[shape]``.
+
+    Returns ``(extra, missing, not_read)``: sorted names only the server has,
+    sorted names only the list has, and ``{name: reason}`` for each event of
+    ``OLD_BUILD_MISSING_EVENTS`` an old server lacks. The events of
+    ``OLD_BUILD_EXTRA_EVENTS`` are not extra on an old server.
+    """
+    expected = set(PROFILE_EVENTS[shape])
+    server_events = set(server_events)
+    if shape != OLD:
+        return sorted(server_events - expected), sorted(expected - server_events), {}
+    lacking = expected - server_events
+    not_read = {
+        name: OLD_BUILD_MISSING_EVENTS[name]
+        for name in sorted(lacking & set(OLD_BUILD_MISSING_EVENTS))
+    }
+    return (
+        sorted(server_events - expected - OLD_BUILD_EXTRA_EVENTS),
+        sorted(lacking - set(not_read)),
+        not_read,
+    )
 
 
 def server_shape_by_probe(key, run_probe):
