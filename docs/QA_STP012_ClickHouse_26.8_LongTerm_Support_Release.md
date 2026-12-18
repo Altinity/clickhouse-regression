@@ -136,7 +136,6 @@ The following team members SHALL be dedicated to the release:
 
 ## Known Issues
 
-* [FIXED] [distributed_ddl replicas_path mismatch causing ON CLUSTER DDL to hang](https://github.com/Altinity/ClickHouse/issues/1391) - results in 12 scenario failures
 * [FIXED] [DBeaver] [ClickHouse: "invalid version" error on connect to an Altinity server, JSON columns not shown as JSON](https://github.com/dbeaver/dbeaver/issues/43188) - DBeaver can't parse Altinity version strings such as `26.8.54.10001.altinitystable` and shows `JSON` values as `{a=1, b=[1, 2]}` instead of JSON. Fixed by [dbeaver/dbeaver#43197](https://github.com/dbeaver/dbeaver/pull/43197), first released in DBeaver 26.3.1; DBeaver 26.3.0 and earlier are affected, including 26.2.1 used in this testing
 
 ### Open Issues
