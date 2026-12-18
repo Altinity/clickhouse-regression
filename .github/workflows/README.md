@@ -51,8 +51,8 @@ and stability on Iceberg. The timings are not performance numbers.
 * **engines**: `clickhouse`, or `all` to add Trino and StarRocks and compare result checksums.
 * **rows**, **cache_mode**, **diagnostics_mode**, **clickhouse_settings**: passed to `datagen.py` and `bench.py`.
 
-The iceberg-bench repository is private. The repository secret `ICEBERG_BENCH_TOKEN` must hold a
-token with read access to its contents.
+The iceberg-bench repository is private. The repository secret `ICEBERG_BENCH_DEPLOY_KEY` must hold
+the private half (OpenSSH format) of a read-only deploy key added to that repository.
 
 ### Regression docker images
 

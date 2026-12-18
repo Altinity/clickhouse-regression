@@ -6,7 +6,7 @@ run-name: 🧊 IcebergBench | ${{ inputs.custom_run_name || format('{0} | {1} | 
 # stability of the package under test on Iceberg. The timings are NOT performance numbers.
 #
 # Altinity/iceberg-bench is a private repository, so checking it out needs the repository secret
-# ICEBERG_BENCH_TOKEN: a token with read access to Contents on Altinity/iceberg-bench.
+# ICEBERG_BENCH_DEPLOY_KEY: the private half of a read-only deploy key on Altinity/iceberg-bench.
 on:
   workflow_dispatch:
     inputs:
@@ -88,7 +88,7 @@ jobs:
         with:
           repository: Altinity/iceberg-bench
           ref: ${{ inputs.iceberg_bench_ref }}
-          token: ${{ secrets.ICEBERG_BENCH_TOKEN }}
+          ssh-key: ${{ secrets.ICEBERG_BENCH_DEPLOY_KEY }}
           path: iceberg-bench
 
       - name: 📦 Resolve the package under test
@@ -184,7 +184,7 @@ jobs:
         with:
           repository: Altinity/iceberg-bench
           ref: ${{ inputs.iceberg_bench_ref }}
-          token: ${{ secrets.ICEBERG_BENCH_TOKEN }}
+          ssh-key: ${{ secrets.ICEBERG_BENCH_DEPLOY_KEY }}
           path: iceberg-bench
 
       - name: 🛠️ Install uv
