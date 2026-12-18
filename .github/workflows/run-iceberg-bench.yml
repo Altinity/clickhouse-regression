@@ -203,8 +203,13 @@ jobs:
       - name: 📊 Build report
         run: uv run dashboard/report.py --all
 
+      # The charts are relative links (fig_*.png) that a job summary cannot resolve, so leave out
+      # each image and its caption line. They stay in the `report` artifact next to report.md.
       - name: 📝 Publish report to the job summary
-        run: cat results/report.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "_Charts are in the \`report\` artifact of this run._" >> "$GITHUB_STEP_SUMMARY"
+          awk '/^!\[/ { skip_caption = 1; next } skip_caption && /^\*.*\*$/ { skip_caption = 0; next } { print }' \
+            results/report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: 📤 Upload report
         uses: actions/upload-artifact@v7
