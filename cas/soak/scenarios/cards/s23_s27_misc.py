@@ -23,6 +23,7 @@ import time
 from ..framework import gc as gc_mod, observe, sampler as sampler_mod, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
+from soak import compat
 from . import _common
 
 MIB = 1024 * 1024
@@ -124,9 +125,13 @@ class S23(Scenario):
                         if k.endswith(suffix):
                             return False
                     return True
-                s3_ops = sum(v for k, v in round_delta.items() if _is_cas_op_count(k))
+                # With a node down, count what the others measured: a lower bound.
+                not_read = isinstance(round_delta, compat.UnmeasuredCounters)
+                measured = round_delta.measured if not_read else round_delta
+                s3_ops = sum(v for k, v in measured.items() if _is_cas_op_count(k))
                 per_minute.append({"minute": minute, "wall_s": round(wall, 2),
-                                   "s3_ops": int(s3_ops), "delta": round_delta})
+                                   "s3_ops": int(s3_ops), "delta": str(round_delta) if not_read else round_delta,
+                                   "not_read": not_read})
                 rest = minute_s - wall
                 if rest > 0:
                     time.sleep(rest)
@@ -143,15 +148,20 @@ class S23(Scenario):
         delta = counters().get("_total", {})
         result.observations["idle_window_counters"] = delta
         # The README §"Common observations" highlights CASRootList/CASGCGet etc. as the idle-GC cost.
-        result.observations["idle_gc_op_counters"] = {k: int(delta.get(k, 0)) for k in (
+        result.observations["idle_gc_op_counters"] = _common.counter_values(cl, delta, (
             "CASRootList", "CASRootGet", "CASGCGet", "CASGCPut", "CASGCList", "CASGCHead",
-            "CASBlobList", "CASBlobHead", "CASBlobDelete")}
+            "CASBlobList", "CASBlobHead", "CASBlobDelete"))
 
         # --- idle GC S3 ops per round below a small budget ---------------------------------
         per_round_ops = [m["s3_ops"] for m in per_minute]
         max_round_ops = max(per_round_ops) if per_round_ops else 0
         result.observations["max_s3_ops_per_round"] = max_round_ops
-        if per_round_ops:
+        if per_round_ops and max_round_ops <= budget and any(m["not_read"] for m in per_minute):
+            result.add(Verdict.inconclusive(
+                "idle GC S3 ops per round below budget",
+                f"max S3/Cas ops per explicit-GC round <= {budget} on an empty pool",
+                f"at least {per_round_ops} per round; some rounds were not read on every node"))
+        elif per_round_ops:
             result.add(Verdict.check(
                 "idle GC S3 ops per round below budget",
                 f"max S3/Cas ops per explicit-GC round <= {budget} on an empty pool",
@@ -191,6 +201,7 @@ class S23(Scenario):
         ca_events = observe.ca_event_counts_all(cl, ctx.extra.get("since_event_time"))
         bad_total = ca_events.get("bad_total", {})
         result.observations["idle_ca_bad_events"] = bad_total
+        _common.skip_uncounted_bad_types(result, ca_events, "no noisy CA exceptions while idle")
         result.add(Verdict.check(
             "no noisy CA exceptions while idle", "no read_missing/exception/... CA-log rows",
             bad_total, not bad_total,
@@ -317,10 +328,10 @@ class S24(Scenario):
                    f"randomString({blob_b}) AS payload FROM numbers({rows})")
             sql.insert_values(cl.node1, table, gen, timeout=600)
         fill_delta = fill_counters().get("_total", {})
-        result.observations["fill_counters"] = {
-            k: int(fill_delta.get(k, 0)) for k in (
+        result.observations["fill_counters"] = _common.counter_values(
+            cl, fill_delta, (
                 "CASBlobPut", "CASBlobDeduplicationCacheHit", "CASBlobHeadFirst",
-                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated")}
+                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated"))
 
         # --- phase 2: re-insert a hot subset with a FIXED payload (deterministic blob hash) ----
         # We use a FIXED string (not randomString) for the hot subset so the blob hash is stable.
@@ -334,58 +345,37 @@ class S24(Scenario):
                        f"repeat('x', {blob_b}) AS payload FROM numbers({rows})")
                 sql.insert_values(cl.node1, table, gen, timeout=600)
         hot_delta = hot_counters().get("_total", {})
-        result.observations["hot_reinsert_counters"] = {
-            k: int(hot_delta.get(k, 0)) for k in (
+        result.observations["hot_reinsert_counters"] = _common.counter_values(
+            cl, hot_delta, (
                 "CASBlobPut", "CASBlobDeduplicationCacheHit", "CASBlobHeadFirst",
-                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated")}
+                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated"))
 
         # --- VERDICT: correctness — dedup still avoids body re-uploads despite cache misses -----
-        hot_body_puts = int(hot_delta.get("CASBlobPut", 0))
-        hot_avoided = (int(hot_delta.get("CASBlobBodyPutAvoided", 0)) +
-                       int(hot_delta.get("CASBlobPutDeduplicated", 0)) +
-                       int(hot_delta.get("CASBlobDeduplicationCacheHit", 0)))
-        hot_head_first = int(hot_delta.get("CASBlobHeadFirst", 0))
+        no_puts, hot_body_puts = _common.counter_at_most(
+            _common.counter_values(cl, hot_delta, ("CASBlobPut",)), "CASBlobPut", 0)
+        hot_reused, hot_reuse = _common.blob_reuse(cl, hot_delta)
         # The hot payload is fixed (same content every re-insert), so even without a cache hit
         # the remote HEAD must detect the blob as already present and avoid the body upload.
-        result.add(Verdict.check(
-            "dedup avoids body re-upload despite small cache",
-            "CASBlobBodyPutAvoided/Dedup/DeduplicationCacheHit > 0 on hot re-inserts",
-            f"body_puts={hot_body_puts} avoided={hot_avoided} head_first={hot_head_first}",
-            hot_avoided > 0 or hot_body_puts == 0,
-            "" if (hot_avoided > 0 or hot_body_puts == 0) else
-            "hot re-inserts re-uploaded blob bodies despite the same content already being in "
-            "the pool — the remote HEAD fallback path (cache miss -> HEAD -> body-put-avoided) "
-            "is not engaged; investigate CASBlobHeadFirst / CASBlobBodyPutAvoided"))
+        name = "dedup avoids body re-upload despite small cache"
+        expected = "CASBlobBodyPutAvoided/Dedup > 0 on hot re-inserts"
+        observed = f"body_puts={hot_body_puts} {hot_reuse}"
+        if not (hot_reused or no_puts) and (hot_reused is None or no_puts is None):
+            result.add(Verdict.inconclusive(name, expected, observed))
+        else:
+            ok = bool(hot_reused) or bool(no_puts)
+            result.add(Verdict.check(
+                name, expected, observed, ok,
+                "" if ok else
+                "hot re-inserts re-uploaded blob bodies despite the same content already being in "
+                "the pool — the remote HEAD fallback path (cache miss -> HEAD -> body-put-avoided) "
+                "is not engaged; investigate CASBlobHeadFirst / CASBlobBodyPutAvoided"))
 
         # --- VERDICT: cache misses ARE observed (the working set exceeded the 1 MiB bound) ------
-        # With a 1 MiB cache and a working set of distinct * blob_b bytes >> 1 MiB, the cache must
-        # have evicted entries.  We expect some hot re-inserts to go through the remote HEAD path
-        # (CASBlobHeadFirst > 0) rather than all hitting the in-memory cache (CASBlobDeduplicationCacheHit
-        # == hot * hot_reinserts would mean the cache never evicted anything, which is impossible
-        # at dev-scale working set ~10 MiB >> 1 MiB cache).
-        fill_cache_hits = int(fill_delta.get("CASBlobDeduplicationCacheHit", 0))
-        hot_cache_hits = int(hot_delta.get("CASBlobDeduplicationCacheHit", 0))
-        total_hot_ops = hot * hot_reinserts
-        result.observations["cache_hit_rate"] = {
-            "fill_CasBlobDeduplicationCacheHit": fill_cache_hits,
-            "hot_CasBlobDeduplicationCacheHit": hot_cache_hits,
-            "hot_CasBlobHeadFirst": hot_head_first,
-            "hot_total_ops": total_hot_ops,
-        }
-        # Either CASBlobHeadFirst > 0 (cache evicted, remote HEAD was used) or cache hit rate is
-        # < 100 % (some ops missed).  If the cache never evicted anything at all (all ops were
-        # in-memory hits and no HeadFirst), the working-set test did not exercise the intended path.
-        eviction_observed = hot_head_first > 0 or hot_cache_hits < total_hot_ops
-        result.add(Verdict(
+        # Neither build counts cache hits or HEAD-first probes, so eviction cannot be observed.
+        result.add(Verdict.skipped(
             "cache eviction observed",
-            "CASBlobHeadFirst > 0 or cache-hit rate < 100% (working set > 1 MiB bound)",
-            f"HeadFirst={hot_head_first} cache_hits={hot_cache_hits}/{total_hot_ops}",
-            "pass" if eviction_observed else "inconclusive",
-            "" if eviction_observed else
-            "no cache eviction observed (all re-inserts hit the in-memory cache); the 1 MiB "
-            "cache may not be configured correctly or the working set was not large enough to "
-            "trigger eviction at this scale — check deduplication_cache_bytes in "
-            "configs/storage_conf_small_dedup_cache_ch*.xml"))
+            "CASBlobHeadFirst and CASBlobDeduplicationCacheHit are not server counters on "
+            "either build"))
 
         # --- replica agreement oracle -----------------------------------------------------------
         _common.assert_replicas_agree(result, cl, sql.table_checksum_query(table),
@@ -635,11 +625,11 @@ class S26(Scenario):
         result.observations["s26_churn_counters"] = delta
         # CasRoot* (ref/metadata) vs CasBlob* (content body) — verbatim file churn should drive Root
         # and _files activity, while identical inserts must NOT keep uploading new blob bodies.
-        cas_root = {k: int(delta.get(k, 0)) for k in (
-            "CASRootCompareSwap", "CASRootGet", "CASRootList", "CASRootCompareSwapConflict")}
-        cas_blob = {k: int(delta.get(k, 0)) for k in (
+        cas_root = _common.counter_values(cl, delta, (
+            "CASRootCompareSwap", "CASRootGet", "CASRootList", "CASRootCompareSwapConflict"))
+        cas_blob = _common.counter_values(cl, delta, (
             "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASBlobDelete",
-            "CASBlobDeduplicationCacheHit")}
+            "CASBlobDeduplicationCacheHit"))
         result.observations["s26_cas_root_counters"] = cas_root
         result.observations["s26_cas_blob_counters"] = cas_blob
 
@@ -656,16 +646,19 @@ class S26(Scenario):
 
         # Identical inserts must dedup (no unbounded new blob bodies for repeated content).
         body_puts = cas_blob["CASBlobPut"]
-        avoided = cas_blob["CASBlobBodyPutAvoided"] + cas_blob["CASBlobPutDeduplicated"] \
-            + cas_blob["CASBlobDeduplicationCacheHit"]
-        result.add(Verdict.check(
-            "identical inserts dedup (no blob churn)",
-            "repeated identical inserts avoid re-uploading the same blob body",
-            f"CASBlobPut={body_puts} avoided/dedup={avoided} over {dedup_inserts} identical inserts",
-            avoided > 0 or body_puts <= 4,
-            "" if (avoided > 0 or body_puts <= 4) else
-            "identical inserts kept uploading new blob bodies — block-dedup not engaging, or content "
-            "was not actually identical"))
+        reused, reuse = _common.blob_reuse(cl, delta)
+        name = "identical inserts dedup (no blob churn)"
+        expected = "repeated identical inserts avoid re-uploading the same blob body"
+        observed = f"CASBlobPut={body_puts} {reuse} over {dedup_inserts} identical inserts"
+        if reused or (isinstance(body_puts, int) and body_puts <= 4):
+            result.add(Verdict.check(name, expected, observed, True))
+        elif reused is False and isinstance(body_puts, int):
+            result.add(Verdict.check(
+                name, expected, observed, False,
+                "identical inserts kept uploading new blob bodies — block-dedup not engaging, or "
+                "content was not actually identical"))
+        else:
+            result.add(Verdict.inconclusive(name, expected, observed))
 
         # Correctness oracle (the dedup'd identical inserts collapse to one logical block).
         # SYNC REPLICA on every node before the agreement check to avoid a replication-lag race
@@ -704,7 +697,8 @@ class S26(Scenario):
 
         # CASBlobDelete must NOT be the mechanism that removed the verbatim _files (they are removed
         # verbatim by their owner path, not content-addressed and deleted as blobs).
-        blob_deletes_on_drop = int(drop_delta.get("CASBlobDelete", 0))
+        blob_deletes_on_drop = _common.counter_values(cl, drop_delta, ("CASBlobDelete",))[
+            "CASBlobDelete"]
         result.observations["s26_blob_deletes_on_drop"] = blob_deletes_on_drop
         result.add(Verdict("regular GC not implicated for _files",
                            "_files removed verbatim by owner path, not via CASBlobDelete blob path",
@@ -788,7 +782,7 @@ class S27(Scenario):
         base_before = _common.counters_window(ctx)
         gc_mod.gc_drive_round(cl, log_fn=ctx.log)
         base_delta = base_before().get("_total", {})
-        result.observations["baseline_CasRootGet"] = int(base_delta.get("CASRootGet", 0))
+        result.observations["baseline_CasRootGet"] = _common.counter_values(cl, base_delta, ("CASRootGet",))["CASRootGet"]
 
         # ARM LIST anomalies on any `cas/` prefix (refs used to live at cas/refs/; they now live
         # under cas/ns/stream/). Matching `cas/` keeps the injection non-vacuous across layouts.
@@ -813,7 +807,7 @@ class S27(Scenario):
             except Exception as e:
                 gc_errors.append({"op": f"gc round {r}", "err": str(e)[:150]})
         anomaly_delta = anomaly_before().get("_total", {})
-        result.observations["anomaly_CasRootGet"] = int(anomaly_delta.get("CASRootGet", 0))
+        result.observations["anomaly_CasRootGet"] = _common.counter_values(cl, anomaly_delta, ("CASRootGet",))["CASRootGet"]
 
         # DISARM before the checkpoint (fsck/GC must see ground truth).
         self._ctl("/config", {"list_anomaly": None, "rate": 0.0})

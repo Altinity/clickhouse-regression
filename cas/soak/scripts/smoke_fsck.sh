@@ -70,7 +70,7 @@ raw = subprocess.run(
     capture_output=True, text=True,
 )
 summary_line = next(
-    (ln for ln in raw.stdout.splitlines() if ln.startswith("reachable=")), "<not found>"
+    (ln for ln in raw.stdout.splitlines() if ln.startswith(("reachable=", "status="))), "<not found>"
 )
 print(f"REAL fsck summary line: {summary_line!r}")
 
@@ -80,6 +80,9 @@ print(f"run_fsck result: reachable={r.get('reachable')} dangling={r.get('danglin
       f"dedup_ratio={r.get('dedup_ratio')} exit_code={r.get('exit_code')}")
 
 d = run_dryrun("ca-soak-ch1-1")
+if d["count"] is None:
+    print(f"FAIL: cas-gc-dryrun gave no preview: {d.get('unavailable')}")
+    sys.exit(1)
 print(f"run_dryrun result: count={d['count']} entries={len(d['entries'])}")
 
 ok = True

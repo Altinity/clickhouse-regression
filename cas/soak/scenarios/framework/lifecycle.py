@@ -55,12 +55,19 @@ def dryrun(container: str | None = None, disk: str = DEFAULT_FSCK_DISK,
     return fsck_mod.run_dryrun(container or fsck_container(), disk=disk, timeout_s=timeout_s)
 
 
+class FsckCountUnmeasured(RuntimeError):
+    """The fsck scan did not print a count the caller needs."""
+
+
 def unreachable_probe(container: str | None = None, disk: str = DEFAULT_FSCK_DISK):
     """Return a 0-arg callable giving the current fsck.unreachable int (for forced_gc_to_fixpoint).
-    A failed/timed-out summary fsck raises, which the GC drive treats as a skipped probe."""
+    A failed/timed-out summary fsck, or one that did not measure `unreachable`, raises, which the
+    GC drive treats as a skipped probe."""
     def _fn():
         s = fsck_summary(container or fsck_container(), disk)
-        return int(s.get("unreachable", 0))
+        if s.get("unreachable") is None:
+            raise FsckCountUnmeasured(f"fsck did not measure unreachable: {sorted(s)}")
+        return int(s["unreachable"])
     return _fn
 
 

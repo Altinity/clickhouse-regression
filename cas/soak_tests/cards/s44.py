@@ -102,9 +102,10 @@ class S44(Scenario):
                 )
             )
         delta = counters().get("_total", {})
+        values = C.counter_values(cl, delta, _VIOLATION_EVENTS)
         for ev in _VIOLATION_EVENTS:
-            count = int(delta.get(ev, 0) or 0)
-            result.add(Verdict.check(f"{ev} stays at zero", "0", count, count == 0))
+            zero, count = C.counter_at_most(values, ev, 0)
+            result.add(C.decided(f"{ev} stays at zero", "0", count, zero))
         # The last cycle dropped the table; the end checkpoint needs one to drain.
         C.create_ca_table(node, _TABLE)
         C.standard_end(cluster=cl, result=result, tables=[_TABLE])

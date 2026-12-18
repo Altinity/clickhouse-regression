@@ -316,6 +316,8 @@ def poll_unreachable_to_stable(unreachable_fn, *, timeout_s: float, interval_s: 
     history = []
     while True:
         n = unreachable_fn()
+        if n is None:
+            raise CheckpointFailure(f"unreachable not measured by fsck; history={history}")
         history.append(n)
         if unreachable_stable_band(history, stable=stable, band_ratio=band_ratio, band_floor=band_floor):
             return n
@@ -577,13 +579,18 @@ def drive_gc_to_fixpoint(cluster, unreachable_fn, timeout_s: int | None = None,
        requiring bit-for-bit equality, tolerating the residual fold-level noise that persists even
        after the physical drain is complete.
 
-    Returns the residual unreachable count (0 once M-F lands). `sleep_fn`/`monotonic_fn` are
+    Returns the residual unreachable count (0 once M-F lands), or None when fsck did not
+    measure the initial count. `sleep_fn`/`monotonic_fn` are
     injectable so the loop is pure-testable."""
     interval = getattr(cluster, "gc_interval_s", 2)
     # Measure the backlog once up front so the bound scales to it. A zero reading is already a
     # fixpoint (nothing to reclaim).
     try:
-        initial = int(unreachable_fn())
+        measured = unreachable_fn()
+        if measured is None:
+            log_fn("drive_gc_to_fixpoint: unreachable not measured by fsck; GC not driven")
+            return None
+        initial = int(measured)
     except Exception:
         initial = 0
     if initial == 0:

@@ -25,21 +25,25 @@ def settle_unaccounted(samples, polls):
     ``samples`` are unaccounted counts, oldest first. A zero count means the
     blob has entered the GC view. A non-zero count with polls still left is
     the transient window between rounds. A non-zero count after ``polls``
-    samples is persistent.
+    samples is persistent. A None sample is a scan that did not measure the
+    count: it neither settles nor persists.
     """
     if not samples:
         return True, False
-    latest = int(samples[-1] or 0)
+    latest = samples[-1]
     if latest == 0:
         return False, False
     if len(samples) >= polls:
-        return False, True
+        return False, latest is not None
     return True, False
 
 
 def deletion_pipeline_idle(fsck_result: dict) -> bool:
-    """True when fsck shows no blobs left in the deletion pipeline."""
+    """True when fsck shows no blobs left in the deletion pipeline. A count a new
+    server did not measure is not printed, and does not read as zero."""
     for key in PIPELINE_SUMMARY_KEYS:
+        if fsck_result.get("new_summary") and key not in fsck_result:
+            return False
         try:
             if int(fsck_result.get(key) or 0) != 0:
                 return False

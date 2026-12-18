@@ -93,6 +93,22 @@ def a_thread_past_the_slack_stays_hung(self):
     assert thread.is_alive(), error()
 
 
+@TestScenario
+@Name("a dangling finding of a new server fails the fsck verdict")
+def a_dangling_finding_fails_the_fsck_verdict(self):
+    from cas.soak_tests.cards.s42 import _fsck_clean_verdict
+    from cas.soak_tests.oracle.fsck import parse_fsck_summary
+
+    line = "status=Ok first_failure_reason='' blobs_missing=1 keys_unparsable=0"
+    verdict = _fsck_clean_verdict("post-restart", parse_fsck_summary(line))
+    assert verdict.status == "fail", error(verdict)
+    assert "blobs_missing=1" in verdict.observed, error(verdict)
+    line = "status=Ok first_failure_reason='' blobs_missing=0 keys_unparsable=0"
+    assert _fsck_clean_verdict("post-restart", parse_fsck_summary(line)).status == "inconclusive", error()
+    assert _fsck_clean_verdict("pre-restart", {}).status == "inconclusive", error()
+    assert _fsck_clean_verdict("pre-restart", {"dangling": 0, "unaccounted": 0}).status == "pass", error()
+
+
 @TestFeature
 @Name("alloc fault")
 def feature(self):

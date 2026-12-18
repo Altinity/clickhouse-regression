@@ -44,12 +44,13 @@ def assert_fsck_clean(result, fsck: dict, *, name="fsck dangling", expected="0",
         return [result.add(Verdict.inconclusive(
             name, expected,
             "fsck summary unavailable (timeout, parse failure, or missing container)"))]
-    # A PARTIAL scan (deadline hit, `--partial`) is a lower bound: dangling>0 is a real finding,
-    # but dangling==0 proves nothing about the unwalked remainder — never let a partial clean pass.
+    # A PARTIAL scan (deadline hit, `--partial`, or on new servers unchecked namespaces) is a lower
+    # bound: dangling>0 is a real finding, but dangling==0 proves nothing about the unwalked
+    # remainder — never let a partial clean pass.
     if fsck.get("partial") and dangling == 0:
         return [result.add(Verdict.inconclusive(
             name, expected,
-            f"fsck partial (deadline): walked subset clean, remainder unproven ({fsck.get('reason', '')})"))]
+            f"fsck incomplete: walked subset clean, remainder unproven ({fsck.get('reason', '')})"))]
     note = "" if dangling == 0 else (fail_note or f"dangling={dangling}")
     v = result.add(Verdict.check(name, expected, dangling, dangling == 0, note))
     if name == "fsck dangling":
@@ -97,7 +98,7 @@ def assert_dryrun_subset(result, fsck_detail_res: dict, dryrun_res: dict):
     if not fsck_detail_res or "detail" not in fsck_detail_res:
         return [result.add(Verdict.inconclusive(
             "dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset", "detailed fsck unavailable"))]
-    if not dryrun_res or "entries" not in dryrun_res:
+    if not dryrun_res or dryrun_res.get("entries") is None:
         return [result.add(Verdict.inconclusive(
             "dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset", "dry-run output unavailable"))]
     deletable_keys = {r["key"] for r in fsck_detail_res["detail"]
@@ -110,9 +111,15 @@ def assert_dryrun_subset(result, fsck_detail_res: dict, dryrun_res: dict):
     by_key = {r["key"]: r.get("class") for r in fsck_detail_res["detail"]}
     leaked_classes = {k: by_key.get(k, "NOT-IN-FSCK") for k in leaked}
     note = "" if ok else f"{len(leaked)} candidate(s) not deletable, classes={sorted(set(leaked_classes.values()))}, e.g. {leaked[:3]}"
-    v = result.add(Verdict.check("dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset",
-                                 f"{len(candidate_keys)} candidates / {len(deletable_keys)} deletable",
-                                 ok, note))
+    if ok and dryrun_res.get("unavailable"):
+        v = result.add(Verdict.inconclusive(
+            "dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset",
+            f"the {len(candidate_keys)} printed candidates are deletable, but the preview is incomplete: "
+            f"{dryrun_res['unavailable']}"))
+    else:
+        v = result.add(Verdict.check("dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset",
+                                     f"{len(candidate_keys)} candidates / {len(deletable_keys)} deletable",
+                                     ok, note))
     if leaked:
         result.note_anomaly(f"GC dry-run proposed deleting {len(leaked)} key(s) NOT in the deletable "
                             f"set (classes={leaked_classes}): {leaked[:10]}")
@@ -128,7 +135,14 @@ def assert_event_audit(result, ca_events: dict, expect_exception: bool = False):
     told apart from `bad_total` alone. `rows_total` (`observe.ca_event_counts_all`) disambiguates: a
     quiesced end-checkpoint after any real workload always has CA-log traffic, so 0 rows means the
     observation is missing, not that it found nothing bad — this is inconclusive, never a silent pass
-    (same shape as `assert_gc_no_failed` below; BACKLOG.md `{#gc-observation-vacuous-2026-07-25}`)."""
+    (same shape as `assert_gc_no_failed` below; BACKLOG.md `{#gc-observation-vacuous-2026-07-25}`).
+
+    Bad types that the servers cannot count (`unmapped_bad`) get a skipped verdict naming them."""
+    unmapped = ca_events.get("unmapped_bad") or {}
+    if unmapped:
+        result.add(Verdict.skipped(
+            f"event audit: {', '.join(sorted(unmapped))}",
+            "; ".join(unmapped[t] for t in sorted(unmapped))))
     if not ca_events.get("rows_total"):
         return [result.add(Verdict.inconclusive(
             "event audit (no bad rows)", "0 bad-type rows",

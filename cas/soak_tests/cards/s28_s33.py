@@ -236,25 +236,33 @@ class S30(Scenario):
         result.observations["per_batch"] = per_batch
         if len(per_batch) >= 2:
             first, last = per_batch[0], per_batch[-1]
-            grew_get = (
-                isinstance(first.get("CASRootGet"), int)
-                and isinstance(last.get("CASRootGet"), int)
-                and last["CASRootGet"] > first["CASRootGet"]
-            )
+            grew_get = C.root_gets_grew(first, last, lambda a, b: b > a)
             grew_dirs = (
                 isinstance(first.get("root_dirs"), int)
                 and isinstance(last.get("root_dirs"), int)
                 and last["root_dirs"] > first["root_dirs"]
             )
-            result.add(
-                Verdict.check(
-                    "GC fanout bounded across ever-created namespaces (D1 registry removal)",
-                    "CASRootGet and root_dirs must NOT grow with iteration count",
-                    f"CASRootGet {first.get('CASRootGet')}->{last.get('CASRootGet')} "
-                    f"root_dirs {first.get('root_dirs')}->{last.get('root_dirs')}",
-                    not grew_get and not grew_dirs,
-                )
+            observed = (
+                f"CASRootGet {first.get('CASRootGet')}->{last.get('CASRootGet')} "
+                f"root_dirs {first.get('root_dirs')}->{last.get('root_dirs')}"
             )
+            if grew_get is None and not grew_dirs:
+                result.add(
+                    Verdict.inconclusive(
+                        "GC fanout bounded across ever-created namespaces (D1 registry removal)",
+                        "CASRootGet and root_dirs must NOT grow with iteration count",
+                        observed,
+                    )
+                )
+            else:
+                result.add(
+                    Verdict.check(
+                        "GC fanout bounded across ever-created namespaces (D1 registry removal)",
+                        "CASRootGet and root_dirs must NOT grow with iteration count",
+                        observed,
+                        not grew_get and not grew_dirs,
+                    )
+                )
         else:
             result.add(
                 Verdict.inconclusive(
@@ -337,8 +345,14 @@ class S31(Scenario):
         # gc_shards>1 it can be BLIND to deletable candidates routed to shard >= 1.
         try:
             dry = C.run_cas_gc_dryrun()
-            dry_count = int(dry.get("count", 0))
-            dry_keys = {e.get("key") for e in dry.get("entries", []) if e.get("key")}
+            # A refused shard ends the dry-run after the rows it printed; S31 compares those.
+            dry_count = dry.get("count")
+            if dry_count is None:
+                dry_count = dry.get("printed_count")
+            if dry_count is None:
+                raise RuntimeError(dry.get("unavailable"))
+            dry_count = int(dry_count)
+            dry_keys = {e.get("key") for e in dry["entries"] if e.get("key")}
             result.observations["dryrun_preview_count"] = dry_count
             result.observations["dryrun_preview_sample"] = sorted(dry_keys)[:32]
         except Exception as e:

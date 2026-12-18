@@ -82,7 +82,9 @@ from soak.signals import (
     read_phase_summary,
     read_signal_events,
     summarize_phases,
+    unavailable_signals,
 )
+from soak.shape import server_shape
 from soak.replay import dump_failure
 from soak.chaos import generate_chaos_schedule, apply_fault, Fault, FaultTarget, FaultAction
 from soak import metrics as metrics_mod
@@ -609,7 +611,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     try:
         residual = drive_gc_to_fixpoint(
             cluster,
-            lambda: run_fsck(FSCK_CONTAINER, detail=False, timeout_s=FSCK_SUMMARY_TIMEOUT_S, partial=True)["unreachable"],
+            lambda: run_fsck(FSCK_CONTAINER, detail=False, timeout_s=FSCK_SUMMARY_TIMEOUT_S, partial=True).get("unreachable"),
             pool_bytes_fn=lambda: pool_size()[1],
             drain_interval_s=METRICS_INTERVAL_S,
             log_fn=log,
@@ -652,7 +654,8 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
         f = {"dangling": 0, "unreachable": 0, "reachable": 0, "exit_code": 0, "detail": [],
              "_fabricated": True}
     else:
-        if not _detail_fsck_skipped and (f.get("dangling", 0) != 0 or f.get("unreachable", 0) != 0):
+        # A count the summary did not measure is not zero: run the detail scan.
+        if not _detail_fsck_skipped and (f.get("dangling") != 0 or f.get("unreachable") != 0):
             try:
                 f = run_fsck(FSCK_CONTAINER, detail=True, timeout_s=600)
                 _fsck_is_detail = True
@@ -765,6 +768,11 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
             log(f"WARNING [B146/B154] dryrun timed out ({_e}); SKIPPING dryrun-subset assert")
             dr = {"count": 0, "entries": []}
             _detail_fsck_skipped = True
+        if dr.get("entries") is None:
+            note_skipped_fsck_gate("dryrun-subset assert", dr.get("unavailable"))
+            log(f"WARNING dryrun gave no preview ({dr.get('unavailable')}); SKIPPING dryrun-subset assert")
+            dr = {"count": 0, "entries": []}
+            _detail_fsck_skipped = True
 
     # If the dryrun is non-empty but we never escalated to `--detail` above (the clean-summary case),
     # fetch it now so `pipeline_keys` is populated — otherwise every dryrun entry would falsely fail.
@@ -806,22 +814,29 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
 
         if already_deleted_count > 0:
             log(f"dryrun: {already_deleted_count} keys already deleted, pending fold — tolerated")
+        if dr.get("unavailable"):
+            note_skipped_fsck_gate("dryrun-subset assert", f"preview incomplete, printed rows only: {dr['unavailable']}")
+            _detail_fsck_skipped = True
 
     # --- TRACK (do NOT hard-fail): residual unreachable is fold BACKLOG, not debris ----------
     # The label used to read "M-F debris, pending Full GC / B140". That attribution is WRONG and was
     # actively misleading: the product classifies these objects as `AwaitingGc` -- the ack-floor deletion
     # pipeline mid-flight -- and the one time the B140 label was believed, it hid a real retention leak
     # for months (BACKLOG {#unmatched-minus-one-retention-leak}). Say what the product says.
-    unreachable = f.get("unreachable", 0)
-    reachable = f.get("reachable", 0)
+    unreachable = f.get("unreachable")
+    reachable = f.get("reachable")
     log(f"unreachable={unreachable} (fold backlog / AwaitingGc); reachable={reachable} "
-        f"dangling=0 dryrun_subset=ok")
+        f"dangling={f.get('dangling')} dryrun_subset={'skipped' if _detail_fsck_skipped else 'ok'}")
     # Mid-churn, `unreachable` is a fold BACKLOG (fsck class AwaitingGc), not a leak: it scales
     # with churn rate while `reachable` sits at its floor, so a level cap here is a guaranteed
     # false trip (see the docstring; BACKLOG.md already documents mid-run levels as transients).
     # The honest assertion is CONVERGENCE once churn has stopped: at the final converge checkpoint
     # the pipeline has had its time/ack grace, so anything beyond the pipeline floor is a real
     # unbounded-leak signal.
+    if strict_unreachable and (unreachable is None or reachable is None):
+        raise CheckpointFailure(
+            f"unreachable={unreachable} reachable={reachable}: fsck did not measure the counts the "
+            f"convergence bound needs")
     if strict_unreachable and unreachable > 50 * reachable + 5000:
         raise CheckpointFailure(
             f"unreachable={unreachable} did not converge after quiesce (reachable={reachable}, "
@@ -889,7 +904,7 @@ def capture_phase_summary(cluster, label, *, since_ts, coverage, conn=None, ts=N
             log_fn(f"{label} GC PHASES [{node!r}]: unavailable (node unreadable, or the GC log has "
                    f"never been materialized on this replica) — recorded as a gap, not as zero")
             continue
-        summary = summarize_phases(rows)
+        summary = summarize_phases(rows, shape=server_shape(node))
         coverage.observe(summary)
         log_fn(f"{label} GC PHASES [{node!r}]: {format_phase_summary(summary)}")
         if conn is not None and rows:
@@ -1499,15 +1514,18 @@ def run_phase3(args):
     # its whole duration; with it, the run dies at second zero naming the counter. It also exercises the
     # exact query the ticker will use, so a malformed probe cannot silently disable the metrics curve.
     signal_baseline = preflight_signals(cluster)
-    log(f"CAS SIGNALS preflight OK: {len(CAS_SIGNAL_EVENTS)} counters present on all "
-        f"{len(signal_baseline)} node(s) — {', '.join(CAS_SIGNAL_EVENTS)}")
+    signals_unavailable = unavailable_signals(cluster)
+    log(f"CAS SIGNALS preflight OK: {len(CAS_SIGNAL_EVENTS) - len(signals_unavailable)} counters "
+        f"present on all {len(signal_baseline)} node(s) — {', '.join(CAS_SIGNAL_EVENTS)}")
+    for event, reason in sorted(signals_unavailable.items()):
+        log(f"CAS SIGNALS not read: {event}: {reason}")
     for node_name, values in sorted(signal_baseline.items()):
         log(f"CAS SIGNALS baseline {node_name}: "
-            + " ".join(f"{k}={values[k]}" for k in CAS_SIGNAL_EVENTS))
-    signal_tracker = SignalTracker()
+            + " ".join(f"{k}={v}" for k, v in values.items()))
+    signal_tracker = SignalTracker(unavailable=signals_unavailable)
     # Seeded with the preflight reading so an inherited nonzero counter on a reused container is not
     # charged to this run: what this run did is the delta.
-    fencing = LatePutFencing(signal_baseline)
+    fencing = LatePutFencing(signal_baseline, unavailable=signals_unavailable)
     phase_coverage = PhaseCoverage()
     # Start of the first per-phase GC-log window. Advanced to each checkpoint's own time afterwards so
     # consecutive checkpoints report disjoint windows.
@@ -1896,9 +1914,13 @@ def main(argv=None):
 
     # Same preflight as phase 3: refuse to start a run that cannot read its own signals.
     signal_baseline = preflight_signals(cluster)
-    log(f"CAS SIGNALS preflight OK: {len(CAS_SIGNAL_EVENTS)} counters present on all nodes")
-    signal_tracker = SignalTracker()
-    fencing = LatePutFencing(signal_baseline)
+    signals_unavailable = unavailable_signals(cluster)
+    log(f"CAS SIGNALS preflight OK: {len(CAS_SIGNAL_EVENTS) - len(signals_unavailable)} counters "
+        f"present on all nodes")
+    for event, reason in sorted(signals_unavailable.items()):
+        log(f"CAS SIGNALS not read: {event}: {reason}")
+    signal_tracker = SignalTracker(unavailable=signals_unavailable)
+    fencing = LatePutFencing(signal_baseline, unavailable=signals_unavailable)
     phase_coverage = PhaseCoverage()
     phase_window_start = {"ts": int(time.time())}
 

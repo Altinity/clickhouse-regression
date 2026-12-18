@@ -223,6 +223,7 @@ class S16(Scenario):
                 oracle_stable and not bad,
             )
         )
+        O.skip_unmapped_bad_types(result, ca_events, "reintroduced content read from writer-owned source bytes")
         result.observations["cycle_counters"] = counters().get("_total", {})
         C.assert_replicas_agree(result, cl, C.table_checksum_query(table), name="S16 replica agreement")
         C.standard_end(cluster=cl, result=result, tables=[table])

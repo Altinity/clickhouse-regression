@@ -158,7 +158,9 @@ class S06(Scenario):
                 )
             )
             result.note_anomaly("S06 wide-part write failed without LIMIT_EXCEEDED")
-        if committed:
+        if committed and not C.skip_if_removed(
+            result, cl, "CASBlobGet", "column-subset avoids full fetch"
+        ):
             cl.node1.command("SYSTEM DROP MARK CACHE")
             cl.node1.command("SYSTEM DROP UNCOMPRESSED CACHE")
             sub_cols = ", ".join(f"c{i}" for i in range(subset_cols))
@@ -170,7 +172,8 @@ class S06(Scenario):
                 )
             except Exception as e:
                 ctx.log(f"S06: subset scan raised: {e}")
-            subset_gets = cw().get("_total", {}).get("CASBlobGet", 0)
+            subset_values = C.counter_values(cl, cw().get("_total", {}), ("CASBlobGet",))
+            subset_gets = subset_values["CASBlobGet"]
             cl.node1.command("SYSTEM DROP MARK CACHE")
             cl.node1.command("SYSTEM DROP UNCOMPRESSED CACHE")
             cw2 = C.counters_window(cl)
@@ -181,16 +184,25 @@ class S06(Scenario):
                 )
             except Exception as e:
                 ctx.log(f"S06: all-column scan raised: {e}")
-            all_gets = cw2().get("_total", {}).get("CASBlobGet", 0)
+            all_gets = C.counter_values(cl, cw2().get("_total", {}), ("CASBlobGet",))["CASBlobGet"]
             result.observations["s06_subset_CasBlobGet"] = subset_gets
             result.observations["s06_allcol_CasBlobGet"] = all_gets
-            if all_gets > 0:
+            if not isinstance(all_gets, int):
                 result.add(
-                    Verdict.check(
+                    Verdict.inconclusive(
+                        "column-subset avoids full fetch",
+                        "subset << all-column",
+                        f"subset={subset_gets} all={all_gets}",
+                    )
+                )
+            elif all_gets > 0:
+                few_gets, shown = C.counter_at_most(subset_values, "CASBlobGet", max(1, all_gets // 2) - 1)
+                result.add(
+                    C.decided(
                         "column-subset avoids full fetch",
                         f"subset CASBlobGet << all-column ({subset_cols}/{n_cols} cols)",
-                        f"subset={subset_gets} all={all_gets}",
-                        subset_gets < max(1, all_gets // 2),
+                        f"subset={shown} all={all_gets}",
+                        few_gets,
                     )
                 )
             else:
@@ -349,8 +361,9 @@ class S08(Scenario):
                 "max": round(latencies[-1], 4),
             }
         delta = counters().get("_total", {})
-        cas_conflict = delta.get("CASRootCompareSwapConflict", 0)
-        cas_total = delta.get("CASRootCompareSwap", 0)
+        cas_values = C.counter_values(cl, delta, ("CASRootCompareSwapConflict", "CASRootCompareSwap"))
+        cas_conflict = cas_values["CASRootCompareSwapConflict"]
+        cas_total = cas_values["CASRootCompareSwap"]
         result.add(
             Verdict.check(
                 "no CA-metadata insert failures",
@@ -400,7 +413,15 @@ class S08(Scenario):
                     "pool shape unavailable at peak",
                 )
             )
-        if cas_total > 0:
+        if C.skip_if_removed(result, cl, "CASRootCompareSwap", "CAS contention bounded"):
+            pass
+        elif not isinstance(cas_conflict, int) or not isinstance(cas_total, int):
+            result.add(
+                Verdict.inconclusive(
+                    "CAS contention bounded", "conflict ratio bounded", f"{cas_conflict}/{cas_total}"
+                )
+            )
+        elif cas_total > 0:
             ratio = cas_conflict / cas_total
             result.add(
                 Verdict.check(

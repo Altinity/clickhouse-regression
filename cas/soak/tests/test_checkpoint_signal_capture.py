@@ -10,6 +10,7 @@ import urllib.error
 
 import pytest
 
+from soak import compat
 from soak import metrics as metrics_mod
 from soak.cluster import QueryError
 from soak.run import capture_checkpoint_signals, capture_phase_summary
@@ -32,15 +33,18 @@ PHASE_ROWS = "\n".join([
 
 
 class Node:
-    def __init__(self, name, *, events=None, phases=None, raises=None):
+    def __init__(self, name, *, events=None, phases=None, raises=None, shape=compat.OLD):
         self.name = name
         self.events = events
         self.phases = phases
         self.raises = raises
+        self.shape = shape
 
     def query(self, sql, timeout=None, settings=None):
         if self.raises is not None:
             raise self.raises
+        if sql == compat.SHAPE_PROBE:
+            return "\n".join(sorted(compat.SHAPE_MARKERS[self.shape]))
         if "system.events" in sql:
             return "\n".join(f"{k}\t{v}" for k, v in self.events.items())
         return self.phases

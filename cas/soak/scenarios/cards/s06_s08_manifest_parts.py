@@ -165,9 +165,11 @@ class S06(Scenario):
 
         delta = counters().get("_total", {})
         result.observations["s06_counters"] = delta
-        result.observations["s06_CasBlobPut"] = delta.get("CASBlobPut", 0)
-        result.observations["s06_CasRootCas"] = delta.get("CASRootCompareSwap", 0)
-        result.observations["s06_CasRootCasConflict"] = delta.get("CASRootCompareSwapConflict", 0)
+        s06_values = _common.counter_values(
+            cl, delta, ("CASBlobPut", "CASRootCompareSwap", "CASRootCompareSwapConflict"))
+        result.observations["s06_CasBlobPut"] = s06_values["CASBlobPut"]
+        result.observations["s06_CasRootCas"] = s06_values["CASRootCompareSwap"]
+        result.observations["s06_CasRootCasConflict"] = s06_values["CASRootCompareSwapConflict"]
 
         # Encoded manifest size + inline-entry total, observed from the physical pool (_manifests).
         mshape = _manifests_shape()
@@ -219,7 +221,8 @@ class S06(Scenario):
             result.note_anomaly("S06 wide-part write failed without a manifest-cap LIMIT_EXCEEDED")
 
         # --- Verdict: column-subset read does not fetch every blob -----------------------
-        if committed:
+        if committed and not _common.skip_if_removed(result, cl, "CASBlobGet",
+                                                     "column-subset avoids full fetch"):
             # Scan a small subset of columns, then all columns; CASBlobGet for the subset must be far
             # below the all-column scan (a Wide part has one blob body per column .bin).
             cl.node1.command("SYSTEM DROP MARK CACHE")
@@ -232,8 +235,8 @@ class S06(Scenario):
                     f"SETTINGS max_threads=1 FORMAT TabSeparated")
             except Exception as e:
                 ctx.log(f"S06: subset scan raised: {e}")
-            sub_delta = cw().get("_total", {})
-            subset_gets = sub_delta.get("CASBlobGet", 0)
+            subset_values = _common.counter_values(cl, cw().get("_total", {}), ("CASBlobGet",))
+            subset_gets = subset_values["CASBlobGet"]
 
             cl.node1.command("SYSTEM DROP MARK CACHE")
             cl.node1.command("SYSTEM DROP UNCOMPRESSED CACHE")
@@ -244,20 +247,23 @@ class S06(Scenario):
                     f"SETTINGS max_threads=1 FORMAT TabSeparated")
             except Exception as e:
                 ctx.log(f"S06: all-column scan raised: {e}")
-            all_delta = cw2().get("_total", {})
-            all_gets = all_delta.get("CASBlobGet", 0)
+            all_gets = _common.counter_values(cl, cw2().get("_total", {}), ("CASBlobGet",))["CASBlobGet"]
 
             result.observations["s06_subset_CasBlobGet"] = subset_gets
             result.observations["s06_allcol_CasBlobGet"] = all_gets
             result.observations["s06_subset_cols"] = subset_cols
-            if all_gets > 0 and subset_gets >= 0:
+            if not isinstance(all_gets, int):
+                result.add(Verdict.inconclusive(
+                    "column-subset avoids full fetch", "subset << all-column",
+                    f"subset={subset_gets} all={all_gets}"))
+            elif all_gets > 0:
                 # subset reads ~subset_cols of n_cols column blobs -> must be well below the all-scan.
-                ok = subset_gets < max(1, all_gets // 2)
-                result.add(Verdict.check(
+                ok, shown = _common.counter_at_most(subset_values, "CASBlobGet", max(1, all_gets // 2) - 1)
+                result.add(_common.decided(
                     "column-subset avoids full fetch",
                     f"subset CASBlobGet << all-column ({subset_cols}/{n_cols} cols)",
-                    f"subset={subset_gets} all={all_gets}", ok,
-                    "" if ok else "a few-column SELECT fetched ~as many blobs as an all-column scan"))
+                    f"subset={shown} all={all_gets}", ok,
+                    "" if ok is not False else "a few-column SELECT fetched ~as many blobs as an all-column scan"))
             elif all_gets == 0:
                 # Caches/inline may serve the read entirely from metadata; record honestly.
                 result.add(Verdict.inconclusive(
@@ -441,11 +447,13 @@ class S08(Scenario):
 
         delta = counters().get("_total", {})
         result.observations["s08_create_counters"] = delta
-        cas_conflict = delta.get("CASRootCompareSwapConflict", 0)
-        cas_total = delta.get("CASRootCompareSwap", 0)
+        s08_values = _common.counter_values(
+            cl, delta, ("CASRootCompareSwapConflict", "CASRootCompareSwap", "CASRootGet"))
+        cas_conflict = s08_values["CASRootCompareSwapConflict"]
+        cas_total = s08_values["CASRootCompareSwap"]
         result.observations["s08_CasRootCas"] = cas_total
         result.observations["s08_CasRootCasConflict"] = cas_conflict
-        result.observations["s08_CasRootGet"] = delta.get("CASRootGet", 0)
+        result.observations["s08_CasRootGet"] = s08_values["CASRootGet"]
 
         # Inserts must fail only for expected MergeTree part-count pressure, never CA-metadata errors.
         result.add(Verdict.check(
@@ -508,7 +516,12 @@ class S08(Scenario):
         # the ref-log-append batching/flat-combining lane (CASRefBatchFlushes/CASRefBatchedMutations)
         # is what keeps the actual underlying CAS attempt rate — and so the conflict rate — bounded
         # even under many concurrent writers to the same table.
-        if cas_total > 0:
+        if _common.skip_if_removed(result, cl, "CASRootCompareSwap", "CAS contention bounded"):
+            pass
+        elif not isinstance(cas_conflict, int) or not isinstance(cas_total, int):
+            result.add(Verdict.inconclusive(
+                "CAS contention bounded", "conflict ratio bounded", f"{cas_conflict}/{cas_total}"))
+        elif cas_total > 0:
             ratio = cas_conflict / cas_total
             result.observations["s08_cas_conflict_ratio"] = round(ratio, 4)
             result.add(Verdict.check(

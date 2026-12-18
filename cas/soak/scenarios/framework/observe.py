@@ -26,7 +26,9 @@ import os
 import subprocess
 import time
 
+from soak import compat
 from soak.cluster import QueryError, is_transport_error
+from soak.shape import server_shape
 
 # Object-store container + pool data dir (mirror of soak/pool.py and configs/storage_conf.xml:
 # endpoint http://rustfs1:11121/test/soak_pool/ -> bucket "test", prefix "soak_pool/").
@@ -140,10 +142,18 @@ def classify_pool_path(key: str) -> str:
 
 def events_snapshot(node) -> dict:
     """Snapshot the cumulative `Cas*`/`DiskS3*`/`S3*` counters from `system.events` on one node.
-    Returns {event_name: value}. Empty dict on a legitimate probe gap (node unreachable); any other
-    query failure RAISES rather than returning an empty snapshot (`_is_benign_probe_gap`) —
-    `system.events` is a built-in table that always exists, so anything else here is a harness bug."""
+    Returns {event_name: value}. On a legitimate probe gap (node unreachable, the shape probe
+    included) returns `compat.UnmeasuredCounters`, which raises when a counter is read; any other
+    query failure RAISES (`_is_benign_probe_gap`) —
+    `system.events` is a built-in table that always exists, so anything else here is a harness bug.
+
+    On new servers the old CAS counter names are added from their successors (`compat.NAMES`), so a
+    delta of two snapshots reads `CASBlobPut` and the other old names on both server shapes. A counter
+    with no successor stays absent: check `shape.removed_event_reason` before reading one. When only
+    the request cells of a new server are not read, the other counters still are
+    (`compat.request_cells_unread`)."""
     try:
+        shape = server_shape(node)
         txt = node.query(
             "SELECT event, value FROM system.events "
             "WHERE event LIKE 'CAS%' OR event LIKE 'DiskS3%' OR event LIKE 'S3%' "
@@ -151,7 +161,15 @@ def events_snapshot(node) -> dict:
     except Exception as e:
         if not _is_benign_probe_gap(e):
             raise
-        return {}
+        return compat.UnmeasuredCounters(f"{node.container}: {e}")
+    cells, cells_error = "", ""
+    if shape == compat.NEW:
+        try:
+            cells = node.query(compat.REQUEST_CELLS_QUERY)
+        except Exception as e:
+            if not _is_benign_probe_gap(e):
+                raise
+            cells_error = f"{node.container}: {e}"
     out = {}
     for line in txt.splitlines():
         if "\t" in line:
@@ -160,21 +178,11 @@ def events_snapshot(node) -> dict:
                 out[k] = int(v)
             except ValueError:
                 pass
-    return out
+    out.update(compat.suite_event_values(shape, out, compat.parse_request_cells(cells)))
+    return compat.request_cells_unread(cells_error, out) if cells_error else out
 
 
-def events_delta(before: dict, after: dict) -> dict:
-    """after - before for every key present in `after`, dropping zero deltas. Negative deltas (a
-    counter reset by a server restart mid-window) are clamped to the raw `after` value and flagged
-    via a companion key so the report can see the reset happened."""
-    out = {}
-    for k, v in after.items():
-        d = v - before.get(k, 0)
-        if d > 0:
-            out[k] = d
-        elif d < 0:
-            out[k] = v  # counter reset (restart) — report the post-reset absolute count
-    return out
+events_delta = compat.counters_delta
 
 
 def cluster_events_snapshot(cluster) -> dict:
@@ -182,17 +190,7 @@ def cluster_events_snapshot(cluster) -> dict:
     return {n.container: events_snapshot(n) for n in cluster.nodes()}
 
 
-def cluster_events_delta(before: dict, after: dict) -> dict:
-    """Per-node delta + a `_total` summing matched keys across nodes."""
-    per_node = {}
-    total = {}
-    for cont, aft in after.items():
-        d = events_delta(before.get(cont, {}), aft)
-        per_node[cont] = d
-        for k, v in d.items():
-            total[k] = total.get(k, 0) + v
-    per_node["_total"] = total
-    return per_node
+cluster_events_delta = compat.cluster_counters_delta
 
 
 def _rates_from_counters(ev: dict) -> dict:
@@ -211,8 +209,10 @@ def _rates_from_counters(ev: dict) -> dict:
 def s3_error_rates(node) -> dict:
     """Cumulative S3 read/write error rates for one node (containers are recreated per scenario, so
     cumulative ~= per-run). The 2026-07-05 campaign ran with 10-20% read-error rates (RustFS
-    timeouts under load) that were invisible in every verdict table — surface them in each report."""
-    return _rates_from_counters(events_snapshot(node))
+    timeouts under load) that were invisible in every verdict table — surface them in each report.
+    A node that did not answer gives None rates."""
+    snap = events_snapshot(node)
+    return _rates_from_counters({} if isinstance(snap, compat.UnmeasuredCounters) else snap)
 
 
 # ---------------------------------------------------------------------------
@@ -389,9 +389,6 @@ def gc_log_rows(node, since_event_time: str | None = None, *,
     RAISED immediately instead of being retried or swallowed: a broken query is a harness bug, not an
     absent observation, and retrying it `poll_tries` times would only delay discovering that. See
     BACKLOG.md `{#gc-observation-vacuous-2026-07-25}`."""
-    where = "event_type='Finish'"
-    if since_event_time:
-        where += f" AND event_time >= '{since_event_time}'"
     # Column list must track the ContentAddressedGarbageCollectionLog schema. The P9-era
     # `forgotten_on_delete`/`forgotten_absent` columns were removed by the ack-floor redesign, but
     # this query kept them -> UNKNOWN_IDENTIFIER 213x/night -> `gc_log` captured [] for EVERY
@@ -411,9 +408,13 @@ def gc_log_rows(node, since_event_time: str | None = None, *,
             # most recent GC rounds are invisible to a bare SELECT at end-checkpoint. Flush first so
             # the caller sees ALL of its rounds (the S03 "no GC finish rows" INCONCLUSIVE was purely
             # this — 161 rounds were present after a manual flush). Cheap and idempotent.
+            shape = server_shape(node)
+            where = f"event_type='{compat.GC_LOG_ROUND_FINISH[shape]}'"
+            if since_event_time:
+                where += f" AND event_time >= '{since_event_time}'"
             node.command("SYSTEM FLUSH LOGS")
             txt = node.query(
-                f"SELECT {', '.join(cols)} FROM {GC_LOG} WHERE {where} "
+                f"SELECT {compat.gc_log_columns(shape, cols)} FROM {GC_LOG} WHERE {where} "
                 f"ORDER BY event_time FORMAT TabSeparated")
         except Exception as e:
             if not _is_benign_probe_gap(e):
@@ -512,31 +513,28 @@ def ca_event_counts(node, since_event_time: str | None = None) -> dict:
     The all-zero `out` sentinel is returned ONLY for a legitimate probe gap (node unreachable, or the
     log table not yet materialized — `_is_benign_probe_gap`); this is exactly the same class of table
     as the GC log (`gc_log_rows`) and gets the same treatment, since a schema-drift query error here
-    would just as vacuously pass `assert_event_audit`'s "0 bad-type rows" check on an empty `bad`."""
+    would just as vacuously pass `assert_event_audit`'s "0 bad-type rows" check on an empty `bad`.
+
+    New servers write other event types; `compat.cas_log_counts` counts their rows under the old types.
+    `unmapped_bad` names the bad types that have no single successor there, with the reason, so the
+    audit can skip them by name instead of reading them as zero."""
     where = "1"
     if since_event_time:
         where = f"event_time >= '{since_event_time}'"
-    out = {"by_event_type": {}, "bad": {}, "rows": 0}
+    out = {"by_event_type": {}, "bad": {}, "rows": 0, "unmapped_bad": {}}
     try:
-        txt = node.query(
-            f"SELECT event_type, count() FROM {CA_LOG} WHERE {where} "
-            f"GROUP BY event_type ORDER BY event_type FORMAT TabSeparated")
+        shape = server_shape(node)
+        txt = node.query(compat.CAS_LOG_COUNT_QUERY[shape].format(where=where))
     except Exception as e:
         if not _is_benign_probe_gap(e):
             raise
         return out
-    for line in txt.splitlines():
-        if "\t" not in line:
-            continue
-        et, c = line.split("\t", 1)
-        try:
-            c = int(c)
-        except ValueError:
-            continue
-        out["by_event_type"][et] = c
-        out["rows"] += c
-        if et in BAD_EVENT_TYPES:
-            out["bad"][et] = c
+    out["by_event_type"] = compat.cas_log_counts(shape, txt)
+    out["rows"] = sum(int(line.rsplit("\t", 1)[1]) for line in txt.splitlines() if "\t" in line)
+    out["bad"] = {et: c for et, c in out["by_event_type"].items() if et in BAD_EVENT_TYPES}
+    if shape == compat.NEW:
+        out["unmapped_bad"] = {
+            et: compat.CAS_LOG_UNMAPPED[et] for et in BAD_EVENT_TYPES if et in compat.CAS_LOG_UNMAPPED}
     return out
 
 
@@ -551,6 +549,7 @@ def ca_event_counts_all(cluster, since_event_time: str | None = None) -> dict:
     `rows_total == 0` means the observation itself is missing, not that it found nothing bad."""
     per_node = {}
     bad_total = {}
+    unmapped_bad = {}
     rows_total = 0
     for n in cluster.nodes():
         c = ca_event_counts(n, since_event_time)
@@ -558,7 +557,9 @@ def ca_event_counts_all(cluster, since_event_time: str | None = None) -> dict:
         rows_total += c.get("rows", 0)
         for k, v in c["bad"].items():
             bad_total[k] = bad_total.get(k, 0) + v
-    return {"per_node": per_node, "bad_total": bad_total, "rows_total": rows_total}
+        unmapped_bad.update(c["unmapped_bad"])
+    return {"per_node": per_node, "bad_total": bad_total, "rows_total": rows_total,
+            "unmapped_bad": unmapped_bad}
 
 
 def object_lifetime(node, object_hash: str = None, token: str = None, limit: int = 200) -> list:
@@ -571,16 +572,24 @@ def object_lifetime(node, object_hash: str = None, token: str = None, limit: int
     object is already found by fsck (`dump_object_forensics`, whose caller in checkpoint.py already
     catches and logs any exception, so raising here cannot crash a scenario). Any OTHER query failure
     still RAISES rather than silently returning an empty trace, so a broken forensics query is visible
-    in the run log instead of just producing a suspiciously-empty lifetime dump."""
+    in the run log instead of just producing a suspiciously-empty lifetime dump.
+
+    New servers have no `token` column: a trace by token is refused there, naming the column."""
+    if not object_hash and not token:
+        return []
+    try:
+        shape = server_shape(node)
+    except Exception as e:
+        if not _is_benign_probe_gap(e):
+            raise
+        return []
     conds = []
     if object_hash:
-        conds.append(f"object_hash = '{object_hash}'")
+        conds.append(compat.cas_log_blob_condition(shape, object_hash))
     if token:
+        assert shape == compat.OLD, f"system.cas_log has no token column on {shape} servers"
         conds.append(f"token = '{token}'")
-    if not conds:
-        return []
-    cols = ("event_time_microseconds", "event_type", "namespace", "ref_name", "object_kind",
-            "object_hash", "token", "outcome", "reason")
+    cols = compat.CAS_LOG_LIFETIME_COLUMNS[shape]
     try:
         txt = node.query(
             f"SELECT {', '.join(cols)} FROM {CA_LOG} WHERE {' OR '.join(conds)} "

@@ -164,11 +164,10 @@ class S14(Scenario):
                     "no first-query samples collected",
                 )
             )
-        delta = counters().get("_total", {})
-        startup_counters = {
-            k: delta.get(k, 0)
-            for k in ("CASRootList", "CASRootGet", "CASRootHead", "CASBlobList", "CASBlobHead", "CASBlobGet")
-        }
+        delta = counters(restarted=healthy).get("_total", {})
+        startup_counters = C.counter_values(
+            cl, delta, ("CASRootList", "CASRootGet", "CASRootHead", "CASBlobList", "CASBlobHead", "CASBlobGet")
+        )
         result.observations["startup_ca_counters"] = startup_counters
         result.add(
             Verdict(
@@ -178,14 +177,26 @@ class S14(Scenario):
                 "pass",
             )
         )
-        result.add(
-            Verdict.check(
-                "startup does not list all blobs",
-                "CASBlobList stays bounded (not O(blobs))",
-                startup_counters["CASBlobList"],
-                startup_counters["CASBlobList"] <= max(16, len(measured_tables)),
-            )
+        bounded, listed = C.counter_at_most(
+            startup_counters, "CASBlobList", max(16, len(measured_tables))
         )
+        if bounded is None:
+            result.add(
+                Verdict.inconclusive(
+                    "startup does not list all blobs",
+                    "CASBlobList stays bounded (not O(blobs))",
+                    listed,
+                )
+            )
+        else:
+            result.add(
+                Verdict.check(
+                    "startup does not list all blobs",
+                    "CASBlobList stays bounded (not O(blobs))",
+                    listed,
+                    bounded,
+                )
+            )
         unknown_disk_warns = 0
         for node in cl.nodes():
             try:

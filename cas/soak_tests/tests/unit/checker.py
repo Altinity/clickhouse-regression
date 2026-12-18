@@ -216,6 +216,23 @@ def dryrun_subset_waits_for_an_idle_deletion_pipeline(self):
 
 
 @TestScenario
+@Name("a pipeline count a new server did not measure is not idle")
+def unmeasured_pipeline_count_is_not_idle(self):
+    from cas.soak_tests.oracle.fsck import parse_fsck_summary
+
+    line = (
+        "status=Ok first_failure_reason='' blobs_unreferenced=0 manifests_unreferenced=0 "
+        "blobs_unreferenced_scheduled_for_deletion=0 keys_unparsable=0"
+    )
+    summary = parse_fsck_summary(line)
+    assert "awaiting_gc" not in summary, error(summary)
+    assert not deletion_pipeline_idle(summary), error()
+    ok, why = dryrun_subset_applicable(summary)
+    assert not ok and "awaiting_gc=None" in why, error(why)
+    assert deletion_pipeline_idle(parse_fsck_summary(line + " blobs_awaiting_fold=0")), error()
+
+
+@TestScenario
 @Name("dryrun subset skips a truncated detail sample")
 def dryrun_subset_skips_a_truncated_detail_sample(self):
     idle = {"unreachable": 0, "pending_gc": 0, "awaiting_gc": 0}
@@ -270,6 +287,15 @@ def unaccounted_settles_when_a_later_sample_is_zero(self):
     keep, persistent = settle_unaccounted([139], 4)
     assert keep and not persistent, error()
     keep, persistent = settle_unaccounted([139, 40, 0], 4)
+    assert not keep and not persistent, error()
+
+
+@TestScenario
+@Name("an unmeasured unaccounted count does not settle")
+def unmeasured_unaccounted_does_not_settle(self):
+    keep, persistent = settle_unaccounted([None], 4)
+    assert keep and not persistent, error()
+    keep, persistent = settle_unaccounted([139, None, None, None], 4)
     assert not keep and not persistent, error()
 
 

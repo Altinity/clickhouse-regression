@@ -27,6 +27,9 @@ card and tears down only project `ca-s41`, so a live `ca-soak` stack on 8123/812
 
 import time
 
+from soak import compat
+from soak.shape import cluster_shape
+
 from ..framework import observe, sampler as sampler_mod, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
@@ -125,6 +128,19 @@ CA_EVENT_KEYS = [
     "CASRefBatchFlushes", "CASRefBatchedMutations", "CASRefQueueWaitMicroseconds",
     "CASRefLogBodyGets", "CASRefGlobalListPages", "CASManifestPut",
 ]
+
+
+def _with_old_event_names(cluster, profile_events):
+    """A per-query `ProfileEvents` map with each renamed CAS counter also under its old name."""
+    shape = cluster_shape(cluster)
+    out = dict(profile_events)
+    for old in CA_EVENT_KEYS:
+        new = compat.lookup(shape, compat.EVENT, old)
+        if isinstance(new, str) and new != old and new in profile_events:
+            out[old] = profile_events[new]
+    return out
+
+
 S3_EVENT_KEYS = [
     "S3PutObject", "S3HeadObject", "S3GetObject", "S3CopyObject", "S3ListObjects",
     "S3UploadPart", "S3CreateMultipartUpload", "S3CompleteMultipartUpload", "S3AbortMultipartUpload",
@@ -445,7 +461,8 @@ class S41(Scenario):
 
     # -- verdicts / diagnosis ----------------------------------------------------------------------
     def _verdicts(self, ctx, result, plain, ca, rows):
-        pe_ca = ca["query_log"].get("profile_events", {}) or {}
+        cl = ctx.cluster
+        pe_ca = _with_old_event_names(cl, ca["query_log"].get("profile_events", {}) or {})
         pe_pl = plain["query_log"].get("profile_events", {}) or {}
 
         # (a) CA-vs-plain slowdown factor.
@@ -507,8 +524,8 @@ class S41(Scenario):
 
         # (d) HEAD-before-PUT dedup-gate share.
         head_first = pe_ca.get("CASBlobHeadFirst", 0)
-        blob_put = pe_ca.get("CASBlobPut", 0)
-        body_avoided = pe_ca.get("CASBlobBodyPutAvoided", 0)
+        blob_put = _common.per_query_value(cl, pe_ca, "CASBlobPut")
+        body_avoided = _common.per_query_value(cl, pe_ca, "CASBlobBodyPutAvoided")
         head_bucket = rb.get("dedup_head_gate", 0)
         head_time_pct = round(100.0 * head_bucket / rb_total, 1) if rb_total else None
         result.observations["dedup_head_gate"] = {
@@ -516,11 +533,15 @@ class S41(Scenario):
             "CASBlobBodyPutAvoided": body_avoided,
             "head_trace_pct_of_real": head_time_pct,
         }
-        result.add(Verdict(
-            "(d) HEAD-before-PUT dedup-gate share",
-            "count of dedup HEADs + their share of Real trace time",
-            f"CASBlobHeadFirst={head_first}, body-avoided={body_avoided}; "
-            f"HEAD-gate Real trace share={head_time_pct}%", "pass"))
+        absent = _common.per_query_absence_reason(cl, ("CASBlobPut",))
+        if absent:
+            result.add(Verdict.skipped("(d) HEAD-before-PUT dedup-gate share", absent))
+        else:
+            result.add(Verdict(
+                "(d) HEAD-before-PUT dedup-gate share",
+                "count of dedup HEADs + their share of Real trace time",
+                f"CASBlobHeadFirst={head_first}, body-avoided={body_avoided}; "
+                f"HEAD-gate Real trace share={head_time_pct}%", "pass"))
 
         # (e) S3 op budget: PUT/HEAD/GET per part and per GiB (CA leg).
         n_parts = (ca.get("parts") or {}).get("new_parts") or (ca.get("parts") or {}).get("active") or 0
@@ -547,11 +568,16 @@ class S41(Scenario):
         budget["plain_s3_puts"] = _opp("S3PutObject", "DiskS3PutObject")
         budget["plain_s3_heads"] = _opp("S3HeadObject", "DiskS3HeadObject")
         result.observations["s3_op_budget"] = budget
-        result.add(Verdict(
-            "(e) S3 op budget (CA leg)", "PUT/HEAD/GET per part and per GiB",
-            f"{puts} PUT / {heads} HEAD / {gets} GET over {n_parts} parts "
-            f"({budget['puts_per_part']} PUT/part, {budget['heads_per_part']} HEAD/part); "
-            f"plain S3: {budget['plain_s3_puts']} PUT / {budget['plain_s3_heads']} HEAD", "pass"))
+        absent = _common.per_query_absence_reason(
+            cl, ("CASBlobPut", "CASManifestPut", "CASBlobHead", "CASRootGet"))
+        if absent:
+            result.add(Verdict.skipped("(e) S3 op budget (CA leg)", absent))
+        else:
+            result.add(Verdict(
+                "(e) S3 op budget (CA leg)", "PUT/HEAD/GET per part and per GiB",
+                f"{puts} PUT / {heads} HEAD / {gets} GET over {n_parts} parts "
+                f"({budget['puts_per_part']} PUT/part, {budget['heads_per_part']} HEAD/part); "
+                f"plain S3: {budget['plain_s3_puts']} PUT / {budget['plain_s3_heads']} HEAD", "pass"))
 
         # Ledger batch-size sanity (design cites measured batch 1.0 on the serial commit path).
         flushes = pe_ca.get("CASRefBatchFlushes", 0)

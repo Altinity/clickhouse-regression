@@ -70,6 +70,13 @@ def _events_snapshot(node):
     return C.events_snapshot(node)
 
 
+def _sealed(cl):
+    """``(ok, shown)`` for "node1 has sealed an epoch since its start"; ``ok`` is None
+    when node1's counters were not read."""
+    values = C.counter_values(cl, _events_snapshot(cl.node1), ("CASRefRecoveryEpochSealed",))
+    return C.counter_at_least(values, "CASRefRecoveryEpochSealed", 1)
+
+
 @register
 class S38(Scenario):
     name = "S38"
@@ -187,16 +194,16 @@ class S38(Scenario):
                 )
             )
         pre_inject_checksum = cl.node1.query(C.table_checksum_query(_TABLE)).strip()
-        sealed = _events_snapshot(cl.node1).get("CASRefRecoveryEpochSealed", 0)
+        sealed_ok, sealed = _sealed(cl)
         result.add(
-            Verdict.check(
+            C.decided(
                 "the unclean restart's recovery sealed the dead epoch",
                 "CASRefRecoveryEpochSealed > 0",
                 sealed,
-                sealed > 0,
+                sealed_ok,
             )
         )
-        if not sealed:
+        if not sealed_ok:
             C.standard_end(cluster=cl, result=result, tables=[_TABLE])
             return
         s3 = s3_client()
@@ -310,13 +317,13 @@ class S38(Scenario):
                 rerecovered == pre_inject_checksum,
             )
         )
-        clean_sealed = _events_snapshot(cl.node1).get("CASRefRecoveryEpochSealed", 0)
+        clean_sealed_ok, clean_sealed = _sealed(cl)
         result.add(
-            Verdict.check(
+            C.decided(
                 "a CLEAN restart seals its predecessor's epoch too",
                 "CASRefRecoveryEpochSealed > 0",
                 clean_sealed,
-                clean_sealed > 0,
+                clean_sealed_ok,
             )
         )
         C.standard_end(cluster=cl, result=result, tables=[_TABLE])

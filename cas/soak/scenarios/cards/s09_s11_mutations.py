@@ -26,6 +26,7 @@ import time
 from ..framework import assertions as assertions_mod, gc as gc_mod, observe, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
+from soak import compat
 from . import _common
 
 MIB = 1024 * 1024
@@ -93,7 +94,8 @@ def _patch_part_count(node, table):
 
 
 def _counter(delta, key):
-    return int(delta.get(key, 0) or 0)
+    """`key` in `delta`; in a window with a node down, the sum over the nodes that answered."""
+    return compat.lower_bound(delta, key)
 
 
 # ===========================================================================
@@ -206,14 +208,17 @@ class S09(Scenario):
 
         # Identity-update body-avoidance: dedup must have avoided the large body PUT.
         idelta = result.observations.get("counters_identity_update", {})
-        avoided = _counter(idelta, "CASBlobBodyPutAvoided")
-        dedup = _counter(idelta, "CASBlobPutDeduplicated") + _counter(idelta, "CASBlobDeduplicationCacheHit")
-        body_puts = _counter(idelta, "CASBlobPut")
-        result.add(Verdict.check(
-            "identity update avoids large body re-upload",
-            "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
-            f"avoided={avoided} dedup={dedup} body_put={body_puts}",
-            avoided > 0 or dedup > 0))
+        reused, reuse = _common.blob_reuse(cl, idelta)
+        body_puts = _common.counter_values(cl, idelta, ("CASBlobPut",))["CASBlobPut"]
+        observed = f"{reuse} body_put={body_puts}"
+        if reused is None:
+            result.add(Verdict.inconclusive(
+                "identity update avoids large body re-upload",
+                "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0", observed))
+        else:
+            result.add(Verdict.check(
+                "identity update avoids large body re-upload",
+                "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0", observed, reused))
 
         # --- oracle: row count unchanged by UPDATEs; aggregate matches Python prediction -----
         observed_rows = None
@@ -316,6 +321,7 @@ class S10(Scenario):
         max_patch_parts = 0
         cas_conflicts = 0
         total_blob_puts = 0
+        not_read = []
 
         for b in range(bursts):
             counters = _common.counters_window(ctx)
@@ -354,6 +360,8 @@ class S10(Scenario):
                     max_patch_parts = max(max_patch_parts, pc)
 
             delta = counters().get("_total", {})
+            if isinstance(delta, compat.UnmeasuredCounters):
+                not_read.append(str(delta))
             cas_conflicts += _counter(delta, "CASRootCompareSwapConflict")
             total_blob_puts += _counter(delta, "CASBlobPut")
 
@@ -366,6 +374,8 @@ class S10(Scenario):
         result.observations["max_patch_parts_observed"] = max_patch_parts
         result.observations["cas_root_cas_conflicts"] = cas_conflicts
         result.observations["cas_blob_puts_total"] = total_blob_puts
+        if not_read:
+            result.observations["cas_counters_at_least"] = "; ".join(not_read)
 
         # --- oracle: surviving rows. Each insert wrote `rows` rows whose k = number % 100, i.e. each
         # insert contributes exactly `rows/100` rows to each of 100 buckets (rows is a multiple-friendly

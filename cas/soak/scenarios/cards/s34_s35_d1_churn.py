@@ -113,9 +113,9 @@ class S34(Scenario):
         result.observations["per_batch"] = per_batch
 
         delta = counters().get("_total", {})
-        result.observations["churn_counters"] = {k: int(delta.get(k, 0)) for k in (
+        result.observations["churn_counters"] = _common.counter_values(cl, delta, (
             "CASRootList", "CASRootGet", "CASGCGet", "CASGCList",
-            "CASBlobDelete", "CASGCDelete")}
+            "CASBlobDelete", "CASGCDelete"))
 
         # --- D1 win: per-round GC fanout must NOT grow linearly with ever-created tables -------
         # Pre-D1 (S30): CASRootList/Get and root_dirs grew proportionally. Post-D1 they should
@@ -124,34 +124,39 @@ class S34(Scenario):
             first = per_batch[0]
             last = per_batch[-1]
             # Each observation is from a single GC round; compare them as proxy for per-round cost.
-            grew_get = (isinstance(first.get("CASRootGet"), int)
-                        and isinstance(last.get("CASRootGet"), int)
-                        and last["CASRootGet"] > first["CASRootGet"] * 1.5)
+            grew_get = _common.root_gets_grew(first, last, lambda a, b: b > a * 1.5)
             grew_dirs = (isinstance(first.get("root_dirs"), int)
                          and isinstance(last.get("root_dirs"), int)
                          and last["root_dirs"] > first["root_dirs"] + 2)
             # D1 PASS: neither grew materially (fanout is bounded/stable).
             # D1 FAIL: either grew significantly relative to first batch — the monotone-registry
             # regression from the pre-D1 world is back, or D1 cleanup is incomplete.
-            fanout_bounded = not grew_get and not grew_dirs
             result.observations["fanout_first_vs_last"] = {"first": first, "last": last}
-            result.add(Verdict.check(
-                "per-round GC fanout bounded (D1 win)",
-                "CASRootGet and root_dirs must NOT grow proportionally with ever-created tables",
-                f"CASRootGet first={first.get('CASRootGet')} last={last.get('CASRootGet')}; "
-                f"root_dirs first={first.get('root_dirs')} last={last.get('root_dirs')}",
-                fanout_bounded,
-                "" if fanout_bounded else
-                "per-round CASRootGet or root_dirs grew significantly with iteration count — "
-                "D1 namespace registry reclaim may be incomplete; monotone-fanout regression "
-                "(checklist #6 / S30 pre-D1 finding) observed"))
-            if not fanout_bounded:
-                result.note_anomaly(
-                    f"S34 D1 regression: per-round GC fanout grew across create/drop iterations "
-                    f"(CASRootGet first={first.get('CASRootGet')} -> last={last.get('CASRootGet')}, "
-                    f"root_dirs {first.get('root_dirs')} -> {last.get('root_dirs')}) — D1 should "
-                    "have eliminated the monotone namespace registry; investigate dropNamespace / "
-                    "tombstone GC reclaim path")
+            if grew_get is None and not grew_dirs:
+                result.add(Verdict.inconclusive(
+                    "per-round GC fanout bounded (D1 win)",
+                    "CASRootGet and root_dirs must NOT grow proportionally with ever-created tables",
+                    f"CASRootGet first={first.get('CASRootGet')} last={last.get('CASRootGet')}; "
+                    f"root_dirs first={first.get('root_dirs')} last={last.get('root_dirs')}"))
+            else:
+                fanout_bounded = not grew_get and not grew_dirs
+                result.add(Verdict.check(
+                    "per-round GC fanout bounded (D1 win)",
+                    "CASRootGet and root_dirs must NOT grow proportionally with ever-created tables",
+                    f"CASRootGet first={first.get('CASRootGet')} last={last.get('CASRootGet')}; "
+                    f"root_dirs first={first.get('root_dirs')} last={last.get('root_dirs')}",
+                    fanout_bounded,
+                    "" if fanout_bounded else
+                    "per-round CASRootGet or root_dirs grew significantly with iteration count — "
+                    "D1 namespace registry reclaim may be incomplete; monotone-fanout regression "
+                    "(checklist #6 / S30 pre-D1 finding) observed"))
+                if not fanout_bounded:
+                    result.note_anomaly(
+                        f"S34 D1 regression: per-round GC fanout grew across create/drop iterations "
+                        f"(CASRootGet first={first.get('CASRootGet')} -> last={last.get('CASRootGet')}, "
+                        f"root_dirs {first.get('root_dirs')} -> {last.get('root_dirs')}) — D1 should "
+                        "have eliminated the monotone namespace registry; investigate dropNamespace / "
+                        "tombstone GC reclaim path")
         else:
             result.add(Verdict.inconclusive(
                 "per-round GC fanout bounded (D1 win)",
@@ -196,14 +201,12 @@ class S34(Scenario):
                 "after_iter": after_iter,
                 "drain_rounds": attempt + 1,
                 "gc_wall_s": round(wall, 3),
-                "CASRootList": int(delta.get("CASRootList", 0)),
-                "CASRootGet": int(delta.get("CASRootGet", 0)),
-                "CASGCGet": int(delta.get("CASGCGet", 0)),
-                "CASGCDelete": int(delta.get("CASGCDelete", 0)),
+                **_common.counter_values(
+                    cl, delta, ("CASRootList", "CASRootGet", "CASGCGet", "CASGCDelete")),
                 "root_dirs": S34._count_root_dirs(),
             }
             # Idle deferred round: nothing reclaimed AND no discovery GETs → the per-round floor.
-            if last["CASGCDelete"] == 0 and last["CASRootGet"] == 0:
+            if _common.idle_round(last):
                 break
         return last
 
@@ -309,22 +312,21 @@ class S35(Scenario):
                 gc_batches.append({
                     "after_cycle": c + 1,
                     "gc_wall_s": round(wall, 3),
-                    "CASRootList": int(bdelta.get("CASRootList", 0)),
-                    "CASRootGet": int(bdelta.get("CASRootGet", 0)),
-                    "CASGCDelete": int(bdelta.get("CASGCDelete", 0)),
+                    **_common.counter_values(
+                        cl, bdelta, ("CASRootList", "CASRootGet", "CASGCDelete")),
                 })
                 ctx.log(f"S35: cycle {c+1}/{cycles}: "
                         f"gc_wall={wall:.2f}s "
-                        f"CASRootList={bdelta.get('CASRootList')} "
-                        f"CASGCDelete={bdelta.get('CASGCDelete')}")
+                        f"CASRootList={gc_batches[-1]['CASRootList']} "
+                        f"CASGCDelete={gc_batches[-1]['CASGCDelete']}")
 
         result.observations["gc_batches"] = gc_batches
         result.observations["cycle_errors"] = errors[:32]
 
         delta = counters().get("_total", {})
-        result.observations["rotation_counters"] = {k: int(delta.get(k, 0)) for k in (
+        result.observations["rotation_counters"] = _common.counter_values(cl, delta, (
             "CASBlobPut", "CASBlobDelete", "CASRootCompareSwap", "CASRootCompareSwapConflict",
-            "CASGCDelete", "CASGCGet")}
+            "CASGCDelete", "CASGCGet"))
 
         # --- incarnation-monotonicity proxy: no bad CA-log events during the churn loop --------
         # The incarnation invariant cannot be directly queried from SQL alone; we use the CA-log
@@ -335,6 +337,8 @@ class S35(Scenario):
         bad = dict(ca_events.get("bad_total", {}))
         no_bad = not bad
         result.observations["ca_event_counts_rotation"] = ca_events
+        _common.skip_uncounted_bad_types(
+            result, ca_events, "no bad CA-log events during rapid same-name rotation")
         result.add(Verdict.check(
             "no bad CA-log events during rapid same-name rotation",
             "0 read_missing / dangling_access / corrupt_dangle / exception rows",

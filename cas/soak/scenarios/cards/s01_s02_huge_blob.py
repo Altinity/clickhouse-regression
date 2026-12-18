@@ -158,16 +158,16 @@ class S01(Scenario):
                                f"{sp/GIB:.3f} GiB", "pass"))
 
         # --- multipart / blob upload counters --------------------------------------------
-        mp = {k: total.get(k, 0) for k in (
+        mp = _common.counter_values(cl, total, (
             "DiskS3CreateMultipartUpload", "DiskS3UploadPart", "DiskS3CompleteMultipartUpload",
-            "DiskS3AbortMultipartUpload", "DiskS3PutObject", "CASBlobPut")}
+            "DiskS3AbortMultipartUpload", "DiskS3PutObject", "CASBlobPut"))
         result.observations["multipart_counters"] = mp
-        result.add(Verdict.check("blob uploaded", "CASBlobPut > 0", mp.get("CASBlobPut", 0),
-                                 mp.get("CASBlobPut", 0) > 0))
+        uploaded, puts = _common.counter_at_least(mp, "CASBlobPut", 1)
+        result.add(_common.decided("blob uploaded", "CASBlobPut > 0", puts, uploaded))
         if actual_bytes >= 64 * MIB:
-            used_mp = mp.get("DiskS3CreateMultipartUpload", 0) > 0
+            used_mp, creates = _common.counter_at_least(mp, "DiskS3CreateMultipartUpload", 1)
             result.add(Verdict("multipart upload used", "> 0 for large blobs",
-                               mp.get("DiskS3CreateMultipartUpload", 0),
+                               creates,
                                "pass" if used_mp else "inconclusive",
                                "" if used_mp else "no multipart create observed at this size — "
                                                   "single PUT path (record only)"))
@@ -241,13 +241,17 @@ class S02(Scenario):
         result.observations["pool_after_second"] = bytes_after_second.get("_total")
 
         # Dedup verdict: the second insert must avoid re-uploading existing large blob bodies.
-        avoided = delta.get("CASBlobBodyPutAvoided", 0)
-        dedup_hits = delta.get("CASBlobPutDeduplicated", 0) + delta.get("CASBlobDeduplicationCacheHit", 0)
-        body_puts = delta.get("CASBlobPut", 0)
-        result.add(Verdict.check("dedup avoided body upload",
-                                 "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
-                                 f"avoided={avoided} dedup={dedup_hits} put={body_puts}",
-                                 avoided > 0 or dedup_hits > 0))
+        reused, reuse = _common.blob_reuse(cl, delta)
+        body_puts = _common.counter_values(cl, delta, ("CASBlobPut",))["CASBlobPut"]
+        observed = f"{reuse} put={body_puts}"
+        if reused is None:
+            result.add(Verdict.inconclusive(
+                "dedup avoided body upload", "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
+                observed))
+        else:
+            result.add(Verdict.check("dedup avoided body upload",
+                                     "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
+                                     observed, reused))
 
         # Pool bytes must grow only by metadata, not by a second copy of the big blob.
         if bytes_after_first.get("_ok") and bytes_after_second.get("_ok"):

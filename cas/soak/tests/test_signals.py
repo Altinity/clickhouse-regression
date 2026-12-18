@@ -12,6 +12,7 @@ import urllib.error
 
 import pytest
 
+from soak import compat
 from soak.cluster import QueryError
 from soak.signals import (
     CAS_SIGNAL_EVENTS,
@@ -40,15 +41,18 @@ from soak.signals import (
 class FakeNode:
     """A node whose `query` returns canned text, or raises a canned exception."""
 
-    def __init__(self, answer=None, raises=None):
+    def __init__(self, answer=None, raises=None, shape=compat.OLD):
         self.answer = answer
         self.raises = raises
+        self.shape = shape
         self.queries = []
 
     def query(self, sql, timeout=None, settings=None):
         self.queries.append(sql)
         if self.raises is not None:
             raise self.raises
+        if sql == compat.SHAPE_PROBE:
+            return "\n".join(sorted(compat.SHAPE_MARKERS[self.shape]))
         if callable(self.answer):
             return self.answer(sql)
         return self.answer

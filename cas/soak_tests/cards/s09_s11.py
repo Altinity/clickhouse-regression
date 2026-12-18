@@ -62,10 +62,6 @@ def _patch_part_count(node, table):
         return None
 
 
-def _counter(delta, key):
-    return int(delta.get(key, 0) or 0)
-
-
 @register
 class S09(Scenario):
     name = "S09"
@@ -135,17 +131,15 @@ class S09(Scenario):
                 )
             )
         idelta = result.observations.get("counters_identity_update", {})
-        avoided = _counter(idelta, "CASBlobBodyPutAvoided")
-        dedup = _counter(idelta, "CASBlobPutDeduplicated") + _counter(idelta, "CASBlobDeduplicationCacheHit")
-        body_puts = _counter(idelta, "CASBlobPut")
-        result.add(
-            Verdict.check(
-                "identity update avoids large body re-upload",
-                "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
-                f"avoided={avoided} dedup={dedup} body_put={body_puts}",
-                avoided > 0 or dedup > 0,
-            )
-        )
+        reused, reuse = C.blob_reuse(cl, idelta)
+        body_puts = C.counter_values(cl, idelta, ("CASBlobPut",))["CASBlobPut"]
+        observed = f"{reuse} body_put={body_puts}"
+        expected = "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0"
+        name = "identity update avoids large body re-upload"
+        if reused is None:
+            result.add(Verdict.inconclusive(name, expected, observed))
+        else:
+            result.add(Verdict.check(name, expected, observed, reused))
         try:
             observed_rows = int(cl.node1.scalar(f"SELECT count() FROM {table}") or 0)
         except Exception:

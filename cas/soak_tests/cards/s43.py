@@ -6,7 +6,7 @@ from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
 from cas.soak_tests.steps.chaos import apply_fault
 from cas.soak_tests.steps.http import QueryError
-from cas.soak_tests.steps.observe import wait_cluster_healthy
+from cas.soak_tests.steps.observe import server_shape, wait_cluster_healthy
 from cas.soak_tests.steps.s3_inject import (
     POOL_PREFIX,
     REF_LOG_SUFFIX,
@@ -18,6 +18,7 @@ from cas.soak_tests.steps.s3_inject import (
     s3_client,
     zstd_decompress,
 )
+from cas.tests.steps import compat
 
 _TABLE = "w3_recreated"
 _DISK = "ca"
@@ -113,9 +114,7 @@ class S43(Scenario):
             try:
                 node.command(f"SYSTEM CAS FORGET '{_DISK}'")
                 forgotten[repr(node)] = (
-                    node.scalar(
-                        f"SELECT lifecycle || '(' || lifecycle_reason || ')' FROM system.cas_mounts WHERE disk = '{_DISK}'"
-                    )
+                    node.scalar(compat.DISK_LIFECYCLE_QUERY[server_shape(node)].format(disk=_DISK))
                     or "(no row)"
                 )
             except QueryError as e:

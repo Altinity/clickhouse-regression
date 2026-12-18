@@ -8,35 +8,58 @@ from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
 from cas.soak_tests.steps.chaos import apply_fault, refresh_node_shells
-from cas.soak_tests.steps.observe import wait_cluster_healthy
+from cas.soak_tests.steps.observe import ca_event_counts, wait_cluster_healthy
+from cas.tests.steps import compat
 
 _S13_PRECOMMIT_EVENTS = ("precommit", "precommit_removed", "precommit_reclaim")
 _S13_GC_EVENTS = ("gc_lease_acquire", "gc_lease_steal", "gc_recheck_verdict", "blob_delete")
 
 
 def _ca_event_sum(cluster, since, names):
+    """Row counts by old event type, summed over the nodes that answered with rows;
+    None when no node did. A type the server cannot count maps to a "not counted" text."""
     out = {n: 0 for n in names}
-    where = "1"
-    if since:
-        where = f"event_time >= '{since}'"
+    answered = False
+    shape = None
     for node in cluster.nodes():
         try:
-            txt = node.query(
-                f"SELECT event_type, count() FROM system.cas_log WHERE {where} "
-                f"GROUP BY event_type FORMAT TabSeparated"
-            )
+            answer = ca_event_counts(node, since)
         except Exception:
             continue
-        for line in (txt or "").splitlines():
-            if "\t" not in line:
-                continue
-            et, c = line.split("\t", 1)
+        # No rows at all is a missing or unflushed log, not an answer.
+        if not answer["rows"]:
+            continue
+        counts = answer["by_event_type"]
+        answered = True
+        shape = C.server_shape(node)
+        for et, c in counts.items():
             if et in out:
-                try:
-                    out[et] += int(c)
-                except ValueError:
-                    pass
+                out[et] += c
+    if not answered:
+        return None
+    if shape == compat.NEW:
+        counted = {old for (old, outcome) in compat.CAS_LOG_TYPES if outcome is None}
+        for name in names:
+            if name not in counted:
+                reason = compat.CAS_LOG_UNMAPPED.get(name, f"{name} has no single successor")
+                out[name] = f"not counted: {reason}"
     return out
+
+
+def _precommit_verdict(result, precommit_events):
+    reclaimed = precommit_events["precommit_reclaim"] + precommit_events["precommit_removed"]
+    added = precommit_events["precommit"]
+    result.add(
+        Verdict(
+            "abandoned precommits reclaimed",
+            "precommit_reclaim/removed observed when precommits added",
+            f"added={added} reclaimed/removed={reclaimed}",
+            "pass" if (added == 0 or reclaimed > 0) else "inconclusive",
+            ""
+            if (added == 0 or reclaimed > 0)
+            else "precommits added but none reclaimed/removed in-window",
+        )
+    )
 
 
 @register
@@ -196,28 +219,27 @@ class S13(Scenario):
                 )
             )
         events = _ca_event_sum(cl, ctx.extra.get("since_event_time"), _S13_PRECOMMIT_EVENTS + _S13_GC_EVENTS)
-        precommit_events = {e: events.get(e, 0) for e in _S13_PRECOMMIT_EVENTS}
-        gc_events = {e: events.get(e, 0) for e in _S13_GC_EVENTS}
+        if events is None:
+            events = {e: "not read: no node answered" for e in _S13_PRECOMMIT_EVENTS + _S13_GC_EVENTS}
+        precommit_events = {e: events[e] for e in _S13_PRECOMMIT_EVENTS}
+        gc_events = {e: events[e] for e in _S13_GC_EVENTS}
         result.observations["precommit_events"] = precommit_events
         result.observations["gc_lease_events"] = gc_events
-        reclaimed = precommit_events.get("precommit_reclaim", 0) + precommit_events.get("precommit_removed", 0)
-        added = precommit_events.get("precommit", 0)
-        result.add(
-            Verdict(
-                "abandoned precommits reclaimed",
-                "precommit_reclaim/removed observed when precommits added",
-                f"added={added} reclaimed/removed={reclaimed}",
-                "pass" if (added == 0 or reclaimed > 0) else "inconclusive",
-                ""
-                if (added == 0 or reclaimed > 0)
-                else "precommits added but none reclaimed/removed in-window",
+        if not all(isinstance(v, int) for v in precommit_events.values()):
+            result.add(
+                Verdict.inconclusive(
+                    "abandoned precommits reclaimed",
+                    "precommit_reclaim/removed observed when precommits added",
+                    f"system.cas_log not read: {precommit_events}",
+                )
             )
-        )
+        else:
+            _precommit_verdict(result, precommit_events)
         result.add(
             Verdict(
                 "GC lease churn recorded",
                 "gc_lease_acquire/steal/recheck visible under leader kills",
-                f"acquire={gc_events.get('gc_lease_acquire', 0)} steal={gc_events.get('gc_lease_steal', 0)}",
+                f"acquire={gc_events['gc_lease_acquire']} steal={gc_events['gc_lease_steal']}",
                 "pass",
             )
         )

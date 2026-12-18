@@ -24,6 +24,28 @@ Q1() { curl -sf "http://localhost:8123/" --data-binary "$1"; }
 Q2() { curl -sf "http://localhost:8124/" --data-binary "$1"; }
 Q1_fmt() { curl -sf "http://localhost:8123/?output_format_pretty_single_large_number_tip_threshold=0" --data-binary "$1"; }
 Q2_fmt() { curl -sf "http://localhost:8124/?output_format_pretty_single_large_number_tip_threshold=0" --data-binary "$1"; }
+source scripts/cas_server_shape.sh
+# Blob PUTs on ch2: the `CASBlobPut` event on old servers, the blob/put/ok cell of
+# `cas_requests_total` on new ones. The count is only printed, so a query ch2 does not answer
+# prints "not read"; a shape that is neither old nor new, or an answer that is not a number, fails.
+ch2_blob_puts() {
+    local shape value status=0
+    shape=$(cas_server_shape Q2) || status=$?
+    if [ "$status" -eq 2 ]; then
+        echo "not read: ch2 did not answer the shape probe"
+        return 0
+    fi
+    [ "$status" -eq 0 ] || return 1
+    if [ "$shape" = new ]; then
+        value=$(Q2 "SELECT sum(value) FROM system.dimensional_metrics WHERE metric = 'cas_requests_total' AND labels['object'] = 'blob' AND labels['request'] = 'put' AND labels['outcome'] = 'ok' FORMAT TabSeparated") \
+            || { echo "not read: ch2 did not answer"; return 0; }
+    else
+        value=$(Q2 "SELECT sum(value) FROM system.events WHERE event = 'CASBlobPut' FORMAT TabSeparated") \
+            || { echo "not read: ch2 did not answer"; return 0; }
+    fi
+    [[ "$value" =~ ^[0-9]+$ ]] || { echo "ch2 blob puts: not a number: '$value'" >&2; return 1; }
+    echo "$value"
+}
 
 # Mark log position before the relink operations for targeted grep
 mark_log_position() {
@@ -55,7 +77,7 @@ echo ""
 echo "--- Step 2: Capture blob-upload baseline on ch2 ---"
 # Capture CASBlobPut metrics BEFORE fetch so we can check they stay flat.
 # system.events counts are cumulative per-server-start so a snapshot delta works.
-blob_put_before=$(Q2 "SELECT value FROM system.events WHERE name LIKE '%CASBlobPut%' LIMIT 1 FORMAT TabSeparated" 2>/dev/null || echo "0")
+blob_put_before=$(ch2_blob_puts) || { echo "FAIL: ch2 blob puts not read"; exit 1; }
 echo "ch2 blob puts before: $blob_put_before"
 
 # Mark ch2 log position right before the fetch
@@ -127,7 +149,7 @@ echo ""
 echo "--- Step 7: Assertion 3 - Blobs NOT re-uploaded (flat CASBlobPut counter) ---"
 # Sleep briefly to let any async operations complete
 sleep 2
-blob_put_after=$(Q2 "SELECT value FROM system.events WHERE name LIKE '%CASBlobPut%' LIMIT 1 FORMAT TabSeparated" 2>/dev/null || echo "0")
+blob_put_after=$(ch2_blob_puts) || { echo "FAIL: ch2 blob puts not read"; exit 1; }
 echo "ch2 blob puts before: $blob_put_before"
 echo "ch2 blob puts after: $blob_put_after"
 

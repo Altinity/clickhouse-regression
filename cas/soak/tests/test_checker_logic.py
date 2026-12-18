@@ -317,3 +317,17 @@ def test_drive_gc_to_fixpoint_pool_drain_probe_failure_falls_through():
         pool_bytes_fn=lambda: None, drain_interval_s=1, sleep_fn=sleep, monotonic_fn=mono,
         log_fn=lambda *_: None)
     assert result == 61
+
+
+def test_drive_gc_to_fixpoint_does_not_read_an_unmeasured_backlog_as_zero():
+    logged = []
+    assert drive_gc_to_fixpoint(_FakeCluster(), lambda: None, log_fn=logged.append) is None
+    assert any("not measured" in m for m in logged), logged
+
+
+def test_poll_unreachable_fails_on_an_unmeasured_sample():
+    mono, sleep = _fake_clock()
+    seq = iter([100, None])
+    with pytest.raises(CheckpointFailure, match="not measured"):
+        poll_unreachable_to_stable(lambda: next(seq), timeout_s=1000, interval_s=1,
+                                   sleep_fn=sleep, monotonic_fn=mono)

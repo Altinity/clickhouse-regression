@@ -46,25 +46,33 @@ class S34(Scenario):
         result.observations["per_batch"] = per_batch
         if len(per_batch) >= 2:
             first, last = per_batch[0], per_batch[-1]
-            grew_get = (
-                isinstance(first.get("CASRootGet"), int)
-                and isinstance(last.get("CASRootGet"), int)
-                and last["CASRootGet"] > first["CASRootGet"] * 1.5
-            )
+            grew_get = C.root_gets_grew(first, last, lambda a, b: b > a * 1.5)
             grew_dirs = (
                 isinstance(first.get("root_dirs"), int)
                 and isinstance(last.get("root_dirs"), int)
                 and last["root_dirs"] > first["root_dirs"] + 2
             )
-            result.add(
-                Verdict.check(
-                    "per-round GC fanout bounded (D1 win)",
-                    "CASRootGet and root_dirs must NOT grow proportionally with ever-created tables",
-                    f"CASRootGet first={first.get('CASRootGet')} last={last.get('CASRootGet')}; "
-                    f"root_dirs first={first.get('root_dirs')} last={last.get('root_dirs')}",
-                    not grew_get and not grew_dirs,
-                )
+            observed = (
+                f"CASRootGet first={first.get('CASRootGet')} last={last.get('CASRootGet')}; "
+                f"root_dirs first={first.get('root_dirs')} last={last.get('root_dirs')}"
             )
+            if grew_get is None and not grew_dirs:
+                result.add(
+                    Verdict.inconclusive(
+                        "per-round GC fanout bounded (D1 win)",
+                        "CASRootGet and root_dirs must NOT grow proportionally with ever-created tables",
+                        observed,
+                    )
+                )
+            else:
+                result.add(
+                    Verdict.check(
+                        "per-round GC fanout bounded (D1 win)",
+                        "CASRootGet and root_dirs must NOT grow proportionally with ever-created tables",
+                        observed,
+                        not grew_get and not grew_dirs,
+                    )
+                )
         else:
             result.add(
                 Verdict.inconclusive(
@@ -128,6 +136,7 @@ class S35(Scenario):
                 not bad,
             )
         )
+        O.skip_unmapped_bad_types(result, ca_events, "no bad CA-log events during rapid same-name rotation")
         result.add(
             Verdict.check(
                 "no CREATE/INSERT errors during rapid rotation",

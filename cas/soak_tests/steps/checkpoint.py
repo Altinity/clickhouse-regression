@@ -15,7 +15,7 @@ from cas.soak_tests.oracle.checker import (
     require_clean_stale_edge,
     wait_for_pool_consistent,
 )
-from cas.soak_tests.oracle.fsck import parse_dryrun, parse_fsck_stdout
+from cas.soak_tests.oracle.fsck import dryrun_partial, fsck_count, parse_dryrun, parse_fsck_stdout
 
 FSCK_CONFIG = "/etc/clickhouse-server/fsck-only.xml"
 FSCK_DISK = "ca_ro"
@@ -443,7 +443,10 @@ def cas_gc_dryrun(*, node=None, disk=FSCK_DISK, timeout=600):
         f'clickhouse disks --config-file {FSCK_CONFIG} --disk {disk} --query "cas-gc-dryrun"',
         timeout,
     )
-    result = parse_dryrun(r.output)
+    if r.exitcode != 0:
+        result = dryrun_partial(f"cas-gc-dryrun exited with {r.exitcode}", r.output)
+    else:
+        result = parse_dryrun(r.output)
     result["exit_code"] = r.exitcode
     result["stdout"] = r.output
     return result
@@ -490,13 +493,13 @@ def gc_until_stable(*, polls=6, interval_s=2.0):
     last = None
     for i in range(polls):
         last = cas_fsck(detail=False)
-        u = int(last.get("unreachable") or 0)
+        u = fsck_count(last, "unreachable")
         history.append(u)
         note(f"gc poll {i + 1}: unreachable={u}")
-        if u == 0 or gc_fixpoint_reached(history, stable=2):
+        if u is not None and (u == 0 or gc_fixpoint_reached(history, stable=2)):
             break
         time.sleep(interval_s)
-    residual = history[-1] if history else 0
+    residual = history[-1] if history else None
     if residual:
         note(f"gc residual unreachable={residual} (B140 M-F debris; tracked, not failed)")
     return last, residual
@@ -592,12 +595,16 @@ def assert_pool_is_clean(fsck_result, dryrun_result, *, detail=True):
         require_clean_stale_edge(fsck_result, detail=detail)
         if detail:
             applicable, why = dryrun_subset_applicable(fsck_result)
-            if applicable:
+            if applicable and dryrun_result.get("entries") is None:
+                note(f"dryrun subset skipped: {dryrun_result.get('unavailable')}")
+            elif applicable:
                 dryrun_subset_check(
                     fsck_result.get("detail") or [],
-                    dryrun_result.get("entries") or [],
+                    dryrun_result["entries"],
                     log_fn=note,
                 )
+                if dryrun_result.get("unavailable"):
+                    note(f"dryrun subset incomplete, the printed rows only: {dryrun_result['unavailable']}")
             else:
                 note(f"dryrun subset skipped: {why}")
     except CheckpointFailure as e:

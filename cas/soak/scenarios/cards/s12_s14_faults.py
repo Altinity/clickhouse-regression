@@ -157,18 +157,22 @@ class S12(Scenario):
         # stores it ONCE physically and the redundant body-PUTs are avoided (CASBlobBodyPutAvoided>0).
         # This is what "shared pool" buys: N writers of identical content pay one physical copy.
         tot = delta.get("_total", {})
-        result.observations["dedup_counters"] = {
-            k: int(tot.get(k, 0)) for k in
-            ("CASBlobBodyPutAvoided", "CASBlobDeduplicationCacheHit", "CASBlobHeadFirst", "CASManifestPut")}
-        avoided = int(tot.get("CASBlobBodyPutAvoided", 0))
+        result.observations["dedup_counters"] = _common.counter_values(
+            cl, tot, ("CASBlobBodyPutAvoided", "CASBlobDeduplicationCacheHit", "CASBlobHeadFirst",
+                      "CASManifestPut"))
+        avoided, reuse = _common.blob_reuse(cl, tot, ("CASBlobBodyPutAvoided",))
         dedup_expected = shared_rows > 0
-        result.add(Verdict.check(
-            "CA content dedup across 10 writers (shared payload stored once)",
-            ">0 body-puts avoided" if dedup_expected else "n/a (no shared block)",
-            f"CASBlobBodyPutAvoided={avoided}",
-            (avoided > 0) if dedup_expected else True,
-            "" if (avoided > 0 or not dedup_expected) else
-            "shared identical content across 10 writers was NOT physically deduped in the pool"))
+        name = "CA content dedup across 10 writers (shared payload stored once)"
+        if dedup_expected and avoided is None:
+            result.add(Verdict.inconclusive(name, ">0 body-puts avoided", f"{reuse}"))
+        else:
+            result.add(Verdict.check(
+                name,
+                ">0 body-puts avoided" if dedup_expected else "n/a (no shared block)",
+                reuse,
+                avoided if dedup_expected else True,
+                "" if (avoided or not dedup_expected) else
+                "shared identical content across 10 writers was NOT physically deduped in the pool"))
 
         # Shared-pool GC safety: dangling=0, reclaimable drains, no Failed GC rounds, no bad CA events.
         _common.standard_end(ctx, result, [table], table_filter="table LIKE 's12_%'")
@@ -366,8 +370,10 @@ class S13(Scenario):
         def _event_sum(name):
             return sum(int(v.get("by_event_type", {}).get(name, 0)) for v in per_node.values())
 
+        uncounted = _common.cas_log_type_absence(cl, _S13_PRECOMMIT_EVENTS + _S13_GC_EVENTS)
         precommit_events = {e: _event_sum(e) for e in _S13_PRECOMMIT_EVENTS}
-        gc_events = {e: _event_sum(e) for e in _S13_GC_EVENTS}
+        gc_events = {e: f"not counted: {uncounted[e]}" if e in uncounted else _event_sum(e)
+                     for e in _S13_GC_EVENTS}
         result.observations["precommit_events"] = precommit_events
         result.observations["gc_lease_events"] = gc_events
 
@@ -377,13 +383,21 @@ class S13(Scenario):
         reclaimed = precommit_events.get("precommit_reclaim", 0) + precommit_events.get(
             "precommit_removed", 0)
         added = precommit_events.get("precommit", 0)
-        result.add(Verdict(
-            "abandoned precommits reclaimed", "precommit_reclaim/removed observed when precommits added",
-            f"added={added} reclaimed/removed={reclaimed}",
-            "pass" if (added == 0 or reclaimed > 0) else "inconclusive",
-            "" if (added == 0 or reclaimed > 0) else
-            "precommits added but none reclaimed/removed in-window — kill may have missed publish "
-            "windows; the bounded-residual check below is the authoritative safety verdict"))
+        if ca_counts["rows_total"] == 0:
+            result.add(Verdict.inconclusive(
+                "abandoned precommits reclaimed",
+                "precommit_reclaim/removed observed when precommits added",
+                "system.cas_log gave no rows on any node; the counts are not read"))
+        else:
+            result.add(Verdict(
+                "abandoned precommits reclaimed",
+                "precommit_reclaim/removed observed when precommits added",
+                f"added={added} reclaimed/removed={reclaimed}",
+                "pass" if (added == 0 or reclaimed > 0) else "inconclusive",
+                "" if (added == 0 or reclaimed > 0) else
+                "precommits added but none reclaimed/removed in-window — kill may have missed "
+                "publish windows; the bounded-residual check below is the authoritative safety "
+                "verdict"))
 
         # GC lease/fence safety: a stolen lease (steal) is allowed; what must NOT happen is a stale
         # leader's delete after losing the fence — that surfaces as a fsck dangling ref, asserted by
@@ -391,8 +405,7 @@ class S13(Scenario):
         result.add(Verdict(
             "GC lease churn recorded",
             "gc_lease_acquire/steal/recheck visible under leader kills",
-            f"acquire={gc_events.get('gc_lease_acquire',0)} steal={gc_events.get('gc_lease_steal',0)} "
-            f"recheck={gc_events.get('gc_recheck_verdict',0)} blob_delete={gc_events.get('blob_delete',0)}",
+            " ".join(f"{e}={v}" for e, v in gc_events.items()),
             "pass"))
 
         # --- replica-agreement oracle (only where data is queryable) ---------------------------
@@ -628,9 +641,9 @@ class S14(Scenario):
                                             "no first-query samples collected (tables not queryable)"))
 
         # Startup CA counters: CASRootList / CASRootGet should dominate, scaling with metadata.
-        delta = counters().get("_total", {})
-        startup_counters = {k: delta.get(k, 0) for k in (
-            "CASRootList", "CASRootGet", "CASRootHead", "CASBlobList", "CASBlobHead", "CASBlobGet")}
+        delta = counters(restarted=healthy).get("_total", {})
+        startup_counters = _common.counter_values(cl, delta, (
+            "CASRootList", "CASRootGet", "CASRootHead", "CASBlobList", "CASBlobHead", "CASBlobGet"))
         result.observations["startup_ca_counters"] = startup_counters
         result.add(Verdict("startup root metadata reads recorded",
                            "CASRootList/CASRootGet scale with table metadata, not blob count",
@@ -639,12 +652,17 @@ class S14(Scenario):
                            f"BlobList={startup_counters['CASBlobList']}",
                            "pass"))
         # A startup that LISTs all blobs would defeat the design; flag it (informational verdict).
-        result.add(Verdict.check(
-            "startup does not list all blobs", "CASBlobList stays bounded (not O(blobs))",
-            startup_counters["CASBlobList"],
-            startup_counters["CASBlobList"] <= max(16, len(measured_tables)),
-            "" if startup_counters["CASBlobList"] <= max(16, len(measured_tables)) else
-            "startup issued many CASBlobList ops — investigate whether attach scans the blob prefix"))
+        bounded, listed = _common.counter_at_most(
+            startup_counters, "CASBlobList", max(16, len(measured_tables)))
+        if bounded is None:
+            result.add(Verdict.inconclusive(
+                "startup does not list all blobs", "CASBlobList stays bounded (not O(blobs))", listed))
+        else:
+            result.add(Verdict.check(
+                "startup does not list all blobs", "CASBlobList stays bounded (not O(blobs))",
+                listed, bounded,
+                "" if bounded else
+                "startup issued many CASBlobList ops — investigate whether attach scans the blob prefix"))
 
         # MemoryResident after restart vs before (must not scale with total blob count).
         post_mem = observe.cluster_memory(cl)

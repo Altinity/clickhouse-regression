@@ -45,7 +45,9 @@ verdict rather than "the query must throw": the walk is catalog-keyed by opaque 
 body is not on the new life's path at any sequence.
 """
 
+from soak import compat
 from soak.cluster import QueryError
+from soak.shape import server_shape
 
 from ..framework import cluster_boot, observe, sql
 from ..framework.base import Scenario, register
@@ -209,15 +211,14 @@ class S43(Scenario):
             try:
                 node.command(f"SYSTEM CAS FORGET '{_DISK}'")
                 forgotten[repr(node)] = node.scalar(
-                    f"SELECT lifecycle || '(' || lifecycle_reason || ')' "
-                    f"FROM system.cas_mounts WHERE disk = '{_DISK}'") or "(no row)"
+                    compat.DISK_LIFECYCLE_QUERY[server_shape(node)].format(disk=_DISK)) or "(no row)"
             except QueryError as e:
                 forgotten[repr(node)] = f"ERROR: {str(e)[:160]}"
         result.observations["forget"] = forgotten
         all_vanished = all("vanished" in v for v in forgotten.values())
         result.add(Verdict.check(
             "both mounts FORGOT the pool before its prefix was reused",
-            "system.cas_mounts reports vanished(...) on every node",
+            "system.cas_mounts (system.cas_disks on new servers) reports vanished(...) on every node",
             forgotten, all_vanished,
             "" if all_vanished else "a mount still holds the pool, so emptying the prefix would be "
                                     "pulling bytes out from under it rather than recreating a pool"))

@@ -28,7 +28,8 @@ from cas.soak_tests.steps.http import (
     retry_on_aborted,
     retry_on_transport,
 )
-from cas.soak_tests.steps.observe import gc_log_all
+from cas.soak_tests.steps.observe import cluster_shape, gc_log_all, server_shape
+from cas.tests.steps import compat
 
 CLUSTER = "replicated_cluster"
 # The server config sets these to 0 as well. The query settings cover a drop
@@ -256,8 +257,88 @@ def blob_body_puts(delta):
     return int(delta.get("CASBlobPut", 0) or 0)
 
 
+def counter_values_sum(cluster, deltas, name):
+    """``counter_values`` of ``name`` summed over the windows ``deltas``: an int when
+    every window was read, else the first "not read" text with the summed lower bound."""
+    parts = [counter_values(cluster, delta, (name,)) for delta in deltas]
+    read = [part[name] for part in parts if isinstance(part[name], int)]
+    if len(read) == len(parts):
+        return {name: sum(read)}
+    missing = next(part[name] for part in parts if not isinstance(part[name], int))
+    return {name: missing, compat.at_least_key(name): sum(compat.floor_of(part, name) for part in parts)}
+
+
+REUSE_TERMS = ("CASBlobBodyPutAvoided", "CASBlobPutDeduplicated")
+
+
+def blob_reuse(cluster, delta, terms=REUSE_TERMS):
+    """``(reused, values)``: whether a write reused stored blob bodies, by ``terms``.
+
+    ``reused`` is True when a term grew on the nodes that answered, False when every term,
+    or its upper bound (``compat.UPPER_BOUNDS``), was read as 0, and None otherwise.
+    """
+    values = counter_values(cluster, delta, terms)
+    if any(compat.lower_bound(delta, term) > 0 for term in terms):
+        return True, values
+    counted = [
+        values[term] if isinstance(values[term], int) else values.get(compat.UPPER_BOUNDS.get(term))
+        for term in terms
+    ]
+    return (False if all(v == 0 for v in counted) else None), values
+
+
+def idle_round(values):
+    """True when ``CASGCDelete`` and ``CASRootGet`` in ``values`` are zero. New
+    servers do not count ``CASGCDelete``; there its upper bound must be zero."""
+    deletes = values["CASGCDelete"]
+    if not isinstance(deletes, int):
+        deletes = values.get(compat.GC_DELETES_AT_MOST)
+    return deletes == 0 and values["CASRootGet"] == 0
+
+
+def decided(name, expected, observed, ok, note=""):
+    """``Verdict.check`` of ``ok``, or ``Verdict.inconclusive`` when ``ok`` is None
+    (a counter that was not read could decide it)."""
+    if ok is None:
+        return Verdict.inconclusive(name, expected, f"{observed}")
+    return Verdict.check(name, expected, observed, ok, note)
+
+
+def counter_at_most(values, name, limit):
+    """``(ok, shown)`` for "``name`` in ``counter_values`` output stays at most ``limit``".
+
+    ``ok`` is None when a counter that was not read could decide it; ``shown`` names
+    the lower bound then.
+    """
+    value = values[name]
+    floor = compat.floor_of(values, name)
+    shown = value if isinstance(value, int) else f"at least {floor} ({value})"
+    return compat.within_limit(value, floor, limit), shown
+
+
+def counter_at_least(values, name, minimum):
+    """``(ok, shown)`` for "``name`` in ``counter_values`` output reaches ``minimum``",
+    as ``counter_at_most``."""
+    value = values[name]
+    floor = compat.floor_of(values, name)
+    shown = value if isinstance(value, int) else f"at least {floor} ({value})"
+    return compat.reaches(value, floor, minimum), shown
+
+
+def root_gets_grew(first, last, grew):
+    """Whether ``CASRootGet`` grew from GC batch ``first`` to ``last`` by ``grew(a, b)``;
+    None when a batch with a node down cannot tell (``compat.grew_from``)."""
+    return compat.grew_from(
+        first.get("CASRootGet"),
+        last.get("CASRootGet"),
+        compat.floor_of(last, "CASRootGet"),
+        grew,
+        first_floor=compat.floor_of(first, "CASRootGet"),
+    )
+
+
 def measure_idle_gc_batch(cluster, after_iter, log_fn=print):
-    """Drive GC until an idle round (CASGCDelete==0 and CASRootGet==0); return fanout counters."""
+    """Drive GC until an idle round (``idle_round``); return fanout counters."""
     last = {}
     for attempt in range(20):
         before = cluster_events_snapshot(cluster)
@@ -270,13 +351,12 @@ def measure_idle_gc_batch(cluster, after_iter, log_fn=print):
             "after_iter": after_iter,
             "gc_wall_s": round(wall, 3),
             "drain_rounds": attempt + 1,
-            "CASRootList": int(delta.get("CASRootList", 0)),
-            "CASRootGet": int(delta.get("CASRootGet", 0)),
-            "CASGCGet": int(delta.get("CASGCGet", 0)),
-            "CASGCDelete": int(delta.get("CASGCDelete", 0)),
+            **counter_values(
+                cluster, delta, ("CASRootList", "CASRootGet", "CASGCGet", "CASGCDelete")
+            ),
             "root_dirs": count_root_dirs(),
         }
-        if last["CASGCDelete"] == 0 and last["CASRootGet"] == 0:
+        if idle_round(last):
             break
     return last
 
@@ -439,10 +519,28 @@ def assert_replicas_agree(
 
 
 def events_snapshot(node) -> dict:
+    """Counters of ``node`` by name. On new servers the old CAS names are added from
+    their successors, so a delta of two snapshots reads them by the old name.
+
+    A node that does not answer, the shape probe included, gives
+    ``compat.UnmeasuredCounters``, which raises when a counter is read. A shape the
+    suite does not know still raises ``AssertionError``. When only the request
+    cells of a new server are not read, the other counters still are
+    (``compat.request_cells_unread``).
+    """
     try:
+        shape = server_shape(node)
         txt = node.query(EVENTS_SQL)
-    except Exception:
-        return {}
+    except AssertionError:
+        raise
+    except Exception as e:
+        return compat.UnmeasuredCounters(f"{node.container}: {e}")
+    cells, cells_error = "", ""
+    if shape == compat.NEW:
+        try:
+            cells = node.query(compat.REQUEST_CELLS_QUERY)
+        except Exception as e:
+            cells_error = f"{node.container}: {e}"
     out = {}
     for line in txt.splitlines():
         if "\t" in line:
@@ -451,7 +549,68 @@ def events_snapshot(node) -> dict:
                 out[k] = int(v)
             except ValueError:
                 pass
+    out.update(compat.suite_event_values(shape, out, compat.parse_request_cells(cells)))
+    return compat.request_cells_unread(cells_error, out) if cells_error else out
+
+
+def removed_event_reason(cluster, name):
+    """Why the servers of ``cluster`` have no counter for ``name``; empty when they have one."""
+    return compat.absence_reason(cluster_shape(cluster), compat.EVENT, name)
+
+
+def per_query_value(cluster, profile_events, name):
+    """``name`` in a query's ``ProfileEvents``, or "not counted per query: ..." when the
+    servers do not count it per query."""
+    reason = per_query_absence_reason(cluster, (name,))
+    return f"not counted per query: {reason}" if reason else profile_events.get(name, 0)
+
+
+def per_query_absence_reason(cluster, names):
+    """Why the query ``ProfileEvents`` of ``cluster`` lack some of ``names``; empty when they have all.
+
+    New servers count backend requests only in the server-wide ``cas_requests_total``.
+    """
+    shape = cluster_shape(cluster)
+    missing = [n for n in names if not isinstance(compat.lookup(shape, compat.EVENT, n), str)]
+    if not missing:
+        return ""
+    return (
+        f"{', '.join(missing)} not counted per query on {shape} servers: "
+        "cas_requests_total is server-wide"
+    )
+
+
+def counter_values(cluster, delta, names):
+    """``{name: delta value}`` for observations; a counter the servers do not have
+    maps to a "not counted" text, and every counter of a window with a node that
+    did not answer to a "not read" text, instead of a zero; there
+    ``compat.at_least_key`` keeps what the other nodes measured (read it with
+    ``compat.floor_of``)."""
+    out = {}
+    for name in names:
+        value = compat.read_value(delta, name)
+        if value is None:
+            out[name] = str(delta)
+            out[compat.at_least_key(name)] = compat.lower_bound(delta, name)
+            continue
+        reason = removed_event_reason(cluster, name)
+        out[name] = f"not counted: {reason}" if reason else value
+        bound = compat.read_value(delta, compat.UPPER_BOUNDS[name]) if reason and name in compat.UPPER_BOUNDS else None
+        if bound is not None:
+            out[compat.UPPER_BOUNDS[name]] = bound
     return out
+
+
+def skip_if_removed(result, cluster, name, check_name):
+    """Record ``check_name`` as skipped when the servers have no counter for ``name``.
+
+    A delta reads such a counter as zero, so a check of it would pass vacuously.
+    Returns True when the check is skipped.
+    """
+    reason = removed_event_reason(cluster, name)
+    if reason:
+        result.add(Verdict.skipped(check_name, reason))
+    return bool(reason)
 
 
 def cluster_events_snapshot(cluster) -> dict:
@@ -459,11 +618,13 @@ def cluster_events_snapshot(cluster) -> dict:
 
 
 def counters_window(cluster):
+    """Snapshot now; the returned ``finish(restarted=False)`` gives the per-node delta
+    (``compat.cluster_counters_delta``)."""
     before = cluster_events_snapshot(cluster)
 
-    def finish():
+    def finish(restarted=False):
         after = cluster_events_snapshot(cluster)
-        return cluster_events_delta(before, after)
+        return cluster_events_delta(before, after, restarted=restarted)
 
     return finish
 

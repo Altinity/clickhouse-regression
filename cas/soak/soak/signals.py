@@ -32,7 +32,9 @@ startup, so a typo or a stale name kills the run at second zero instead of produ
 
 import json
 
+from soak import compat
 from soak.cluster import QueryError, is_node_down
+from soak.shape import cluster_shape, server_shape
 
 # ---------------------------------------------------------------------------
 # The watched counters
@@ -231,20 +233,48 @@ def parse_signal_events(text: str, events=CAS_SIGNAL_EVENTS) -> dict:
     return {e: got[e] for e in requested}
 
 
+def watched_events(shape: str, events=CAS_SIGNAL_EVENTS) -> tuple:
+    """Split `events` (old names) for a server of `shape` (`compat.OLD` / `compat.NEW`).
+
+    Returns `({event: server name}, {event: reason})`: the counters the server has, under the name it
+    uses, and the counters it has no successor for, with the reason. Those are not read at all, so
+    they never show as a zero."""
+    present, missing = {}, {}
+    for e in events:
+        found = compat.lookup(shape, compat.EVENT, e)
+        if isinstance(found, str):
+            present[e] = found
+        else:
+            missing[e] = compat.absence_reason(shape, compat.EVENT, e)
+    return present, missing
+
+
+def unavailable_signals(cluster, events=CAS_SIGNAL_EVENTS) -> dict:
+    """`{event: reason}` for the watched counters the servers of `cluster` do not have."""
+    return watched_events(cluster_shape(cluster), events)[1]
+
+
+def _read_present_events(node, events, timeout):
+    present, _ = watched_events(server_shape(node), events)
+    txt = node.query(signal_events_sql(present.values()), timeout=timeout)
+    got = parse_signal_events(txt, present.values())
+    return {e: got[name] for e, name in present.items()}
+
+
 def read_signal_events(node, events=CAS_SIGNAL_EVENTS, *, timeout: float = 30.0):
     """Read the watched counters from one node.
 
     Returns `{event: value}`, or `None` when the node is legitimately unreadable (down/paused/
     restarting under chaos) — a visible gap, never a faked zero. Raises `SignalsUnsupported` when the
     binary does not know a counter, and re-raises any other query failure: `system.events` is a
-    built-in table, so anything else is a harness bug."""
+    built-in table, so anything else is a harness bug. Keys are the old names; a counter the server
+    has no successor for (`watched_events`) is left out."""
     try:
-        txt = node.query(signal_events_sql(events), timeout=timeout)
+        return _read_present_events(node, events, timeout)
     except Exception as e:
         if not is_benign_probe_gap(e):
             raise
         return None
-    return parse_signal_events(txt, events)
 
 
 def preflight_signals(cluster, events=CAS_SIGNAL_EVENTS, *, timeout: float = 30.0) -> dict:
@@ -260,12 +290,14 @@ def preflight_signals(cluster, events=CAS_SIGNAL_EVENTS, *, timeout: float = 30.
     baseline = {}
     for node in cluster.nodes():
         try:
-            txt = node.query(signal_events_sql(events), timeout=timeout)
+            values = _read_present_events(node, events, timeout)
+        except SignalsUnsupported:
+            raise
         except Exception as e:
             raise SignalsUnsupported(
                 f"preflight: cannot read the CAS signal counters on {node!r}: {type(e).__name__}: {e}. "
                 "The soak refuses to start blind.") from e
-        baseline[repr(node)] = parse_signal_events(txt, events)
+        baseline[repr(node)] = values
     return baseline
 
 
@@ -299,7 +331,7 @@ _DETECTOR_COLUMNS = ("logs_accounted", "logs_applied", "transactions_unapplied",
                      "ref_folding_aborted")
 
 
-def phase_summary_sql(since_ts: int) -> str:
+def phase_summary_sql(since_ts: int, shape: str = compat.OLD) -> str:
     """Per-phase aggregate over the GC log rows written since `since_ts` (unix seconds).
 
     One row per phase, ordered slowest-first, carrying: how many distinct round attempts touched the
@@ -308,18 +340,26 @@ def phase_summary_sql(since_ts: int) -> str:
     exact scalars, and the whole summed `phase_metrics` / `ProfileEvents` maps for the load study.
 
     JSONEachRow rather than TabSeparated because two columns are maps whose values would otherwise
-    have to survive TSV escaping."""
+    have to survive TSV escaping.
+
+    On a new server (`shape`) the columns and detector keys are read under their new names and
+    aliased to the old ones; a detector the server has no key for is not selected."""
     since = int(since_ts)
     detectors = ", ".join(
-        f"sum(phase_metrics['{c}']) AS {c}" for c in _DETECTOR_COLUMNS)
+        f"sum(phase_metrics['{key}']) AS {c}"
+        for (phase, c) in DETECTOR_METRICS
+        if (key := compat.gc_phase_metric_key(shape, phase, c)) is not None)
+    round_id = "round_id" if shape == compat.OLD else compat.GC_LOG_PHASE_COLUMNS["round_id"]
+    duration = ("phase_duration_microseconds" if shape == compat.OLD
+                else compat.GC_LOG_PHASE_COLUMNS["phase_duration_microseconds"])
     return (
-        "SELECT phase, uniqExact(round_id) AS rounds, count() AS calls, "
-        "sum(phase_duration_microseconds) AS total_us, max(phase_duration_microseconds) AS max_us, "
+        f"SELECT phase, uniqExact({round_id}) AS rounds, count() AS calls, "
+        f"sum({duration}) AS total_us, max({duration}) AS max_us, "
         f"{detectors}, "
         "sumMap(CAST(phase_metrics, 'Map(String, UInt64)')) AS metrics, "
         "sumMap(CAST(`ProfileEvents`, 'Map(String, UInt64)')) AS events "
         f"FROM {GC_LOG} "
-        f"WHERE event_type = 'Phase' AND event_time >= toDateTime({since}) "
+        f"WHERE event_type = '{compat.GC_LOG_PHASE_FINISH[shape]}' AND event_time >= toDateTime({since}) "
         "GROUP BY phase ORDER BY total_us DESC "
         "FORMAT JSONEachRow")
 
@@ -334,18 +374,23 @@ def _as_int_map(v) -> dict:
     return {str(k): _as_int(x) for k, x in (v or {}).items()}
 
 
-def parse_phase_summary(text: str) -> list:
+def parse_phase_summary(text: str, shape: str = compat.OLD) -> list:
     """Parse the JSONEachRow answer to `phase_summary_sql` into normalized dicts.
 
     A row that cannot be parsed is a mismatch between the query we wrote and the answer we got —
-    raise; do not drop it. Rows come back slowest-first and that order is preserved."""
+    raise; do not drop it. Rows come back slowest-first and that order is preserved.
+
+    Phases carry their old names (`compat.GC_PHASES`); a detector column the `shape` has no key for
+    is None. `metrics` keeps the server's own keys."""
+    selected = {c for (phase, c) in DETECTOR_METRICS
+                if compat.gc_phase_metric_key(shape, phase, c) is not None}
     rows = []
     for line in (text or "").splitlines():
         if not line.strip():
             continue
         r = json.loads(line)
         row = {
-            "phase": r["phase"],
+            "phase": compat.old_gc_phase(r["phase"]) if shape == compat.NEW else r["phase"],
             "rounds": _as_int(r["rounds"]),
             "calls": _as_int(r["calls"]),
             "total_us": _as_int(r["total_us"]),
@@ -354,12 +399,12 @@ def parse_phase_summary(text: str) -> list:
             "events": _as_int_map(r.get("events")),
         }
         for c in _DETECTOR_COLUMNS:
-            row[c] = _as_int(r[c])
+            row[c] = _as_int(r[c]) if c in selected else None
         rows.append(row)
     return rows
 
 
-def summarize_phases(rows, *, top_n: int = 5) -> dict:
+def summarize_phases(rows, *, top_n: int = 5, shape: str = compat.OLD) -> dict:
     """Shape the per-phase rows into the per-checkpoint summary that gets logged and stored.
 
     * `rounds` — the largest per-phase distinct-`round_id` count, i.e. how many round attempts the
@@ -377,13 +422,19 @@ def summarize_phases(rows, *, top_n: int = 5) -> dict:
       site) is the whole reason the pair is emitted.
 
     Raises `SignalsUnsupported` when a phase that RAN did not carry one of its own detector metrics —
-    see the presence check below.
+    see the presence check below. A detector that `shape` has no key for is not read; it is listed in
+    `detector_unavailable` with the reason.
 
     Pure function: `rows` is whatever `parse_phase_summary` produced."""
     by_phase = {r["phase"]: r for r in rows}
     slowest = sorted(rows, key=lambda r: r["total_us"], reverse=True)[:top_n]
     detector = {}
+    unavailable = {}
     for phase, metric in DETECTOR_METRICS:
+        key = compat.gc_phase_metric_key(shape, phase, metric)
+        if key is None:
+            unavailable[f"{phase}.{metric}"] = compat.GC_PHASE_METRIC_REASONS[(phase, metric)]
+            continue
         r = by_phase.get(phase)
         if r is None:
             continue
@@ -396,16 +447,16 @@ def summarize_phases(rows, *, top_n: int = 5) -> dict:
         # only keys some row actually had, so it is the presence oracle the scalar column cannot be:
         # a phase that RAN emits its own detector metrics unconditionally, so an absent key means the
         # name moved, not that the value was zero.
-        if metric not in r["metrics"]:
+        if key not in r["metrics"]:
             raise SignalsUnsupported(
                 f"the GC phase {phase!r} ran ({r['calls']} rows) but its `phase_metrics` map carries "
-                f"no {metric!r} key. The metric was renamed or removed in the server; the detector "
+                f"no {key!r} key. The metric was renamed or removed in the server; the detector "
                 f"column would read a permanent silent zero. Known keys on this phase: "
                 f"{sorted(r['metrics'])}")
         detector[f"{phase}.{metric}"] = r[metric]
     intake = by_phase.get("fold_ref_intake")
     mismatch = None
-    if intake is not None:
+    if intake is not None and None not in (intake["logs_accounted"], intake["logs_applied"]):
         mismatch = intake["logs_accounted"] - intake["logs_applied"]
     return {
         "phases": len(rows),
@@ -417,6 +468,7 @@ def summarize_phases(rows, *, top_n: int = 5) -> dict:
             for r in slowest
         ],
         "detector": detector,
+        "detector_unavailable": unavailable,
         "intake_mismatch": mismatch,
     }
 
@@ -430,9 +482,11 @@ def format_phase_summary(summary: dict) -> str:
     det = " ".join(f"{k}={v}" for k, v in sorted(summary["detector"].items())) or "(no fold phase ran)"
     mm = summary["intake_mismatch"]
     mm_s = "n/a" if mm is None else str(mm)
+    unavailable = summary.get("detector_unavailable")
+    tail = f" | not on this server: {', '.join(sorted(unavailable))}" if unavailable else ""
     return (f"GC PHASES rounds={summary['rounds']} phases={summary['phases']} "
             f"total={summary['total_us'] / 1000.0:.1f}ms | slowest: {slow} | detector: {det} "
-            f"| logs_accounted-logs_applied={mm_s}")
+            f"| logs_accounted-logs_applied={mm_s}{tail}")
 
 
 def read_phase_summary(node, since_ts: int, *, timeout: float = 120.0, flush: bool = True):
@@ -448,14 +502,15 @@ def read_phase_summary(node, since_ts: int, *, timeout: float = 120.0, flush: bo
     `flush` issues `SYSTEM FLUSH LOGS` first: the GC log is buffered, and a checkpoint that reads it
     without flushing systematically misses the rounds closest to the moment of interest."""
     try:
+        shape = server_shape(node)
         if flush:
             node.command("SYSTEM FLUSH LOGS", timeout=timeout)
-        txt = node.query(phase_summary_sql(since_ts), timeout=timeout)
+        txt = node.query(phase_summary_sql(since_ts, shape), timeout=timeout)
     except Exception as e:
         if not is_benign_probe_gap(e, allow_missing_table=True):
             raise
         return None
-    return parse_phase_summary(txt)
+    return parse_phase_summary(txt, shape)
 
 
 # ---------------------------------------------------------------------------
@@ -470,8 +525,10 @@ class SignalTracker:
     Pure state machine (no I/O): `observe` takes what a reader returned, including `None` for a
     legitimate gap."""
 
-    def __init__(self, events=CAS_SIGNAL_EVENTS):
+    def __init__(self, events=CAS_SIGNAL_EVENTS, *, unavailable=None):
         self.events = tuple(events)
+        # {event: reason} for counters the servers do not have (`unavailable_signals`).
+        self.unavailable = dict(unavailable or {})
         self.reads = 0
         self.gaps = 0
         self.latest = {}                             # node -> {event: value}
@@ -498,7 +555,7 @@ class SignalTracker:
         parts = []
         for node_name in sorted(self.latest):
             vals = self.latest[node_name]
-            body = " ".join(f"{e}={vals.get(e)}" for e in self.events)
+            body = " ".join(f"{e}={vals.get(e, 'not-read')}" for e in self.events)
             parts.append(f"{node_name}: {body}")
         return " | ".join(parts) if parts else "(no reading yet)"
 
@@ -512,6 +569,9 @@ class SignalTracker:
             lines.append("CAS SIGNALS: WARNING — not a single successful read. This run is BLIND to "
                          "every counter below; treat a green result as unproven.")
         for e in self.events:
+            if e in self.unavailable:
+                lines.append(f"CAS SIGNALS:   {e} not read: {self.unavailable[e]}")
+                continue
             gated = "reported-not-gated" if e in UNCHARACTERISED_SIGNALS else "gated"
             lines.append(f"CAS SIGNALS:   {e} peak={self.peak[e]} "
                          f"nonzero_in={self.nonzero_reads[e]}/{self.reads} reads ({gated})")
@@ -567,10 +627,12 @@ class LatePutFencing:
     Same shape as `SignalTracker` on purpose (`observe` per node per read, `report_lines` at the end),
     and just as pure — the caller does the I/O and decides what a violation costs."""
 
-    def __init__(self, baseline=None):
+    def __init__(self, baseline=None, *, unavailable=None):
         # {node_repr: {event: value}} from `preflight_signals`, so an inherited nonzero counter on a
         # reused container is not charged to this run.
         self.baseline = dict(baseline or {})
+        # {event: reason} for counters the servers do not have (`unavailable_signals`).
+        self.unavailable = dict(unavailable or {})
         self.reads = 0
         self.gaps = 0
         self.evidence_peak = {e: 0 for e in LATE_PUT_EVIDENCE_EVENTS}
@@ -601,6 +663,9 @@ class LatePutFencing:
             self.violations.append((node_name, label, v))
         return found
 
+    def _peak(self, event, peaks) -> str:
+        return f"{event}=not-read" if event in self.unavailable else f"{event}={peaks[event]}"
+
     @property
     def exercised(self) -> bool:
         """True when the run actually reached the fencing path — at least one epoch seal was minted."""
@@ -610,9 +675,12 @@ class LatePutFencing:
         lines = [f"LATE-PUT FENCING: {self.reads} readings, {self.gaps} probe gaps; "
                  f"{len(self.violations)} violation readings"]
         lines.append("LATE-PUT FENCING:   evidence (deltas over the run, never a failure): "
-                     + " ".join(f"{e}={self.evidence_peak[e]}" for e in LATE_PUT_EVIDENCE_EVENTS))
+                     + " ".join(self._peak(e, self.evidence_peak) for e in LATE_PUT_EVIDENCE_EVENTS))
         lines.append("LATE-PUT FENCING:   violations (gated, must all be 0): "
-                     + " ".join(f"{e}={self.violation_peak[e]}" for e in LATE_PUT_VIOLATION_EVENTS))
+                     + " ".join(self._peak(e, self.violation_peak) for e in LATE_PUT_VIOLATION_EVENTS))
+        for e in sorted(self.unavailable):
+            if e in LATE_PUT_EVIDENCE_EVENTS + LATE_PUT_VIOLATION_EVENTS:
+                lines.append(f"LATE-PUT FENCING:   {e} not read: {self.unavailable[e]}")
         if not self.exercised:
             lines.append("LATE-PUT FENCING: WARNING — no epoch seal was minted in this run "
                          "(CASRefRecoveryEpochSealed stayed 0), so the fencing path was never reached. "

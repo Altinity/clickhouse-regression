@@ -139,8 +139,8 @@ class S28(Scenario):
             "" if not errors else f"some concurrent inserts failed: {errors[:4]}"))
 
         delta = counters().get("_total", {})
-        result.observations["insert_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASBlobPut", "CASBlobPutDeduplicated", "DiskS3CreateMultipartUpload", "DiskS3UploadPart")}
+        result.observations["insert_counters"] = _common.counter_values(cl, delta, (
+            "CASBlobPut", "CASBlobPutDeduplicated", "DiskS3CreateMultipartUpload", "DiskS3UploadPart"))
 
         # --- scratch high-water vs sum of concurrently-staged payloads ----------------------
         scratch_peaks = smp.peak_scratch_bytes()
@@ -274,8 +274,8 @@ class S29(Scenario):
         result.timings["insert_s"] = round(time.monotonic() - t0, 1)
 
         delta = counters().get("_total", {})
-        result.observations["insert_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASBlobPut", "DiskS3PutObject", "DiskS3CreateMultipartUpload")}
+        result.observations["insert_counters"] = _common.counter_values(cl, delta, (
+            "CASBlobPut", "DiskS3PutObject", "DiskS3CreateMultipartUpload"))
 
         # Best-effort: measure the on-disk skip-index file size from the RustFS pool (the secondary
         # index part file). We cannot map an exact suffix here, so record the total non-blob pool growth
@@ -380,8 +380,8 @@ class S30(Scenario):
         result.observations["per_batch"] = per_batch
 
         delta = counters().get("_total", {})
-        result.observations["churn_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASRootList", "CASRootGet", "CASGCGet", "CASGCList", "CASBlobDelete", "CASGCDelete")}
+        result.observations["churn_counters"] = _common.counter_values(cl, delta, (
+            "CASRootList", "CASRootGet", "CASGCGet", "CASGCList", "CASBlobDelete", "CASGCDelete"))
 
         # --- characterize monotone fanout: per-round cost vs number of EVER-created namespaces ------
         # `root_dirs` (count of roots/<ns> dirs) and CASRootList/CASRootGet per batch are the
@@ -393,10 +393,8 @@ class S30(Scenario):
             grew_dirs = (isinstance(first.get("root_dirs"), int)
                          and isinstance(last.get("root_dirs"), int)
                          and last["root_dirs"] > first["root_dirs"])
-            grew_get = (isinstance(first.get("CASRootGet"), int)
-                        and isinstance(last.get("CASRootGet"), int)
-                        and last["CASRootGet"] > first["CASRootGet"])
-            monotone = grew_dirs or grew_get
+            grew_get = _common.root_gets_grew(first, last, lambda a, b: b > a)
+            monotone = True if grew_dirs else grew_get
             result.observations["fanout_first_vs_last"] = {"first": first, "last": last}
             # POST-D1 (registry removed + dropNamespace tombstones the shard + GC reclaims it): per-round
             # GC cost must track LIVE tables, not EVER-created ones. This verdict flipped when D1
@@ -405,20 +403,27 @@ class S30(Scenario):
             # BOTH halves of D1 are asserted: `dropNamespace` tombstones the shard (so `root_dirs` stays
             # bounded) AND GC reclaims the tombstone (so `CASRootGet` stops growing with ever-created
             # namespaces). Either one growing means per-round GC cost tracks ever-created tables again.
-            result.add(Verdict.check(
-                "GC fanout bounded across ever-created namespaces (D1 registry removal)",
-                "neither root_dirs nor CASRootGet grows with ever-created (dropped) tables",
-                f"root_dirs {first.get('root_dirs')} -> {last.get('root_dirs')}; "
-                f"CASRootGet {first.get('CASRootGet')} -> {last.get('CASRootGet')}",
-                not monotone,
-                "" if not monotone else
-                "REGRESSION vs D1: per-round GC fanout grew across create/drop iterations even though "
-                "no table stayed live — `dropNamespace` must tombstone the shard and GC must reclaim it"))
-            if monotone:
-                result.note_anomaly(
-                    "S30 REGRESSION vs D1: GC per-round fanout (roots/<ns> dir count and/or CASRootGet) "
-                    "grew across create/drop iterations though no table stayed live — the D1 registry-"
-                    "removal / dropped-shard-reclaim guarantee is violated.")
+            observed = (f"root_dirs {first.get('root_dirs')} -> {last.get('root_dirs')}; "
+                        f"CASRootGet {first.get('CASRootGet')} -> {last.get('CASRootGet')}")
+            if monotone is None:
+                result.add(Verdict.inconclusive(
+                    "GC fanout bounded across ever-created namespaces (D1 registry removal)",
+                    "neither root_dirs nor CASRootGet grows with ever-created (dropped) tables",
+                    observed))
+            else:
+                result.add(Verdict.check(
+                    "GC fanout bounded across ever-created namespaces (D1 registry removal)",
+                    "neither root_dirs nor CASRootGet grows with ever-created (dropped) tables",
+                    observed,
+                    not monotone,
+                    "" if not monotone else
+                    "REGRESSION vs D1: per-round GC fanout grew across create/drop iterations even though "
+                    "no table stayed live — `dropNamespace` must tombstone the shard and GC must reclaim it"))
+                if monotone:
+                    result.note_anomaly(
+                        "S30 REGRESSION vs D1: GC per-round fanout (roots/<ns> dir count and/or CASRootGet) "
+                        "grew across create/drop iterations though no table stayed live — the D1 registry-"
+                        "removal / dropped-shard-reclaim guarantee is violated.")
         else:
             result.add(Verdict.inconclusive(
                 "GC fanout bounded across ever-created namespaces (D1 registry removal)",
@@ -452,13 +457,11 @@ class S30(Scenario):
             last = {
                 "after_iter": after_iter, "gc_wall_s": round(wall, 3),
                 "drain_rounds": attempt + 1,
-                "CASRootList": int(delta.get("CASRootList", 0)),
-                "CASRootGet": int(delta.get("CASRootGet", 0)),
-                "CASGCGet": int(delta.get("CASGCGet", 0)),
-                "CASGCDelete": int(delta.get("CASGCDelete", 0)),
+                **_common.counter_values(
+                    cl, delta, ("CASRootList", "CASRootGet", "CASGCGet", "CASGCDelete")),
                 "root_dirs": S30._count_root_dirs(),
             }
-            if last["CASGCDelete"] == 0 and last["CASRootGet"] == 0:
+            if _common.idle_round(last):
                 break
         return last
 
@@ -556,8 +559,14 @@ class S31(Scenario):
         # gc_shards>1 it can be BLIND to deletable candidates routed to shard >= 1.
         try:
             dry = lifecycle.dryrun()
-            dry_count = int(dry.get("count", 0))
-            dry_keys = {e.get("key") for e in dry.get("entries", []) if e.get("key")}
+            # A refused shard ends the dry-run after the rows it printed; S31 compares those.
+            dry_count = dry.get("count")
+            if dry_count is None:
+                dry_count = dry.get("printed_count")
+            if dry_count is None:
+                raise RuntimeError(dry.get("unavailable"))
+            dry_count = int(dry_count)
+            dry_keys = {e.get("key") for e in dry["entries"] if e.get("key")}
             result.observations["dryrun_preview_count"] = dry_count
             result.observations["dryrun_preview_sample"] = sorted(dry_keys)[:32]
         except Exception as e:

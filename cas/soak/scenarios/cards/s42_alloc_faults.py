@@ -61,7 +61,9 @@ records it and says so — it does not fail on it.
 import threading
 import time
 
+from soak import compat
 from soak.chaos import Fault, FaultAction, FaultTarget, apply_fault
+from soak.shape import server_shape
 from ..framework import cluster_boot, gc as gc_mod, lifecycle, observe, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
@@ -88,15 +90,32 @@ _EVENTS_OF_INTEREST = (
 _POISON_LOG_NEEDLE = "NEEDS RECOVERY at"
 
 
+def _fsck_clean_verdict(label: str, rep: dict) -> Verdict:
+    keys = ("dangling", "unaccounted")
+    clean = compat.fsck_zero_check(rep or {}, keys)
+    name = f"fsck {label}: dangling == 0 and unaccounted == 0"
+    shown = compat.fsck_counts_text(rep or {}, keys)
+    if clean is None:
+        return Verdict.inconclusive(
+            name, "0 / 0", f"fsck did not print it (timeout, parse failure, or not measured): {shown}")
+    return Verdict.check(name, "0 / 0", shown, clean)
+
+
 def _events(node) -> dict:
     """Absolute values of `_EVENTS_OF_INTEREST` on one node. `system.events` omits zero-valued rows,
-    so a missing key means zero — never "unknown"."""
-    names = "','".join(_EVENTS_OF_INTEREST)
+    so a missing key means zero — never "unknown". A counter the server has no successor for is left
+    out; `armed_delta` then names it as not counted."""
     try:
+        shape = server_shape(node)
+        server_names = {k: found for k in _EVENTS_OF_INTEREST
+                        if isinstance(found := compat.lookup(shape, compat.EVENT, k), str)}
+        names = "','".join(server_names.values())
         txt = node.query(
             f"SELECT event, value FROM system.events WHERE event IN ('{names}') FORMAT TabSeparated")
-    except Exception:
-        return {}
+    except AssertionError:
+        raise
+    except Exception as e:
+        return compat.UnmeasuredCounters(f"{node.container}: {e}")
     out = {}
     for line in txt.splitlines():
         if "\t" in line:
@@ -105,7 +124,7 @@ def _events(node) -> dict:
                 out[k] = int(v)
             except ValueError:
                 pass
-    return {k: out.get(k, 0) for k in _EVENTS_OF_INTEREST}
+    return {k: out.get(name, 0) for k, name in server_names.items()}
 
 
 def _cluster_events(cluster) -> dict:
@@ -113,7 +132,15 @@ def _cluster_events(cluster) -> dict:
 
 
 def _event_total(snap: dict, name: str) -> int:
-    return sum(int(per.get(name, 0)) for per in snap.values())
+    """Sum of `name` over the nodes that answered: a lower bound when one did not."""
+    return sum(int(per.get(name, 0)) for per in snap.values()
+               if not isinstance(per, compat.UnmeasuredCounters))
+
+
+def _not_read(*snaps) -> list:
+    """The "not read" texts of the nodes in `snaps` that did not answer."""
+    return [str(per) for snap in snaps for per in snap.values()
+            if isinstance(per, compat.UnmeasuredCounters)]
 
 
 def _text_log_count(node, since: str, needle: str) -> int:
@@ -327,8 +354,13 @@ class S42(Scenario):
         hung += [t for t in burst if t.is_alive()]
 
         ev_armed = _cluster_events(cl)
-        armed_delta = {k: _event_total(ev_armed, k) - _event_total(ev_before, k)
-                       for k in _EVENTS_OF_INTEREST}
+        armed = compat.cluster_counters_delta(ev_before, ev_armed)["_total"]
+        armed_delta = {k: compat.lower_bound(armed, k) for k in _EVENTS_OF_INTEREST}
+        armed_not_read = _not_read(ev_before, ev_armed)
+        if armed_not_read:
+            armed_delta["not read"] = "; ".join(armed_not_read)
+        armed_delta.update({k: v for k, v in _common.counter_values(
+            cl, {}, _EVENTS_OF_INTEREST).items() if isinstance(v, str)})
         result.observations["events_delta_armed_window"] = armed_delta
         result.observations["leg_a"] = {
             "acked_blocks": len(acked_blocks), "attempted_blocks": next_block[0],
@@ -447,15 +479,7 @@ class S42(Scenario):
                     "" if int(rep.get("stale_edge") or 0) == 0 else
                     "blobs whose every source edge names a manifest that no longer exists: their "
                     "in-degree can never reach zero, so the incremental GC will never reclaim them"))
-            if "dangling" not in rep or "unaccounted" not in rep:
-                result.add(Verdict.inconclusive(
-                    f"fsck {label}: dangling == 0 and unaccounted == 0", "0 / 0",
-                    "fsck summary unavailable (timeout, parse failure, or missing container)"))
-            else:
-                result.add(Verdict.check(
-                    f"fsck {label}: dangling == 0 and unaccounted == 0", "0 / 0",
-                    f"dangling={rep.get('dangling')} unaccounted={rep.get('unaccounted')}",
-                    int(rep.get("dangling")) == 0 and int(rep.get("unaccounted")) == 0))
+            result.add(_fsck_clean_verdict(label, rep))
 
         # ---- Poison: the targeted signal ----------------------------------------------------------
         ev_post = _cluster_events(cl)
@@ -468,14 +492,22 @@ class S42(Scenario):
         poison_log_lines = _text_log_count(node, since, _POISON_LOG_NEEDLE)
         failpoint_hits, failpoint_why = _post_put_failpoint_hits()
 
-        result.add(Verdict.check(
-            "CASRefNeedsRecovery == 0 (no durable transaction lost from a writer cache)",
-            "0 poison transitions",
-            f"armed_window={poison_armed} post_restart={poison_post} log_lines={poison_log_lines}",
-            poison_total == 0,
-            "" if poison_total == 0 else
-            "an install failed although its ref-log object may already be durable — §A1's "
-            "allocation-free install regions did not hold"))
+        poison_not_read = armed_not_read + _not_read(ev_post)
+        poison_shown = (f"armed_window={poison_armed} post_restart={poison_post} log_lines={poison_log_lines}"
+                        + (f" (at least; not read: {'; '.join(poison_not_read)})" if poison_not_read else ""))
+        poison_ok = compat.within_limit(
+            "not read" if poison_not_read else poison_total, poison_total, 0)
+        if poison_ok is None:
+            result.add(Verdict.inconclusive(
+                "CASRefNeedsRecovery == 0 (no durable transaction lost from a writer cache)",
+                "0 poison transitions", poison_shown))
+        else:
+            result.add(Verdict.check(
+                "CASRefNeedsRecovery == 0 (no durable transaction lost from a writer cache)",
+                "0 poison transitions", poison_shown, poison_ok,
+                "" if poison_ok else
+                "an install failed although its ref-log object may already be durable — §A1's "
+                "allocation-free install regions did not hold"))
 
         # ---- Soundness guard (step 5) -------------------------------------------------------------
         generic = int(injected_client_failures[0]) + int(armed_delta.get("QueryMemoryLimitExceeded", 0))

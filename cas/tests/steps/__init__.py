@@ -86,7 +86,7 @@ from cas.tests.steps.freeze import (
     unfreeze_table,
 )
 from cas.tests.steps.gc import (
-    GC_RUN_COLUMNS,
+    GC_RUN_SHAPES,
     collect_garbage,
     parse_gc_run_report,
     run_garbage_collection,
@@ -117,7 +117,9 @@ from cas.tests.steps.metrics import (
     cas_current_metrics,
     cas_event,
     cas_event_grew,
+    cas_event_if_counted,
     cas_event_unchanged,
+    check_event_grew,
     cas_gauge,
     cas_events_delta,
     cas_events_snapshot,
@@ -253,7 +255,7 @@ __all__ = [
     "clear_index",
     "clear_projection",
     "clear_statistics",
-    "GC_RUN_COLUMNS",
+    "GC_RUN_SHAPES",
     "collect_garbage",
     "parse_gc_run_report",
     "run_garbage_collection",

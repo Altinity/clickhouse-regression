@@ -79,19 +79,14 @@ class S02(Scenario):
         bytes_after_second = C.pool_shape(timeout_s=90)
         result.observations["pool_after_second"] = bytes_after_second.get("_total")
 
-        avoided = delta.get("CASBlobBodyPutAvoided", 0)
-        dedup_hits = delta.get("CASBlobPutDeduplicated", 0) + delta.get(
-            "CASBlobDeduplicationCacheHit", 0
-        )
-        body_puts = delta.get("CASBlobPut", 0)
-        result.add(
-            Verdict.check(
-                "dedup avoided body upload",
-                "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
-                f"avoided={avoided} dedup={dedup_hits} put={body_puts}",
-                avoided > 0 or dedup_hits > 0,
-            )
-        )
+        reused, reuse = C.blob_reuse(cl, delta)
+        body_puts = C.counter_values(cl, delta, ("CASBlobPut",))["CASBlobPut"]
+        observed = f"{reuse} put={body_puts}"
+        expected = "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0"
+        if reused is None:
+            result.add(Verdict.inconclusive("dedup avoided body upload", expected, observed))
+        else:
+            result.add(Verdict.check("dedup avoided body upload", expected, observed, reused))
 
         if bytes_after_first.get("_ok") and bytes_after_second.get("_ok"):
             grew = (

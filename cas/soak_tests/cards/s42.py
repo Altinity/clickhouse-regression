@@ -6,12 +6,14 @@ import time
 from cas.soak_tests.oracle.alloc_fault import classify_armed_exception
 from cas.soak_tests.oracle.checker import settle_unaccounted
 from cas.soak_tests.oracle.chaos import Fault, FaultAction, FaultTarget
+from cas.soak_tests.oracle.fsck import fsck_count
 from cas.soak_tests.oracle.lease import mount_lease_verdict
 from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
 from cas.soak_tests.steps.chaos import apply_fault
 from cas.soak_tests.steps.observe import wait_cluster_healthy
+from cas.tests.steps import compat
 
 _TABLE = "s42_alloc"
 _UNACCOUNTED_POLLS = 4
@@ -48,8 +50,18 @@ def _fsck_once_unaccounted_settles(cluster, log, polls=_UNACCOUNTED_POLLS):
                 log(f"S42 unaccounted GC round {len(samples)} raised: {e}")
             time.sleep(_UNACCOUNTED_PAUSE_S)
         last = C.run_cas_fsck(detail=False) or {}
-        samples.append(int(last.get("unaccounted") or 0))
+        samples.append(fsck_count(last, "unaccounted"))
         log(f"S42 unaccounted poll {len(samples)}: {samples[-1]}")
+
+
+def _fsck_clean_verdict(label, rep):
+    keys = ("dangling", "unaccounted")
+    clean = compat.fsck_zero_check(rep or {}, keys)
+    name = f"fsck {label}: dangling == 0 and unaccounted == 0"
+    shown = compat.fsck_counts_text(rep or {}, keys)
+    if clean is None:
+        return Verdict.inconclusive(name, "0 / 0", f"fsck did not measure it: {shown}")
+    return Verdict.check(name, "0 / 0", shown, clean)
 
 
 def _events(node):
@@ -58,8 +70,8 @@ def _events(node):
         txt = node.query(
             f"SELECT event, value FROM system.events WHERE event IN ('{names}') FORMAT TabSeparated"
         )
-    except Exception:
-        return {}
+    except Exception as e:
+        return compat.UnmeasuredCounters(f"{node.container}: {e}")
     out = {}
     for line in (txt or "").splitlines():
         if "\t" in line:
@@ -76,7 +88,15 @@ def _cluster_events(cluster):
 
 
 def _event_total(snap, name):
-    return sum(int(per.get(name, 0)) for per in snap.values())
+    """Sum of ``name`` over the nodes that answered: a lower bound when one did not."""
+    return sum(
+        int(per.get(name, 0)) for per in snap.values() if not isinstance(per, compat.UnmeasuredCounters)
+    )
+
+
+def _not_read(*snaps):
+    """The "not read" texts of the nodes in ``snaps`` that did not answer."""
+    return [str(per) for snap in snaps for per in snap.values() if isinstance(per, compat.UnmeasuredCounters)]
 
 
 def _join_after_window(threads, stop_deadline, slack_s):
@@ -315,7 +335,9 @@ class S42(Scenario):
             t.start()
         hung += _join_after_window(burst, burst_end, p["join_bound_s"])
         ev_armed = _cluster_events(cl)
-        armed_delta = {k: _event_total(ev_armed, k) - _event_total(ev_before, k) for k in _EVENTS}
+        armed = compat.cluster_counters_delta(ev_before, ev_armed)["_total"]
+        armed_delta = {k: compat.lower_bound(armed, k) for k in _EVENTS}
+        armed_not_read = _not_read(ev_before, ev_armed)
         result.observations["leg_a"] = {
             "acked_blocks": len(acked_blocks),
             "injected_client_failures": injected_client_failures[0],
@@ -380,24 +402,15 @@ class S42(Scenario):
         fsck_post, post_samples = _fsck_once_unaccounted_settles(cl, ctx.log)
         result.observations["unaccounted_polls_post"] = post_samples
         for label, rep in (("pre-restart", fsck_pre), ("post-restart", fsck_post)):
-            if "dangling" not in rep:
-                result.add(Verdict.inconclusive(f"fsck {label}: dangling == 0", "0", "fsck unavailable"))
-            else:
-                result.add(
-                    Verdict.check(
-                        f"fsck {label}: dangling == 0 and unaccounted == 0",
-                        "0 / 0",
-                        f"dangling={rep.get('dangling')} unaccounted={rep.get('unaccounted')}",
-                        int(rep.get("dangling") or 0) == 0 and int(rep.get("unaccounted") or 0) == 0,
-                    )
-                )
+            result.add(_fsck_clean_verdict(label, rep))
         ev_post = _cluster_events(cl)
         poison_total = int(armed_delta.get("CASRefNeedsRecovery", 0)) + _event_total(ev_post, "CASRefNeedsRecovery")
+        not_read = armed_not_read + _not_read(ev_post)
         result.add(
             Verdict.reported(
                 "CASRefNeedsRecovery (recovery latch after a durable append)",
                 "recorded; lost rows, checksum, and fsck gate the run",
-                poison_total,
+                f"at least {poison_total} ({'; '.join(not_read)})" if not_read else poison_total,
                 "checkpoint publication still allocates after the ref-log PUT, so a fault there "
                 "enters NeedsRecovery and replays",
             )
@@ -408,7 +421,9 @@ class S42(Scenario):
                 Verdict.inconclusive(
                     "allocation faults were actually injected (generic anti-vacuity)",
                     "> 0 injected allocation failures",
-                    "0 injected failures — the arming path itself did not work",
+                    f"0 injected failures counted, not read: {'; '.join(armed_not_read)}"
+                    if armed_not_read
+                    else "0 injected failures — the arming path itself did not work",
                 )
             )
         else:

@@ -9,6 +9,7 @@ from cas.soak_tests.oracle.events import cluster_events_delta
 from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
+from cas.tests.steps import compat
 from cas.soak_tests.steps import observe as O
 
 MIB = 1024 * 1024
@@ -38,7 +39,16 @@ _DELETE_PIPELINE_ROUNDS = 6
 
 
 def _s3_api_ops(delta):
-    return {k: int(delta.get(k, 0)) for k in _S3_API_OPS if int(delta.get(k, 0)) > 0}
+    """Nonzero S3 API op counts; with a node not read, the sums over the nodes that answered,
+    plus a "not read" entry."""
+    ops = {k: compat.lower_bound(delta, k) for k in _S3_API_OPS if compat.lower_bound(delta, k) > 0}
+    if isinstance(delta, compat.UnmeasuredCounters):
+        ops["not read"] = str(delta)
+    return ops
+
+
+def _op_count(ops):
+    return sum(v for k, v in ops.items() if k != "not read")
 
 
 def _idle_rounds(cluster, minutes, minute_s, log):
@@ -52,7 +62,7 @@ def _idle_rounds(cluster, minutes, minute_s, log):
         after = C.cluster_events_snapshot(cluster)
         ops = _s3_api_ops(cluster_events_delta(before, after).get("_total", {}))
         per_minute.append(
-            {"minute": minute, "wall_s": round(wall, 2), "s3_ops": int(sum(ops.values())), "s3_api": ops}
+            {"minute": minute, "wall_s": round(wall, 2), "s3_ops": _op_count(ops), "s3_api": ops}
         )
         rest = minute_s - wall
         if rest > 0:
@@ -148,9 +158,8 @@ class S23(Scenario):
                 after = C.cluster_events_snapshot(cl)
                 round_delta = cluster_events_delta(before, after).get("_total", {})
                 ops = _s3_api_ops(round_delta)
-                s3_ops = sum(ops.values())
                 per_minute.append(
-                    {"minute": minute, "wall_s": round(wall, 2), "s3_ops": int(s3_ops), "s3_api": ops}
+                    {"minute": minute, "wall_s": round(wall, 2), "s3_ops": _op_count(ops), "s3_api": ops}
                 )
                 rest = minute_s - wall
                 if rest > 0:
@@ -168,9 +177,7 @@ class S23(Scenario):
         C.record_peak_memory(result, sampler, label="peak MemoryResident while idle")
 
         delta = counters().get("_total", {})
-        result.observations["idle_gc_op_counters"] = {
-            k: int(delta.get(k, 0)) for k in _IDLE_COUNTERS
-        }
+        result.observations["idle_gc_op_counters"] = C.counter_values(cl, delta, _IDLE_COUNTERS)
         per_round_ops = [m["s3_ops"] for m in per_minute]
         max_round_ops = max(per_round_ops) if per_round_ops else 0
         result.observations["max_s3_ops_per_round"] = max_round_ops
@@ -182,6 +189,14 @@ class S23(Scenario):
                     f"<= {budget} per round on an empty pool",
                     f"drain left unreachable={residual}; measured rounds {per_round_ops} "
                     "are leftover cleanup, not idle cost",
+                )
+            )
+        elif per_round_ops and max_round_ops <= budget and any("not read" in m["s3_api"] for m in per_minute):
+            result.add(
+                Verdict.inconclusive(
+                    "idle GC S3 ops per round below budget",
+                    f"<= {budget} per round on an empty pool",
+                    f"at least {per_round_ops} per round; some rounds were not read on every node",
                 )
             )
         elif per_round_ops:
@@ -242,6 +257,7 @@ class S23(Scenario):
                 "" if not bad_total else f"idle pool emitted CA bad events: {bad_total}",
             )
         )
+        O.skip_unmapped_bad_types(result, ca_events, "no noisy CA exceptions while idle")
 
         mem_after = C.cluster_memory(cl)
         result.observations["server_memory_after"] = mem_after
@@ -405,10 +421,10 @@ class S24(Scenario):
                    f"randomString({blob_b}) AS payload FROM numbers({rows})")
             C.insert_values(cl.node1, table, gen, timeout=600)
         fill_delta = fill_counters().get("_total", {})
-        result.observations["fill_counters"] = {
-            k: int(fill_delta.get(k, 0)) for k in (
+        result.observations["fill_counters"] = C.counter_values(
+            cl, fill_delta, (
                 "CASBlobPut", "CASBlobDeduplicationCacheHit", "CASBlobHeadFirst",
-                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated")}
+                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated"))
 
         # --- phase 2: re-insert a hot subset with a FIXED payload (deterministic blob hash) ----
         # We use a FIXED string (not randomString) for the hot subset so the blob hash is stable.
@@ -422,58 +438,37 @@ class S24(Scenario):
                        f"repeat('x', {blob_b}) AS payload FROM numbers({rows})")
                 C.insert_values(cl.node1, table, gen, timeout=600)
         hot_delta = hot_counters().get("_total", {})
-        result.observations["hot_reinsert_counters"] = {
-            k: int(hot_delta.get(k, 0)) for k in (
+        result.observations["hot_reinsert_counters"] = C.counter_values(
+            cl, hot_delta, (
                 "CASBlobPut", "CASBlobDeduplicationCacheHit", "CASBlobHeadFirst",
-                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated")}
+                "CASBlobBodyPutAvoided", "CASBlobPutDeduplicated"))
 
         # --- VERDICT: correctness — dedup still avoids body re-uploads despite cache misses -----
-        hot_body_puts = int(hot_delta.get("CASBlobPut", 0))
-        hot_avoided = (int(hot_delta.get("CASBlobBodyPutAvoided", 0)) +
-                       int(hot_delta.get("CASBlobPutDeduplicated", 0)) +
-                       int(hot_delta.get("CASBlobDeduplicationCacheHit", 0)))
-        hot_head_first = int(hot_delta.get("CASBlobHeadFirst", 0))
+        no_puts, hot_body_puts = C.counter_at_most(
+            C.counter_values(cl, hot_delta, ("CASBlobPut",)), "CASBlobPut", 0)
+        hot_reused, hot_reuse = C.blob_reuse(cl, hot_delta)
         # The hot payload is fixed (same content every re-insert), so even without a cache hit
         # the remote HEAD must detect the blob as already present and avoid the body upload.
-        result.add(Verdict.check(
-            "dedup avoids body re-upload despite small cache",
-            "CASBlobBodyPutAvoided/Dedup/DeduplicationCacheHit > 0 on hot re-inserts",
-            f"body_puts={hot_body_puts} avoided={hot_avoided} head_first={hot_head_first}",
-            hot_avoided > 0 or hot_body_puts == 0,
-            "" if (hot_avoided > 0 or hot_body_puts == 0) else
-            "hot re-inserts re-uploaded blob bodies despite the same content already being in "
-            "the pool — the remote HEAD fallback path (cache miss -> HEAD -> body-put-avoided) "
-            "is not engaged; investigate CASBlobHeadFirst / CASBlobBodyPutAvoided"))
+        name = "dedup avoids body re-upload despite small cache"
+        expected = "CASBlobBodyPutAvoided/Dedup > 0 on hot re-inserts"
+        observed = f"body_puts={hot_body_puts} {hot_reuse}"
+        if not (hot_reused or no_puts) and (hot_reused is None or no_puts is None):
+            result.add(Verdict.inconclusive(name, expected, observed))
+        else:
+            ok = bool(hot_reused) or bool(no_puts)
+            result.add(Verdict.check(
+                name, expected, observed, ok,
+                "" if ok else
+                "hot re-inserts re-uploaded blob bodies despite the same content already being in "
+                "the pool — the remote HEAD fallback path (cache miss -> HEAD -> body-put-avoided) "
+                "is not engaged; investigate CASBlobHeadFirst / CASBlobBodyPutAvoided"))
 
         # --- VERDICT: cache misses ARE observed (the working set exceeded the 1 MiB bound) ------
-        # With a 1 MiB cache and a working set of distinct * blob_b bytes >> 1 MiB, the cache must
-        # have evicted entries.  We expect some hot re-inserts to go through the remote HEAD path
-        # (CASBlobHeadFirst > 0) rather than all hitting the in-memory cache (CASBlobDeduplicationCacheHit
-        # == hot * hot_reinserts would mean the cache never evicted anything, which is impossible
-        # at dev-scale working set ~10 MiB >> 1 MiB cache).
-        fill_cache_hits = int(fill_delta.get("CASBlobDeduplicationCacheHit", 0))
-        hot_cache_hits = int(hot_delta.get("CASBlobDeduplicationCacheHit", 0))
-        total_hot_ops = hot * hot_reinserts
-        result.observations["cache_hit_rate"] = {
-            "fill_CasBlobDeduplicationCacheHit": fill_cache_hits,
-            "hot_CasBlobDeduplicationCacheHit": hot_cache_hits,
-            "hot_CasBlobHeadFirst": hot_head_first,
-            "hot_total_ops": total_hot_ops,
-        }
-        # Either CASBlobHeadFirst > 0 (cache evicted, remote HEAD was used) or cache hit rate is
-        # < 100 % (some ops missed).  If the cache never evicted anything at all (all ops were
-        # in-memory hits and no HeadFirst), the working-set test did not exercise the intended path.
-        eviction_observed = hot_head_first > 0 or hot_cache_hits < total_hot_ops
-        result.add(Verdict(
+        # Neither build counts cache hits or HEAD-first probes, so eviction cannot be observed.
+        result.add(Verdict.skipped(
             "cache eviction observed",
-            "CASBlobHeadFirst > 0 or cache-hit rate < 100% (working set > 1 MiB bound)",
-            f"HeadFirst={hot_head_first} cache_hits={hot_cache_hits}/{total_hot_ops}",
-            "pass" if eviction_observed else "inconclusive",
-            "" if eviction_observed else
-            "no cache eviction observed (all re-inserts hit the in-memory cache); the 1 MiB "
-            "cache may not be configured correctly or the working set was not large enough to "
-            "trigger eviction at this scale — check deduplication_cache_bytes in "
-            "configs/storage_conf_small_dedup_cache_ch*.xml"))
+            "CASBlobHeadFirst and CASBlobDeduplicationCacheHit are not server counters on "
+            "either build"))
 
         # --- replica agreement oracle -----------------------------------------------------------
         C.assert_replicas_agree(result, cl, C.table_checksum_query(table),
@@ -722,16 +717,17 @@ class S26(Scenario):
         for _ in range(dedup_inserts):
             C.insert_values(cl.node1, table, ident, timeout=300)
         delta = counters().get("_total", {})
-        cas_blob = {
-            k: int(delta.get(k, 0))
-            for k in (
+        cas_blob = C.counter_values(
+            cl,
+            delta,
+            (
                 "CASBlobPut",
                 "CASBlobPutDeduplicated",
                 "CASBlobBodyPutAvoided",
                 "CASBlobDelete",
                 "CASBlobDeduplicationCacheHit",
-            )
-        }
+            ),
+        )
         result.observations["s26_cas_blob_counters"] = cas_blob
         pool_after = C.pool_shape(timeout_s=120)
         files_after = pool_after["_files"]["objects"] if pool_after.get("_ok") else None
@@ -747,22 +743,18 @@ class S26(Scenario):
                 )
             )
         body_puts = cas_blob["CASBlobPut"]
-        avoided = (
-            cas_blob["CASBlobBodyPutAvoided"]
-            + cas_blob["CASBlobPutDeduplicated"]
-            + cas_blob["CASBlobDeduplicationCacheHit"]
-        )
-        result.add(
-            Verdict.check(
-                "identical inserts dedup (no blob churn)",
-                "repeated identical inserts avoid re-uploading the same blob body",
-                f"CASBlobPut={body_puts} avoided/dedup={avoided} over {dedup_inserts} identical inserts",
-                avoided > 0 or body_puts <= 4,
-                ""
-                if (avoided > 0 or body_puts <= 4)
-                else "identical inserts kept uploading new blob bodies",
+        reused, reuse = C.blob_reuse(cl, delta)
+        name = "identical inserts dedup (no blob churn)"
+        expected = "repeated identical inserts avoid re-uploading the same blob body"
+        observed = f"CASBlobPut={body_puts} {reuse} over {dedup_inserts} identical inserts"
+        if reused or (isinstance(body_puts, int) and body_puts <= 4):
+            result.add(Verdict.check(name, expected, observed, True))
+        elif reused is False and isinstance(body_puts, int):
+            result.add(
+                Verdict.check(name, expected, observed, False, "identical inserts kept uploading new blob bodies")
             )
-        )
+        else:
+            result.add(Verdict.inconclusive(name, expected, observed))
         for n in cl.nodes():
             try:
                 n.command(f"SYSTEM SYNC REPLICA {table}", timeout=300)
@@ -797,7 +789,8 @@ class S26(Scenario):
             Verdict(
                 "regular GC not implicated for _files",
                 "_files removed by owner path, not via CASBlobDelete",
-                f"CASBlobDelete during drop+GC = {int(drop_delta.get('CASBlobDelete', 0))}",
+                f"CASBlobDelete during drop+GC = "
+                f"{C.counter_values(cl, drop_delta, ('CASBlobDelete',))['CASBlobDelete']}",
                 "pass",
                 "CASBlobDelete on drop reclaims data blobs; table-level _files are removed with the namespace",
             )
@@ -873,7 +866,7 @@ class S27(Scenario):
         base_before = C.counters_window(cl)
         C.gc_drive_round(cl, log_fn=ctx.log)
         base_delta = base_before().get("_total", {})
-        result.observations["baseline_CasRootGet"] = int(base_delta.get("CASRootGet", 0))
+        result.observations["baseline_CasRootGet"] = C.counter_values(cl, base_delta, ("CASRootGet",))["CASRootGet"]
 
         # ARM LIST anomalies on any `cas/` prefix (refs used to live at cas/refs/; they now live
         # under cas/ns/stream/). Matching `cas/` keeps the injection non-vacuous across layouts.
@@ -898,7 +891,7 @@ class S27(Scenario):
             except Exception as e:
                 gc_errors.append({"op": f"gc round {r}", "err": str(e)[:150]})
         anomaly_delta = anomaly_before().get("_total", {})
-        result.observations["anomaly_CasRootGet"] = int(anomaly_delta.get("CASRootGet", 0))
+        result.observations["anomaly_CasRootGet"] = C.counter_values(cl, anomaly_delta, ("CASRootGet",))["CASRootGet"]
 
         # DISARM before the checkpoint (fsck/GC must see ground truth).
         self._ctl("/config", {"list_anomaly": None, "rate": 0.0})

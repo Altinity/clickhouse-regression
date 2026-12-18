@@ -9,6 +9,8 @@ Both functions return a dict that is safe to assert on in integration tests.
 """
 import subprocess
 
+from soak import compat
+
 
 #: How far INSIDE the subprocess budget the scan's own deadline is placed when `partial=True`.
 #: `cas-fsck --timeout N --partial` prints the counts it accumulated before N; that printing only happens
@@ -39,7 +41,17 @@ def parse_fsck_summary(line: str) -> dict:
     (`FsckReport::partial_reason`, e.g. the `TIMEOUT_EXCEEDED` text) can contain spaces, periods,
     and its own single quotes — a plain whitespace split would mis-tokenize it. `reason='...'` is
     trimmed off (it is always the trailing field) and parsed separately as a string.
+
+    A line of a new server starts with `status=`; it also gets the old keys, each the sum of its new
+    keys (`compat.FSCK_SUMMARY_KEYS`), and `reason` is its `first_failure_reason`. A count the scan
+    did not measure is absent from that line and stays absent here.
     """
+    if line.strip().startswith(compat.FSCK_NEW_SUMMARY_START):
+        out = compat.fsck_summary_as_old(compat.parse_key_values(line))
+        out["new_summary"] = True
+        if out.get("first_failure_reason"):
+            out["reason"] = out["first_failure_reason"]
+        return out
     marker = " reason='"
     reason = None
     idx = line.find(marker)
@@ -91,7 +103,18 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
         A SUMMARY scan with unreferenced blobs present. The stale-edge cross-check is gated on
         `detail` (it costs one LIST per namespace plus a GET per manifest body), so the `stale_edge=0`
         printed on a summary line is STRUCTURAL, not evidence, and must never be reported as clean.
+
+    A new server prints `stale_edge` (as `blobs_with_stale_references`) only when a `--detail` scan
+    measured it. There a missing key is ``unchecked``, or ``clean`` on a whole summary scan that
+    counted zero unreferenced objects.
     """
+    if "stale_edge" not in fsck_result and fsck_result.get("new_summary"):
+        if not detail and not fsck_result.get("partial") and fsck_result.get("unreachable") == 0:
+            return ("clean",
+                    "stale_edge == 0 implied: the summary counted zero unreferenced blobs")
+        return ("unchecked",
+                "stale_edge was NOT checked: cas-fsck prints blobs_with_stale_references only when a "
+                "--detail scan measured it, and this scan did not")
     if "stale_edge" not in fsck_result:
         return ("absent",
                 "fsck result carries no `stale_edge` field. `cas-fsck` prints it on every summary line "
@@ -131,31 +154,59 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
             f"{value} is structural rather than evidence")
 
 
+def dryrun_unavailable(reason: str) -> dict:
+    """A dry-run result without a preview: `count` and `entries` are None."""
+    return {"count": None, "entries": None, "unavailable": reason}
+
+
+def dryrun_partial(reason: str, text: str) -> dict:
+    """A dry-run that failed: `count` is None; `entries` holds the rows it printed before failing,
+    or None when it printed no count line (no preview at all). A row there is a real candidate,
+    but the list may miss some. `printed_count` is the printed count when it equals the printed
+    rows, else None."""
+    result = dryrun_unavailable(reason)
+    lines = [raw.strip() for raw in text.splitlines()]
+    count_prefixes = tuple(f"{key}=" for key in compat.DRYRUN_COUNT_KEYS.values())
+    counts = [line.split("=", 1)[1] for line in lines if line.startswith(count_prefixes)]
+    result["printed_count"] = None
+    if counts:
+        result["entries"] = [
+            {"reason": parts[0], "key": parts[1], "size": int(parts[2])}
+            for parts in (line.split("\t") for line in lines)
+            if len(parts) == 3 and parts[2].isdigit()
+        ]
+        if counts == [str(len(result["entries"]))]:
+            result["printed_count"] = len(result["entries"])
+    return result
+
+
 def parse_dryrun(text: str) -> dict:
     """Parse the full stdout of `clickhouse-disks cas-gc-dryrun`.
 
-    Expected format::
-
-        preview_deletes=N
-        <reason>\\t<key>\\t<size>
-        ...
+    Expected format: one count line (`preview_deletes=N` on old servers, `blobs_previewed=N` on
+    new ones), then `<reason>\\t<key>\\t<size>` rows.
 
     Returns ``{"count": N, "entries": [{"reason": ..., "key": ..., "size": ...}, ...]}``.
-    The ``count`` field comes from the ``preview_deletes=`` header line; the entries are
-    built from the TSV rows (any row with at least 3 tab-separated fields).
+    Raises ``ValueError`` without exactly one count line, or when N is not the number of rows.
     """
-    count = 0
+    count = None
     entries: list[dict] = []
     for raw in text.splitlines():
         line = raw.strip()
         if not line:
             continue
-        if line.startswith("preview_deletes="):
+        if line.startswith(tuple(f"{key}=" for key in compat.DRYRUN_COUNT_KEYS.values())):
+            if count is not None:
+                raise ValueError(f"cas-gc-dryrun printed its count twice: {line!r}")
             count = int(line.split("=", 1)[1])
         else:
             parts = line.split("\t")
             if len(parts) >= 3:
                 entries.append({"reason": parts[0], "key": parts[1], "size": int(parts[2])})
+    if count is None:
+        raise ValueError("cas-gc-dryrun printed no count line")
+    if count != len(entries):
+        raise ValueError(f"cas-gc-dryrun counted {count} rows but printed {len(entries)}")
     return {"count": count, "entries": entries}
 
 
@@ -216,9 +267,10 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
     except subprocess.TimeoutExpired:
         raise FsckTimeout(f"cas-fsck (detail={detail}) exceeded {timeout_s}s on {container}")
 
-    # The summary line starts with "reachable="; find the first such line.
+    # The summary line starts with "reachable=", or "status=" on a new server.
     summary_line = next(
-        (ln for ln in p.stdout.splitlines() if ln.startswith("reachable=")), ""
+        (ln for ln in p.stdout.splitlines()
+         if ln.startswith(("reachable=", compat.FSCK_NEW_SUMMARY_START))), ""
     )
     res = parse_fsck_summary(summary_line) if summary_line else {}
     res["exit_code"] = p.returncode
@@ -249,6 +301,7 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
         unknown_classes: set[str] = set()
         for ln in p.stdout.splitlines():
             parts = ln.split("\t")
+            parts[0] = compat.FSCK_DETAIL_CLASSES.get(parts[0], parts[0])
             if len(parts) >= 3 and parts[0] not in known_classes and parts[0].islower() \
                     and " " not in parts[0] and parts[2].isdigit():
                 unknown_classes.add(parts[0])
@@ -282,7 +335,10 @@ def run_dryrun(container: str, disk: str = "ca_ro", timeout_s: float = 600.0) ->
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
     except subprocess.TimeoutExpired:
         raise FsckTimeout(f"cas-gc-dryrun exceeded {timeout_s}s on {container}")
-    result = parse_dryrun(p.stdout)
+    if p.returncode != 0:
+        result = dryrun_partial(f"cas-gc-dryrun exited with {p.returncode}: {p.stderr.strip()[:300]}", p.stdout)
+    else:
+        result = parse_dryrun(p.stdout)
     result["exit_code"] = p.returncode
     result["stdout"] = p.stdout
     result["stderr"] = p.stderr

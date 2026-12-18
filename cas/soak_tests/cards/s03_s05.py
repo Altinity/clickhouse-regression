@@ -6,8 +6,18 @@ from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
 from cas.soak_tests.steps import observe as O
+from cas.tests.steps import compat
 
 MIB = 1024 * 1024
+
+
+def _idle_budget(values, dangling):
+    """``(ok, shown)`` for the idle GC round budget: ``CASGCGet`` under 50 and fsck
+    ``dangling`` 0. Not decided without ``dangling``."""
+    gets_ok, gets = C.counter_at_most(values, "CASGCGet", 49)
+    if dangling is None:
+        return None, gets
+    return compat.all_of(gets_ok, dangling == 0), gets
 
 
 def _scale_verdict(result, expected, observed, note):
@@ -140,24 +150,26 @@ class S03(Scenario):
                 )
             )
 
-        blob_list = int(delta.get("CASBlobList", 0))
+        values = C.counter_values(cl, delta, ("CASBlobList", "CASRefRepoint"))
+        no_list, blob_list = C.counter_at_most(values, "CASBlobList", 0)
         result.add(
-            Verdict.check(
+            C.decided(
                 "CASBlobList == 0 for journal-driven GC",
                 "0 (no full blob enumeration in regular GC rounds)",
                 blob_list,
-                blob_list == 0,
+                no_list,
             )
         )
-        repoints = int(delta.get("CASRefRepoint", 0))
-        result.add(
-            Verdict.check(
-                "CASRefRepoint == 0 on the non-transactional profile",
-                "0",
-                repoints,
-                repoints == 0,
+        no_repoint, repoints = C.counter_at_most(values, "CASRefRepoint", 0)
+        if not C.skip_if_removed(result, cl, "CASRefRepoint", "CASRefRepoint == 0 on the non-transactional profile"):
+            result.add(
+                C.decided(
+                    "CASRefRepoint == 0 on the non-transactional profile",
+                    "0",
+                    repoints,
+                    no_repoint,
+                )
             )
-        )
         peak = C.record_peak_memory(result, smp, label="peak MemoryResident during idle GC")
         if peak is not None:
             result.add(
@@ -170,29 +182,37 @@ class S03(Scenario):
             )
         idle_round_counters = C.counters_window(cl)
         C.gc_drive_round(cl, log_fn=ctx.log)
-        idle_round_cas_gc_get = int(idle_round_counters().get("_total", {}).get("CASGCGet", 0))
+        idle_round_values = C.counter_values(
+            cl, idle_round_counters().get("_total", {}), ("CASGCGet",)
+        )
+        idle_round_cas_gc_get = idle_round_values["CASGCGet"]
         result.observations["idle_round_cas_gc_get"] = idle_round_cas_gc_get
         C.assert_replicas_agree(result, cl, C.table_checksum_query(table), name="S03 replica agreement")
         C.standard_end(cluster=cl, result=result, tables=[table])
         dangling = (result.observations.get("fsck_final") or {}).get("dangling")
-        if dangling is None:
-            result.add(
-                Verdict.inconclusive(
-                    "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
-                    "CASGCGet < 50 and fsck dangling == 0",
-                    "fsck dangling unavailable",
-                )
-            )
+        if C.skip_if_removed(
+            result, cl, "CASGCGet", "idle GC round ops budget (Phase 4 Lever A skip-unchanged)"
+        ):
+            pass
         else:
-            ok = idle_round_cas_gc_get < 50 and dangling == 0
-            result.add(
-                Verdict.check(
-                    "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
-                    "CASGCGet < 50 for an idle round and fsck dangling == 0",
-                    f"CASGCGet={idle_round_cas_gc_get} dangling={dangling}",
-                    ok,
+            ok, gets = _idle_budget(idle_round_values, dangling)
+            if ok is None:
+                result.add(
+                    Verdict.inconclusive(
+                        "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
+                        "CASGCGet < 50 and fsck dangling == 0",
+                        f"CASGCGet={gets} dangling={dangling}",
+                    )
                 )
-            )
+            else:
+                result.add(
+                    Verdict.check(
+                        "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
+                        "CASGCGet < 50 for an idle round and fsck dangling == 0",
+                        f"CASGCGet={gets} dangling={dangling}",
+                        ok,
+                    )
+                )
 
 
 @register
@@ -331,14 +351,18 @@ class S04(Scenario):
                 replaced == 0 and spared == 0,
             )
         )
-        result.add(
-            Verdict.check(
-                "CASRefRepoint == 0 on the non-transactional profile",
-                "0",
-                int(delta.get("CASRefRepoint", 0)),
-                int(delta.get("CASRefRepoint", 0)) == 0,
+        if not C.skip_if_removed(result, cl, "CASRefRepoint", "CASRefRepoint == 0 on the non-transactional profile"):
+            no_repoint, repoints = C.counter_at_most(
+                C.counter_values(cl, delta, ("CASRefRepoint",)), "CASRefRepoint", 0
             )
-        )
+            result.add(
+                C.decided(
+                    "CASRefRepoint == 0 on the non-transactional profile",
+                    "0",
+                    repoints,
+                    no_repoint,
+                )
+            )
         if keep_tables:
             C.assert_replicas_agree(
                 result, cl, C.table_checksum_query(keep_tables[0]), name="S04 surviving-table replica agreement"
@@ -437,15 +461,18 @@ class S05(Scenario):
         gc_all = O.gc_log_all(cl, ctx.extra.get("since_event_time"))
         durs = O.finish_durations(gc_all)
         rounds = max(1, len(durs))
-        log_body_gets = int(delta.get("CASRefLogBodyGets", 0))
-        get_per_round = log_body_gets / rounds
-        if durs:
+        values = C.counter_values(cl, delta, ("CASRefLogBodyGets", "CASBlobList", "CASRefRepoint"))
+        if C.skip_if_removed(result, cl, "CASRefLogBodyGets", "idle tables don't dominate GC GETs"):
+            pass
+        elif durs:
+            # Fewer than ntables per round on average.
+            few_gets, log_body_gets = C.counter_at_most(values, "CASRefLogBodyGets", rounds * ntables - 1)
             result.add(
-                Verdict.check(
+                C.decided(
                     "idle tables don't dominate GC GETs",
                     f"CASRefLogBodyGets/round << {ntables}",
-                    f"{get_per_round:.0f} CASRefLogBodyGets/round over {rounds} rounds",
-                    get_per_round < ntables,
+                    f"{log_body_gets} CASRefLogBodyGets over {rounds} rounds",
+                    few_gets,
                 )
             )
         else:
@@ -456,22 +483,18 @@ class S05(Scenario):
                     "no GC finish rows captured",
                 )
             )
-        result.add(
-            Verdict.check(
-                "CASBlobList == 0 for sparse-write GC",
-                "0",
-                int(delta.get("CASBlobList", 0)),
-                int(delta.get("CASBlobList", 0)) == 0,
+        no_list, blob_list = C.counter_at_most(values, "CASBlobList", 0)
+        result.add(C.decided("CASBlobList == 0 for sparse-write GC", "0", blob_list, no_list))
+        if not C.skip_if_removed(result, cl, "CASRefRepoint", "CASRefRepoint == 0 on the non-transactional profile"):
+            no_repoint, repoints = C.counter_at_most(values, "CASRefRepoint", 0)
+            result.add(
+                C.decided(
+                    "CASRefRepoint == 0 on the non-transactional profile",
+                    "0",
+                    repoints,
+                    no_repoint,
+                )
             )
-        )
-        result.add(
-            Verdict.check(
-                "CASRefRepoint == 0 on the non-transactional profile",
-                "0",
-                int(delta.get("CASRefRepoint", 0)),
-                int(delta.get("CASRefRepoint", 0)) == 0,
-            )
-        )
         peak = C.record_peak_memory(result, smp, label="peak MemoryResident with many idle tables")
         if peak is not None:
             result.add(
