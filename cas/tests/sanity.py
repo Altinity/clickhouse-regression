@@ -15,6 +15,7 @@ from cas.requirements.requirements import (
     RQ_SRS_048_CAS_ObjectModel_Manifests,
     RQ_SRS_048_CAS_ObjectModel_Refs,
     RQ_SRS_048_CAS_Policy,
+    RQ_SRS_048_CAS_Restrictions_Encryption,
 )
 from cas.tests.steps import (
     CAS_POLICY,
@@ -170,13 +171,69 @@ def pool_layout(self):
         keys = sorted(pool_snapshot(pool_prefix=pool_prefix))
         blob = "blobs/ch128/af/af5b2979a0cd3076c30a45df649102e2"
         assert blob in keys, error(keys)
-        assert f"{blob}.meta" in keys, error(keys)
+        # Format generation 4 keeps no `.meta` marker next to a blob. GC records
+        # its decision to delete a blob in `blob-intents/` instead.
+        assert f"{blob}.meta" not in keys, error(keys)
         assert any(
             k.startswith("cas/manifests/")
             and k.endswith("/0000000000000001-0000000000000001/000001.zst")
             for k in keys
         ), error(keys)
         assert any(k.startswith("cas/ns/stream/") for k in keys), error(keys)
+
+
+ENCRYPTION_KEY = "1234567890123456"
+NOT_IMPLEMENTED = 48
+
+
+@TestScenario
+@Name("encrypted disk over cas is rejected at creation")
+@Requirements(RQ_SRS_048_CAS_Restrictions_Encryption("1.1"))
+def encrypted_disk_over_cas(self):
+    """Check that an `encrypted` disk wrapping a CAS disk is refused by CREATE TABLE.
+
+    Before the fix the table was created and only the first INSERT failed, which
+    left an unusable table behind. The control is an `encrypted` disk over a
+    plain object-storage disk, which must still work.
+    """
+    node = self.context.node
+    cas_table = f"cas_encrypted_over_cas_{getuid()}"
+    control_table = f"cas_encrypted_over_s3_{getuid()}"
+
+    def create_on_encrypted(table, wrapped_disk):
+        return node.query(
+            f"CREATE TABLE {table} (p UInt8, i UInt64) ENGINE = MergeTree "
+            f"PARTITION BY p ORDER BY i SETTINGS disk = disk("
+            f"type = 'encrypted', disk = '{wrapped_disk}', "
+            f"key = '{ENCRYPTION_KEY}', path = 'encrypted_{getuid()}/')",
+            no_checks=True,
+        )
+
+    try:
+        with When("create a table on an encrypted disk wrapping the CAS disk"):
+            result = create_on_encrypted(cas_table, self.context.cas_disk_name)
+
+        with Then("CREATE TABLE fails with NOT_IMPLEMENTED"):
+            assert result.exitcode == NOT_IMPLEMENTED, error(
+                f"exitcode={result.exitcode} output={result.output}"
+            )
+
+        with And("no table is left behind"):
+            exists = node.query(
+                "SELECT count() FROM system.tables "
+                f"WHERE database = currentDatabase() AND name = '{cas_table}'"
+            )
+            assert exists.output.strip() == "0", error(exists.output)
+
+        with And("an encrypted disk over a non-CAS disk is still accepted"):
+            result = create_on_encrypted(control_table, "s3_disk")
+            assert result.exitcode == 0, error(
+                f"exitcode={result.exitcode} output={result.output}"
+            )
+    finally:
+        with Finally("drop the tables"):
+            node.query(f"DROP TABLE IF EXISTS {cas_table} SYNC")
+            node.query(f"DROP TABLE IF EXISTS {control_table} SYNC")
 
 
 @TestFeature
@@ -187,3 +244,4 @@ def feature(self):
     Scenario(run=insert_select_on_cas)
     Scenario(run=gc_reclaim_after_drop)
     Scenario(run=pool_layout)
+    Scenario(run=encrypted_disk_over_cas)

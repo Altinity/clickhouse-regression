@@ -526,7 +526,9 @@ class S37(Scenario):
         # MATERIALIZE TTL recomputes the TTL info and schedules the background move; the actual
         # relocation runs on the background move pool, so poll for it rather than assuming it is
         # synchronous within the ALTER.
-        cl.node1.command(f"ALTER TABLE {ttl_table} MATERIALIZE TTL", timeout=300)
+        # mutations_sync=2 waits for every replica: the REMOVE TTL below would otherwise leave the
+        # mutation unexecutable on a replica that has not run it yet ("no TTL set", retried forever).
+        cl.node1.command(f"ALTER TABLE {ttl_table} MATERIALIZE TTL SETTINGS mutations_sync = 2", timeout=300)
         placement_ttl_post = _wait_all_on_disk(cl.node1, ttl_table, "ca", timeout_s=120)
         ttl_delta = counters_ttl().get("_total", {})
         result.observations["ttl_placement_after_ttl"] = placement_ttl_post

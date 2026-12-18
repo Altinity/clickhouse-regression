@@ -1,6 +1,8 @@
 """ORDER BY and SAMPLE BY ALTER TABLE scenarios for CAS MergeTree."""
 
 from testflows.asserts import error
+import re
+
 from testflows.core import *
 
 from helpers.common import getuid
@@ -49,12 +51,15 @@ def sort_prefix_and_result(node, table, order_by):
         settings=[("optimize_read_in_order", 1)],
     ).output
     prefix = result = None
+    # Newer servers draw the plan as a tree, so a line starts with box characters.
     for line in explain.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("Prefix sort description:"):
-            prefix = stripped.split(":", 1)[1].strip()
-        elif stripped.startswith("Result sort description:"):
-            result = stripped.split(":", 1)[1].strip()
+        match = re.search(r"(Prefix|Result) sort description:(.*)", line)
+        if match is None:
+            continue
+        if match.group(1) == "Prefix":
+            prefix = match.group(2).strip()
+        else:
+            result = match.group(2).strip()
     assert prefix and result, error(explain)
     return prefix, result
 

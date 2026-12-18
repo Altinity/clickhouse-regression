@@ -252,9 +252,21 @@ def _report_stall(self, table, stage_label, history):
     return verdict
 
 
+# A SIGKILLed replica leaves its in-flight insert's block-number lock behind: an
+# ephemeral Keeper node that lives until the dead session expires. Mutations on
+# that partition cannot finish until then, with no parts_to_do and nothing to
+# retry. configs/clickhouse/config.d/zookeeper.xml sets session_timeout_ms to
+# 600000, so the drain must be willing to wait that long plus a margin.
+KEEPER_SESSION_TIMEOUT_S = 600.0
+LOCK_RELEASE_WAIT_S = KEEPER_SESSION_TIMEOUT_S + 90.0
+
+
 def _drain(self, table, stage_label, timeout_s, no_progress_grace_s, absolute_cap_s):
     deadline = time.time() + timeout_s
-    absolute_deadline = time.time() + absolute_cap_s
+    absolute_deadline = time.time() + max(
+        absolute_cap_s, timeout_s + LOCK_RELEASE_WAIT_S
+    )
+    lock_wait_deadline = time.time() + LOCK_RELEASE_WAIT_S
     last_backlog = None
     last_progress_t = time.time()
     started_t = time.time()
@@ -264,7 +276,11 @@ def _drain(self, table, stage_label, timeout_s, no_progress_grace_s, absolute_ca
         if b == 0:
             return
         now = time.time()
-        history.append((now - started_t, b, _parts_to_do(self, table)))
+        parts_to_do = _parts_to_do(self, table)
+        history.append((now - started_t, b, parts_to_do))
+        # Only mutations left and no parts to fetch or merge: the likely cause is
+        # a dead session's insert lock, so give it until the session expires.
+        waiting_for_lock_release = parts_to_do == 0 and now < lock_wait_deadline
         backlog_flat = True
         if last_backlog is None or b < last_backlog:
             last_backlog = b
@@ -274,8 +290,9 @@ def _drain(self, table, stage_label, timeout_s, no_progress_grace_s, absolute_ca
             backlog_flat=backlog_flat,
             active_merges=_merge_activity(self, table),
             errored_queue=_errored_queue(self, table),
-            grace_exceeded=(now - last_progress_t) > no_progress_grace_s,
-            budget_exceeded=now > deadline,
+            grace_exceeded=(now - last_progress_t) > no_progress_grace_s
+            and not waiting_for_lock_release,
+            budget_exceeded=now > deadline and not waiting_for_lock_release,
             absolute_cap_exceeded=now > absolute_deadline,
         )
         if hang:

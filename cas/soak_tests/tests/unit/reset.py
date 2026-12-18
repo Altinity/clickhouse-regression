@@ -28,7 +28,7 @@ def order(self):
     steps, before, after, secs = reset_environment(ops, free=lambda: 50.0, clock=iter([0, 7]).__next__)
     assert ops.calls == [
         "restore_variant", "start_killed_replicas", "drop_tables", "stop_nodes",
-        "wipe_bucket", "wipe_local_scratch", "start_nodes", "wait_ready",
+        "ensure_stopped", "wipe_bucket", "wipe_local_scratch", "start_nodes", "wait_ready",
     ], error()
     assert all(s.ok for s in steps), error()
     assert (before, after, secs) == (50.0, 50.0, 7), error()
@@ -39,10 +39,58 @@ def order(self):
 def keeps_going(self):
     ops = _Fake(fail=["drop_tables", "wipe_bucket"])
     steps, *_ = reset_environment(ops, free=lambda: 50.0)
-    assert len(ops.calls) == 8, error()
+    assert len(ops.calls) == 9, error()
     bad = [s.name for s in steps if not s.ok]
     assert bad == ["drop tables", "wipe bucket"], error()
-    assert "wipe_bucket broke" in steps[4].detail, error()
+    assert "wipe_bucket broke" in steps[5].detail, error()
+
+
+@TestScenario
+@Name("the pool is not wiped when a server could not be stopped")
+def no_wipe_under_live_server(self):
+    ops = _Fake(fail=["ensure_stopped"])
+    steps, *_ = reset_environment(ops, free=lambda: 50.0)
+    assert "wipe_bucket" not in ops.calls and "wipe_local_scratch" not in ops.calls, error(ops.calls)
+    assert ops.calls[-2:] == ["start_nodes", "wait_ready"], error(ops.calls)
+    by_name = {s.name: s for s in steps}
+    assert not by_name["confirm nodes stopped"].ok, error()
+    for name in ("wipe bucket", "wipe local scratch"):
+        assert not by_name[name].ok and "skipped" in by_name[name].detail, error()
+
+
+@TestScenario
+@Name("confirm_stopped waits, then kills, then gives up")
+def confirm_stopped_paths(self):
+    clock = iter(range(0, 1000)).__next__
+
+    # exits by itself
+    states = {"a": [True, True, False]}
+    killed = []
+    reset.confirm_stopped(
+        ["a"], running=lambda c: states[c].pop(0), kill=killed.append,
+        sleep=lambda s: None, clock=clock,
+    )
+    assert killed == [], error()
+
+    # needs the kill
+    states = {"a": [True] * 40 + [False]}
+    killed = []
+    reset.confirm_stopped(
+        ["a"], running=lambda c: states[c].pop(0) if states[c] else False,
+        kill=killed.append, sleep=lambda s: None, clock=clock,
+        stop_wait_s=3, kill_wait_s=100,
+    )
+    assert killed == ["a"], error()
+
+    # survives the kill
+    try:
+        reset.confirm_stopped(
+            ["a", "b"], running=lambda c: c == "b", kill=lambda c: None,
+            sleep=lambda s: None, clock=clock, stop_wait_s=2, kill_wait_s=2,
+        )
+        assert False, error("did not raise")
+    except RuntimeError as e:
+        assert "b" in str(e) and "a," not in str(e), error(str(e))
 
 
 @TestScenario

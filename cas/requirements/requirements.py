@@ -1,6 +1,6 @@
 # These requirements were auto generated
 # from software requirements specification (SRS)
-# document by TestFlows v2.0.250110.1002922.
+# document by TestFlows v2.0.261022.1191630.
 # Do not edit by hand but re-generate instead
 # using 'tfs requirements generate' command.
 from testflows.core import Specification
@@ -9,3739 +9,3738 @@ from testflows.core import Requirement
 Heading = Specification.Heading
 
 RQ_SRS_048_CAS = Requirement(
-    name='RQ.SRS-048.CAS',
-    version='1.0',
+    name="RQ.SRS-048.CAS",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support content-addressed storage as an object-storage disk\n'
-        'backend for the [MergeTree] engine family.\n'
-        '\n'
+        "[ClickHouse] SHALL support content-addressed storage as an object-storage disk\n"
+        "backend for the [MergeTree] engine family.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.1.1'
+    num="4.1.1",
 )
 
 RQ_SRS_048_CAS_NotATableEngine = Requirement(
-    name='RQ.SRS-048.CAS.NotATableEngine',
-    version='1.0',
+    name="RQ.SRS-048.CAS.NotATableEngine",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL expose [CAS] as a disk / storage-policy choice, not as a\n'
-        'separate table engine. Users SHALL create ordinary `MergeTree` /\n'
-        '`ReplicatedMergeTree` (and MergeTree-family) tables on a [CAS] disk or policy.\n'
-        '\n'
+        "[ClickHouse] SHALL expose [CAS] as a disk / storage-policy choice, not as a\n"
+        "separate table engine. Users SHALL create ordinary `MergeTree` /\n"
+        "`ReplicatedMergeTree` (and MergeTree-family) tables on a [CAS] disk or policy.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.1.2'
+    num="4.1.2",
 )
 
 RQ_SRS_048_CAS_Disk_Configuration = Requirement(
-    name='RQ.SRS-048.CAS.Disk.Configuration',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.Configuration",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support configuring a [CAS] disk in\n'
-        '`<storage_configuration><disks>` with `type = object_storage`, an object-storage\n'
-        'type such as `s3` or `local`, and [CAS]-specific settings including\n'
-        '`metadata_type = cas` and `cas_server_root_id`. The recommended production\n'
-        'shape layers a `type = cache` disk over the [CAS] disk and points the storage\n'
-        'policy at the cached disk.\n'
-        '\n'
-        'Example:\n'
-        '\n'
-        '```xml\n'
-        '<clickhouse>\n'
-        '    <storage_configuration>\n'
-        '        <disks>\n'
-        '            <cas>\n'
-        '                <type>object_storage</type>\n'
-        '                <object_storage_type>s3</object_storage_type>\n'
-        '                <metadata_type>cas</metadata_type>\n'
-        '                <cas_server_root_id>{replica}</cas_server_root_id>\n'
-        '                <endpoint>https://bucket.s3.amazonaws.com/cas/</endpoint>\n'
-        '            </cas>\n'
-        '            <cas_cache>\n'
-        '                <type>cache</type>\n'
-        '                <disk>cas</disk>\n'
-        '                <path>/var/lib/clickhouse/cas_cache/</path>\n'
-        '                <max_size>10Gi</max_size>\n'
-        '            </cas_cache>\n'
-        '        </disks>\n'
-        '        <policies>\n'
-        '            <cas>\n'
-        '                <volumes>\n'
-        '                    <main>\n'
-        '                        <disk>cas_cache</disk>\n'
-        '                    </main>\n'
-        '                </volumes>\n'
-        '            </cas>\n'
-        '        </policies>\n'
-        '    </storage_configuration>\n'
-        '</clickhouse>\n'
-        '```\n'
-        '\n'
+        "[ClickHouse] SHALL support configuring a [CAS] disk in\n"
+        "`<storage_configuration><disks>` with `type = object_storage`, an object-storage\n"
+        "type such as `s3` or `local`, and [CAS]-specific settings including\n"
+        "`metadata_type = cas` and `cas_server_root_id`. The recommended production\n"
+        "shape layers a `type = cache` disk over the [CAS] disk and points the storage\n"
+        "policy at the cached disk.\n"
+        "\n"
+        "Example:\n"
+        "\n"
+        "```xml\n"
+        "<clickhouse>\n"
+        "    <storage_configuration>\n"
+        "        <disks>\n"
+        "            <cas>\n"
+        "                <type>object_storage</type>\n"
+        "                <object_storage_type>s3</object_storage_type>\n"
+        "                <metadata_type>cas</metadata_type>\n"
+        "                <cas_server_root_id>{replica}</cas_server_root_id>\n"
+        "                <endpoint>https://bucket.s3.amazonaws.com/cas/</endpoint>\n"
+        "            </cas>\n"
+        "            <cas_cache>\n"
+        "                <type>cache</type>\n"
+        "                <disk>cas</disk>\n"
+        "                <path>/var/lib/clickhouse/cas_cache/</path>\n"
+        "                <max_size>10Gi</max_size>\n"
+        "            </cas_cache>\n"
+        "        </disks>\n"
+        "        <policies>\n"
+        "            <cas>\n"
+        "                <volumes>\n"
+        "                    <main>\n"
+        "                        <disk>cas_cache</disk>\n"
+        "                    </main>\n"
+        "                </volumes>\n"
+        "            </cas>\n"
+        "        </policies>\n"
+        "    </storage_configuration>\n"
+        "</clickhouse>\n"
+        "```\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.1'
+    num="4.2.1",
 )
 
 RQ_SRS_048_CAS_Disk_MetadataType = Requirement(
-    name='RQ.SRS-048.CAS.Disk.MetadataType',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.MetadataType",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL enable content-addressed storage when\n'
-        '`metadata_type` is set to `cas` on an object-storage disk.\n'
-        '\n'
+        "[ClickHouse] SHALL enable content-addressed storage when\n"
+        "`metadata_type` is set to `cas` on an object-storage disk.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.2'
+    num="4.2.2",
 )
 
 RQ_SRS_048_CAS_Disk_ServerRootId = Requirement(
-    name='RQ.SRS-048.CAS.Disk.ServerRootId',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.ServerRootId",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL require a configured `cas_server_root_id` that identifies the\n'
+        "[ClickHouse] SHALL require a configured `cas_server_root_id` that identifies the\n"
         "server's durable ownership tree inside the pool. Omitting the setting SHALL be a\n"
-        'startup error. The value MAY expand macros (for example `{replica}`) and SHALL\n'
+        "startup error. The value MAY expand macros (for example `{replica}`) and SHALL\n"
         "remain stable across restarts for that server's membership in the pool. The\n"
-        'unprefixed spelling `server_root_id` SHALL be accepted for a bounded migration\n'
-        'period and reported at startup; a key written in both spellings SHALL be\n'
-        'rejected.\n'
-        '\n'
+        "unprefixed spelling `server_root_id` SHALL be accepted for a bounded migration\n"
+        "period and reported at startup; a key written in both spellings SHALL be\n"
+        "rejected.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.3'
+    num="4.2.3",
 )
 
 RQ_SRS_048_CAS_Disk_ServerRootId_Unique = Requirement(
-    name='RQ.SRS-048.CAS.Disk.ServerRootId.Unique',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.ServerRootId.Unique",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL fail closed when two servers attempt to mount the same pool\n'
-        'with the same `cas_server_root_id` as concurrent writers, instead of allowing\n'
-        'both to mutate the same ref namespace. A colliding identity SHALL be refused at\n'
-        'the owner-claim / mount-lease gate.\n'
-        '\n'
+        "[ClickHouse] SHALL fail closed when two servers attempt to mount the same pool\n"
+        "with the same `cas_server_root_id` as concurrent writers, instead of allowing\n"
+        "both to mutate the same ref namespace. A colliding identity SHALL be refused at\n"
+        "the owner-claim / mount-lease gate.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.4'
+    num="4.2.4",
 )
 
 RQ_SRS_048_CAS_Disk_ServerRootId_Validation = Requirement(
-    name='RQ.SRS-048.CAS.Disk.ServerRootId.Validation',
-    version='2.0',
+    name="RQ.SRS-048.CAS.Disk.ServerRootId.Validation",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL require a `cas_server_root_id` to be a single path\n'
-        'component, and SHALL reject an id that is empty, exceeds 255 bytes, contains\n'
-        '`/`, or equals `.`, `..`, `_files`, or `_manifests`. Validation SHALL run after\n'
-        'macro expansion, so a template that expands to a value containing `/` SHALL be\n'
-        'rejected. An id containing `/` SHALL be rejected even when it already owns its\n'
-        'owner object in the pool: the disk SHALL refuse to open, and `SYSTEM CAS DROP\n'
-        'POOL MEMBER` and `clickhouse-disks cas-drop-member` SHALL refuse it as a\n'
-        'victim. Invalid syntax SHALL fail with `BAD_ARGUMENTS`.\n'
-        '\n'
+        "[ClickHouse] SHALL require a `cas_server_root_id` to be a single path\n"
+        "component, and SHALL reject an id that is empty, exceeds 255 bytes, contains\n"
+        "`/`, or equals `.`, `..`, `_files`, or `_manifests`. Validation SHALL run after\n"
+        "macro expansion, so a template that expands to a value containing `/` SHALL be\n"
+        "rejected. An id containing `/` SHALL be rejected even when it already owns its\n"
+        "owner object in the pool: the disk SHALL refuse to open, and `SYSTEM CAS DROP\n"
+        "POOL MEMBER` and `clickhouse-disks cas-drop-member` SHALL refuse it as a\n"
+        "victim. Invalid syntax SHALL fail with `BAD_ARGUMENTS`.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.5'
+    num="4.2.5",
 )
 
 RQ_SRS_048_CAS_Disk_ServerRootId_Ownership = Requirement(
-    name='RQ.SRS-048.CAS.Disk.ServerRootId.Ownership',
-    version='2.0',
+    name="RQ.SRS-048.CAS.Disk.ServerRootId.Ownership",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL bind each `cas_server_root_id` to one durable\n'
-        '`server_uuid` through an owner claim. A different UUID or a lost owner identity\n'
-        'over non-empty state SHALL fail closed with `CORRUPTED_DATA`. A tombstoned\n'
-        'owner SHALL refuse to mount, except through the documented rejoin of\n'
-        '[RQ.SRS-048.CAS.Disk.ServerRootId.Rejoin](#rqsrs-048casdiskserverrootidrejoin).\n'
-        '\n'
-        'The owner object SHALL carry an `owner_life` counter that every owner write\n'
-        'bumps with `If-Match`, plus a `retirement_verified` flag. A mount SHALL record\n'
-        'the life it started under and SHALL re-read the owner after every slot claim —\n'
-        'at start and at self-remount — requiring its own UUID, that same life, and no\n'
-        'tombstone; otherwise it SHALL fence its own slot body and fail. A self-remount\n'
-        'that finds the owner at another life SHALL end the remount loop in\n'
-        '`identity_lost` without allocating a writer epoch, and only a restart SHALL\n'
-        'pick up the current life. A starter MAY reclaim a foreign terminal slot body\n'
-        'only after a fresh owner read shows its own UUID, the recorded life, and no\n'
-        'tombstone; a live foreign body SHALL stay refused as a foreign owner.\n'
-        '\n'
-        'Writer-epoch allocation SHALL be unique between two processes that share one\n'
-        '`server_uuid`: every counter write SHALL carry a fresh allocation nonce, so an\n'
+        "[ClickHouse] SHALL bind each `cas_server_root_id` to one durable\n"
+        "`server_uuid` through an owner claim. A different UUID or a lost owner identity\n"
+        "over non-empty state SHALL fail closed with `CORRUPTED_DATA`. A tombstoned\n"
+        "owner SHALL refuse to mount, except through the documented rejoin of\n"
+        "[RQ.SRS-048.CAS.Disk.ServerRootId.Rejoin](#rqsrs-048casdiskserverrootidrejoin).\n"
+        "\n"
+        "The owner object SHALL carry an `owner_life` counter that every owner write\n"
+        "bumps with `If-Match`, plus a `retirement_verified` flag. A mount SHALL record\n"
+        "the life it started under and SHALL re-read the owner after every slot claim —\n"
+        "at start and at self-remount — requiring its own UUID, that same life, and no\n"
+        "tombstone; otherwise it SHALL fence its own slot body and fail. A self-remount\n"
+        "that finds the owner at another life SHALL end the remount loop in\n"
+        "`identity_lost` without allocating a writer epoch, and only a restart SHALL\n"
+        "pick up the current life. A starter MAY reclaim a foreign terminal slot body\n"
+        "only after a fresh owner read shows its own UUID, the recorded life, and no\n"
+        "tombstone; a live foreign body SHALL stay refused as a foreign owner.\n"
+        "\n"
+        "Writer-epoch allocation SHALL be unique between two processes that share one\n"
+        "`server_uuid`: every counter write SHALL carry a fresh allocation nonce, so an\n"
         "ambiguous write SHALL NOT be adopted as the other process's write by byte\n"
-        'equality. Epochs SHALL be strictly increasing per `cas_server_root_id` across\n'
-        'lives. A member whose epoch counter is missing SHALL be refused rather than\n'
-        'repaired.\n'
-        '\n'
-        '`owner_life`, `retirement_verified`, and the allocation nonce SHALL be optional\n'
-        'plain keys that an older reader skips; an owner without `owner_life` SHALL read\n'
-        'as life 0.\n'
-        '\n'
+        "equality. Epochs SHALL be strictly increasing per `cas_server_root_id` across\n"
+        "lives. A member whose epoch counter is missing SHALL be refused rather than\n"
+        "repaired.\n"
+        "\n"
+        "`owner_life`, `retirement_verified`, and the allocation nonce SHALL be optional\n"
+        "plain keys that an older reader skips; an owner without `owner_life` SHALL read\n"
+        "as life 0.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.6'
+    num="4.2.6",
 )
 
 RQ_SRS_048_CAS_Disk_ServerRootId_Rejoin = Requirement(
-    name='RQ.SRS-048.CAS.Disk.ServerRootId.Rejoin',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.ServerRootId.Rejoin",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL let a `cas_server_root_id` retired by\n'
-        '`SYSTEM CAS DROP POOL MEMBER` rejoin its pool as an **empty** member on the\n'
-        'next server start, under the same or a new `server_uuid`, without a hand-edited\n'
-        'owner object. The rejoin SHALL move the owner to a new life with `If-Match`,\n'
-        'SHALL continue the existing epoch counter, and SHALL log a warning naming the\n'
-        'old and new UUID and life. With a new `server_uuid`, the mount body SHALL be\n'
-        'rewritten for that UUID before the owner is claimed. Local table definitions of\n'
-        'a rejoined member SHALL attach with no rows.\n'
-        '\n'
-        'Rejoin SHALL be refused, with a message that names the cause and the\n'
-        'recovery, when any of these holds: the caller is a self-remount; the\n'
-        '`server_uuid` is zero; the `epoch` or `mount` object is absent (checked first,\n'
-        'so such an id is never offered a decommission rerun); the retirement is not\n'
-        'verified; the slot is still held; data of the previous life remains; or the\n'
-        'owner or slot changes on every decision. A refusal for remaining data SHALL\n'
-        'name the part left behind and, for catalog rows and manifests, SHALL point at\n'
-        '`SYSTEM CAS GC RUN` on the [GC] leader. An id whose control objects are gone\n'
-        'SHALL require a new `cas_server_root_id`.\n'
-        '\n'
+        "[ClickHouse] SHALL let a `cas_server_root_id` retired by\n"
+        "`SYSTEM CAS DROP POOL MEMBER` rejoin its pool as an **empty** member on the\n"
+        "next server start, under the same or a new `server_uuid`, without a hand-edited\n"
+        "owner object. The rejoin SHALL move the owner to a new life with `If-Match`,\n"
+        "SHALL continue the existing epoch counter, and SHALL log a warning naming the\n"
+        "old and new UUID and life. With a new `server_uuid`, the mount body SHALL be\n"
+        "rewritten for that UUID before the owner is claimed. Local table definitions of\n"
+        "a rejoined member SHALL attach with no rows.\n"
+        "\n"
+        "Rejoin SHALL be refused, with a message that names the cause and the\n"
+        "recovery, when any of these holds: the caller is a self-remount; the\n"
+        "`server_uuid` is zero; the `epoch` or `mount` object is absent (checked first,\n"
+        "so such an id is never offered a decommission rerun); the retirement is not\n"
+        "verified; the slot is still held; data of the previous life remains; or the\n"
+        "owner or slot changes on every decision. A refusal for remaining data SHALL\n"
+        "name the part left behind and, for catalog rows and manifests, SHALL point at\n"
+        "`SYSTEM CAS GC RUN` on the [GC] leader. An id whose control objects are gone\n"
+        "SHALL require a new `cas_server_root_id`.\n"
+        "\n"
         "Decommission SHALL therefore be permanent for the member's **data**, not for\n"
-        'its identity.\n'
-        '\n'
+        "its identity.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.7'
+    num="4.2.7",
 )
 
 RQ_SRS_048_CAS_Disk_Pool = Requirement(
-    name='RQ.SRS-048.CAS.Disk.Pool',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.Pool",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL treat the object-storage endpoint (bucket and prefix) as the\n'
-        'shared [CAS] pool for blob reuse among servers that mount that endpoint with\n'
-        'distinct `cas_server_root_id` values. Relink eligibility SHALL use the minted\n'
-        '`cas_pool_uuid`, not endpoint-plus-prefix string equality.\n'
-        '\n'
+        "[ClickHouse] SHALL treat the object-storage endpoint (bucket and prefix) as the\n"
+        "shared [CAS] pool for blob reuse among servers that mount that endpoint with\n"
+        "distinct `cas_server_root_id` values. Relink eligibility SHALL use the minted\n"
+        "`cas_pool_uuid`, not endpoint-plus-prefix string equality.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.8'
+    num="4.2.8",
 )
 
 RQ_SRS_048_CAS_Disk_Inline = Requirement(
-    name='RQ.SRS-048.CAS.Disk.Inline',
-    version='1.1',
+    name="RQ.SRS-048.CAS.Disk.Inline",
+    version="1.1",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support selecting a [CAS] disk via the inline `disk = disk(...)`\n'
-        'table setting as well as via a named disk in storage configuration.\n'
-        '\n'
-        'Creating a custom disk SHALL NOT block other disk creations or disk and\n'
-        'storage-policy lookups, so several [CAS] custom disks that each wait out a\n'
-        'stale mount lease at server start SHALL wait in parallel rather than one after\n'
-        'another, and a `system.disks` read during such a wait SHALL still answer.\n'
-        'Concurrent requests for one custom disk SHALL share a single open, and a failed\n'
-        'creation SHALL NOT be cached: the next request SHALL create the disk again.\n'
-        '\n'
+        "[ClickHouse] SHALL support selecting a [CAS] disk via the inline `disk = disk(...)`\n"
+        "table setting as well as via a named disk in storage configuration.\n"
+        "\n"
+        "Creating a custom disk SHALL NOT block other disk creations or disk and\n"
+        "storage-policy lookups, so several [CAS] custom disks that each wait out a\n"
+        "stale mount lease at server start SHALL wait in parallel rather than one after\n"
+        "another, and a `system.disks` read during such a wait SHALL still answer.\n"
+        "Concurrent requests for one custom disk SHALL share a single open, and a failed\n"
+        "creation SHALL NOT be cached: the next request SHALL create the disk again.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.9'
+    num="4.2.9",
 )
 
 RQ_SRS_048_CAS_Policy = Requirement(
-    name='RQ.SRS-048.CAS.Policy',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Policy",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support selecting [CAS] disks through storage policies in\n'
-        '`<storage_configuration><policies>`, consistent with other object-storage disks.\n'
-        'When a `type = cache` disk wraps [CAS], the policy volume SHALL name the cache\n'
-        'disk, not the raw [CAS] disk.\n'
-        '\n'
+        "[ClickHouse] SHALL support selecting [CAS] disks through storage policies in\n"
+        "`<storage_configuration><policies>`, consistent with other object-storage disks.\n"
+        "When a `type = cache` disk wraps [CAS], the policy volume SHALL name the cache\n"
+        "disk, not the raw [CAS] disk.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.10'
+    num="4.2.10",
 )
 
 RQ_SRS_048_CAS_Disk_Settings = Requirement(
-    name='RQ.SRS-048.CAS.Disk.Settings',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.Settings",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL read [CAS]-owned disk settings from the `cas_` config-key\n'
-        'namespace and leave every other key in the disk block to the object-storage or\n'
-        'generic disk layer. A misspelled `cas_` key SHALL be rejected. Unprefixed\n'
-        'spellings of [CAS] settings SHALL be accepted for a bounded period and reported\n'
-        'at startup. `skip_access_check` and `gcs_max_conditional_put_bytes` SHALL remain\n'
-        'unprefixed (they belong to the generic disk / S3 client layers).\n'
-        '\n'
+        "[ClickHouse] SHALL read [CAS]-owned disk settings from the `cas_` config-key\n"
+        "namespace and leave every other key in the disk block to the object-storage or\n"
+        "generic disk layer. A misspelled `cas_` key SHALL be rejected. Unprefixed\n"
+        "spellings of [CAS] settings SHALL be accepted for a bounded period and reported\n"
+        "at startup. `skip_access_check` and `gcs_max_conditional_put_bytes` SHALL remain\n"
+        "unprefixed (they belong to the generic disk / S3 client layers).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.11'
+    num="4.2.11",
 )
 
 RQ_SRS_048_CAS_Disk_CoreSettings = Requirement(
-    name='RQ.SRS-048.CAS.Disk.CoreSettings',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.CoreSettings",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support the documented core [CAS] disk settings:\n'
-        '\n'
-        '* `cas_scratch_path`\n'
-        '* `cas_gc_enabled` and `cas_gc_interval_sec`\n'
-        '* `cas_mount_lease_ttl_ms` and `cas_mount_renew_period_ms`\n'
-        '* `cas_gc_snapshot_generations_to_keep` and `cas_gc_shards`\n'
-        '* `cas_part_folder_cache_bytes`, `cas_part_folder_cache_max_entries`, and\n'
-        '  `cas_part_folder_cache_max_entry_bytes`\n'
-        '* `cas_manifest_decode_cache_bytes`\n'
-        '* `cas_gc_meta_pool_size` and `cas_gc_io_concurrency`\n'
-        '* `cas_attempt_timeout_ms` and `cas_lease_safety_margin_ms`\n'
-        '* `cas_unsafe_remount_no_delay`\n'
-        '* `cas_staging_backend`\n'
-        '\n'
-        'The server-wide `cas_blob_upload_pool_size` setting SHALL control parallel blob\n'
-        'uploads and SHALL reject zero. `cas_gc_read_concurrency` SHALL be rejected\n'
-        'without an alias; the supported name is `cas_gc_io_concurrency`.\n'
-        '\n'
+        "[ClickHouse] SHALL support the documented core [CAS] disk settings:\n"
+        "\n"
+        "* `cas_scratch_path`\n"
+        "* `cas_gc_enabled` and `cas_gc_interval_sec`\n"
+        "* `cas_mount_lease_ttl_ms` and `cas_mount_renew_period_ms`\n"
+        "* `cas_gc_snapshot_generations_to_keep` and `cas_gc_shards`\n"
+        "* `cas_part_folder_cache_bytes`, `cas_part_folder_cache_max_entries`, and\n"
+        "  `cas_part_folder_cache_max_entry_bytes`\n"
+        "* `cas_manifest_decode_cache_bytes`\n"
+        "* `cas_gc_meta_pool_size` and `cas_gc_io_concurrency`\n"
+        "* `cas_attempt_timeout_ms` and `cas_lease_safety_margin_ms`\n"
+        "* `cas_unsafe_remount_no_delay`\n"
+        "* `cas_staging_backend`\n"
+        "\n"
+        "The server-wide `cas_blob_upload_pool_size` setting SHALL control parallel blob\n"
+        "uploads and SHALL reject zero. `cas_gc_read_concurrency` SHALL be rejected\n"
+        "without an alias; the supported name is `cas_gc_io_concurrency`.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.12'
+    num="4.2.12",
 )
 
 RQ_SRS_048_CAS_Disk_LeaseTiming = Requirement(
-    name='RQ.SRS-048.CAS.Disk.LeaseTiming',
-    version='2.0',
+    name="RQ.SRS-048.CAS.Disk.LeaseTiming",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL validate mount-lease timing before opening a writable disk.\n'
-        'With `cap` equal to `cas_attempt_timeout_ms` when `connect_timeout_ms = 0`, or\n'
-        'otherwise `min(connect_timeout_ms, cas_attempt_timeout_ms)`, and\n'
-        '`envelope = cas_attempt_timeout_ms + 2 * cap`, both of these conditions SHALL\n'
-        'hold:\n'
-        '\n'
-        '* `envelope + cas_lease_safety_margin_ms < cas_mount_lease_ttl_ms`\n'
-        '* `cas_mount_renew_period_ms + 2 * envelope + cas_lease_safety_margin_ms <\n'
-        '  cas_mount_lease_ttl_ms`\n'
-        '\n'
-        '`cas_mount_lease_ttl_ms` SHALL be a per-server setting: how long this server\n'
-        'may keep writing after its last confirmed renewal. Every observer of a mount\n'
-        'slot — the [GC] floor, a same-server restart, and a self-remount reclaim —\n'
-        'SHALL wait at least the lease the holder declares in its slot body before\n'
-        'treating an unchanged slot token as a dead holder, so a server configured with\n'
-        'a longer TTL SHALL NOT be fenced inside its own right to write by an observer\n'
-        'configured with a shorter one. A slot body whose timestamps are missing,\n'
-        'equal, or reversed SHALL declare a lease of zero, so no observer waits less\n'
-        'than its own rule. Mixed values SHALL be safe in any order and SHALL NOT\n'
-        'require stopping every pool member to change.\n'
-        '\n'
+        "[ClickHouse] SHALL validate mount-lease timing before opening a writable disk.\n"
+        "With `cap` equal to `cas_attempt_timeout_ms` when `connect_timeout_ms = 0`, or\n"
+        "otherwise `min(connect_timeout_ms, cas_attempt_timeout_ms)`, and\n"
+        "`envelope = cas_attempt_timeout_ms + 2 * cap`, both of these conditions SHALL\n"
+        "hold:\n"
+        "\n"
+        "* `envelope + cas_lease_safety_margin_ms < cas_mount_lease_ttl_ms`\n"
+        "* `cas_mount_renew_period_ms + 2 * envelope + cas_lease_safety_margin_ms <\n"
+        "  cas_mount_lease_ttl_ms`\n"
+        "\n"
+        "`cas_mount_lease_ttl_ms` SHALL be a per-server setting: how long this server\n"
+        "may keep writing after its last confirmed renewal. Every observer of a mount\n"
+        "slot — the [GC] floor, a same-server restart, and a self-remount reclaim —\n"
+        "SHALL wait at least the lease the holder declares in its slot body before\n"
+        "treating an unchanged slot token as a dead holder, so a server configured with\n"
+        "a longer TTL SHALL NOT be fenced inside its own right to write by an observer\n"
+        "configured with a shorter one. A slot body whose timestamps are missing,\n"
+        "equal, or reversed SHALL declare a lease of zero, so no observer waits less\n"
+        "than its own rule. Mixed values SHALL be safe in any order and SHALL NOT\n"
+        "require stopping every pool member to change.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.13'
+    num="4.2.13",
 )
 
 RQ_SRS_048_CAS_Disk_Staging = Requirement(
-    name='RQ.SRS-048.CAS.Disk.Staging',
-    version='2.0',
+    name="RQ.SRS-048.CAS.Disk.Staging",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `cas_staging_backend = local` and\n'
-        '`cas_staging_backend = s3`. S3 staging SHALL require native same-store copy on\n'
-        'a writable mount and SHALL fail closed rather than silently fall back to local\n'
-        'staging when that capability is unavailable.\n'
-        '\n'
-        'An aborted transaction SHALL delete its S3 staging object on a best-effort\n'
-        'basis, as a commit does, instead of leaving it until the next mount of the same\n'
-        '`cas_server_root_id`. An S3 staging key SHALL carry the writer epoch\n'
-        '(`staging/<cas_server_root_id>/<epoch>/<random>.tmp`), and the startup sweep\n'
-        'SHALL delete only earlier epochs, so a paused older process SHALL NOT delete\n'
+        "[ClickHouse] SHALL support `cas_staging_backend = local` and\n"
+        "`cas_staging_backend = s3`. S3 staging SHALL require native same-store copy on\n"
+        "a writable mount and SHALL fail closed rather than silently fall back to local\n"
+        "staging when that capability is unavailable.\n"
+        "\n"
+        "An aborted transaction SHALL delete its S3 staging object on a best-effort\n"
+        "basis, as a commit does, instead of leaving it until the next mount of the same\n"
+        "`cas_server_root_id`. An S3 staging key SHALL carry the writer epoch\n"
+        "(`staging/<cas_server_root_id>/<epoch>/<random>.tmp`), and the startup sweep\n"
+        "SHALL delete only earlier epochs, so a paused older process SHALL NOT delete\n"
         "its successor's staging. An upload killed mid-way is invisible to object `LIST`\n"
         "and is never swept by [CAS]; operators SHALL configure the bucket's\n"
-        '`AbortIncompleteMultipartUpload` lifecycle rule.\n'
-        '\n'
+        "`AbortIncompleteMultipartUpload` lifecycle rule.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.14'
+    num="4.2.14",
 )
 
 RQ_SRS_048_CAS_Disk_ConnectionReuse = Requirement(
-    name='RQ.SRS-048.CAS.Disk.ConnectionReuse',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.ConnectionReuse",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL accept generic object-storage connection settings in a [CAS]\n'
-        'disk block. The documented production configuration SHOULD use\n'
-        '`http_keep_alive_timeout = 30` and `http_keep_alive_max_requests = 10000` to\n'
-        'avoid exhausting ephemeral ports during wide-part and merge workloads.\n'
-        '\n'
+        "[ClickHouse] SHALL accept generic object-storage connection settings in a [CAS]\n"
+        "disk block. The documented production configuration SHOULD use\n"
+        "`http_keep_alive_timeout = 30` and `http_keep_alive_max_requests = 10000` to\n"
+        "avoid exhausting ephemeral ports during wide-part and merge workloads.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.15'
+    num="4.2.15",
 )
 
 RQ_SRS_048_CAS_Disk_BlobHash = Requirement(
-    name='RQ.SRS-048.CAS.Disk.BlobHash',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.BlobHash",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support selecting the pool blob content-hash function with\n'
-        '`cas_blob_hash` (`cityhash128` default, `xxh3-128`, or `sha256`). The algorithm\n'
-        'SHALL be recorded in the pool at creation; a mismatching config SHALL be refused\n'
-        'at mount. `cas_blob_hash_allow_new` SHALL be the explicit opt-in that admits a\n'
-        'second algorithm into an existing pool.\n'
-        '\n'
+        "[ClickHouse] SHALL support selecting the pool blob content-hash function with\n"
+        "`cas_blob_hash` (`cityhash128` default, `xxh3-128`, or `sha256`). The algorithm\n"
+        "SHALL be recorded in the pool at creation; a mismatching config SHALL be refused\n"
+        "at mount. `cas_blob_hash_allow_new` SHALL be the explicit opt-in that admits a\n"
+        "second algorithm into an existing pool.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.16'
+    num="4.2.16",
 )
 
 RQ_SRS_048_CAS_Disk_Backends = Requirement(
-    name='RQ.SRS-048.CAS.Disk.Backends',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Disk.Backends",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support [CAS] on AWS S3 (`ETag` conditional dialect) and on\n'
-        'the `local` object-storage backend (single-node / demo). Google Cloud Storage\n'
-        'SHALL use the generation-token dialect (`http_client = gcs_hmac` or\n'
-        '`gcp_oauth`). Other S3-compatible stores SHALL be admitted only when the mount\n'
-        'capability probe confirms they enforce conditional operations. Azure Blob is\n'
-        'specified under\n'
-        '[RQ.SRS-048.CAS.Restrictions.Azure](#rqsrs-048casrestrictionsazure).\n'
-        '\n'
+        "[ClickHouse] SHALL support [CAS] on AWS S3 (`ETag` conditional dialect) and on\n"
+        "the `local` object-storage backend (single-node / demo). Google Cloud Storage\n"
+        "SHALL use the generation-token dialect (`http_client = gcs_hmac` or\n"
+        "`gcp_oauth`). Other S3-compatible stores SHALL be admitted only when the mount\n"
+        "capability probe confirms they enforce conditional operations. Azure Blob is\n"
+        "specified under\n"
+        "[RQ.SRS-048.CAS.Restrictions.Azure](#rqsrs-048casrestrictionsazure).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.2.17'
+    num="4.2.17",
 )
 
 RQ_SRS_048_CAS_ObjectModel = Requirement(
-    name='RQ.SRS-048.CAS.ObjectModel',
-    version='1.0',
+    name="RQ.SRS-048.CAS.ObjectModel",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL store [MergeTree] parts on a [CAS] disk as content-addressed\n'
-        'objects in the pool, consisting of blobs, part manifests, refs, and a blob\n'
-        'condemnation-marker sidecar, rather than as ordinary per-table part path copies\n'
-        'alone. There is no [CAS] state in Keeper; pool bookkeeping lives in the bucket.\n'
-        '\n'
+        "[ClickHouse] SHALL store [MergeTree] parts on a [CAS] disk as content-addressed\n"
+        "objects in the pool, consisting of blobs, part manifests, refs, and a blob\n"
+        "condemnation-marker sidecar, rather than as ordinary per-table part path copies\n"
+        "alone. There is no [CAS] state in Keeper; pool bookkeeping lives in the bucket.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.3.1'
+    num="4.3.1",
 )
 
 RQ_SRS_048_CAS_ObjectModel_Blobs = Requirement(
-    name='RQ.SRS-048.CAS.ObjectModel.Blobs',
-    version='1.0',
+    name="RQ.SRS-048.CAS.ObjectModel.Blobs",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL store content-addressed file payloads as immutable blob\n'
-        'objects under a pool-global `blobs/` prefix, keyed by content hash, so identical\n'
-        'bytes MAY be shared across tables and servers in the same pool.\n'
-        '\n'
+        "[ClickHouse] SHALL store content-addressed file payloads as immutable blob\n"
+        "objects under a pool-global `blobs/` prefix, keyed by content hash, so identical\n"
+        "bytes MAY be shared across tables and servers in the same pool.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.3.2'
+    num="4.3.2",
 )
 
 RQ_SRS_048_CAS_ObjectModel_Manifests = Requirement(
-    name='RQ.SRS-048.CAS.ObjectModel.Manifests',
-    version='1.0',
+    name="RQ.SRS-048.CAS.ObjectModel.Manifests",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL store an immutable part manifest that lists the files\n'
-        'belonging to one [MergeTree] part and their blob (or inline) placements.\n'
-        '\n'
+        "[ClickHouse] SHALL store an immutable part manifest that lists the files\n"
+        "belonging to one [MergeTree] part and their blob (or inline) placements.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.3.3'
+    num="4.3.3",
 )
 
 RQ_SRS_048_CAS_ObjectModel_Refs = Requirement(
-    name='RQ.SRS-048.CAS.ObjectModel.Refs',
-    version='1.0',
+    name="RQ.SRS-048.CAS.ObjectModel.Refs",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL maintain logical mutable refs that map part names to\n'
-        'manifests. Refs SHALL be the mutable layer that changes when parts are created,\n'
-        'merged, mutated, or dropped. Their physical state SHALL use the append-only\n'
-        'ref-stream representation specified by\n'
-        '[RQ.SRS-048.CAS.ObjectModel.PhysicalRefs](#rqsrs-048casobjectmodelphysicalrefs).\n'
-        '\n'
+        "[ClickHouse] SHALL maintain logical mutable refs that map part names to\n"
+        "manifests. Refs SHALL be the mutable layer that changes when parts are created,\n"
+        "merged, mutated, or dropped. Their physical state SHALL use the append-only\n"
+        "ref-stream representation specified by\n"
+        "[RQ.SRS-048.CAS.ObjectModel.PhysicalRefs](#rqsrs-048casobjectmodelphysicalrefs).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.3.4'
+    num="4.3.4",
 )
 
 RQ_SRS_048_CAS_ObjectModel_Immutability = Requirement(
-    name='RQ.SRS-048.CAS.ObjectModel.Immutability',
-    version='1.0',
+    name="RQ.SRS-048.CAS.ObjectModel.Immutability",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL treat blobs and manifests as immutable after publish. Logical\n'
-        'part changes SHALL produce new parts (and therefore new manifests / ref updates)\n'
-        'rather than rewriting existing blob or manifest identities in place.\n'
-        '\n'
+        "[ClickHouse] SHALL treat blobs and manifests as immutable after publish. Logical\n"
+        "part changes SHALL produce new parts (and therefore new manifests / ref updates)\n"
+        "rather than rewriting existing blob or manifest identities in place.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.3.5'
+    num="4.3.5",
 )
 
 RQ_SRS_048_CAS_ObjectModel_PhysicalRefs = Requirement(
-    name='RQ.SRS-048.CAS.ObjectModel.PhysicalRefs',
-    version='1.1',
+    name="RQ.SRS-048.CAS.ObjectModel.PhysicalRefs",
+    version="1.1",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL persist logical refs as append-only `_log` records with\n'
-        'compacted `_snap` snapshots and `_ckpt` checkpoints under opaque namespace\n'
-        '`life_id` values. Dropping and recreating a logical namespace name SHALL mint a\n'
-        'new `life_id`; an old physical life SHALL NOT alias the new namespace.\n'
-        '`cas_server_root_id` SHALL root ownership, manifest, loose-root, and staging\n'
-        'subtrees, but SHALL NOT be embedded in ref-stream keys.\n'
-        '\n'
-        'A namespace runtime admitted from a cold path SHALL NOT be published for a\n'
-        'life retired while that admission was in flight, and a runtime whose recovered\n'
-        'state is terminal SHALL be refused. A retirement observed during a cold\n'
-        'admission SHALL make the admission fail with a retryable error that re-reads\n'
-        'the catalog, so a table dropped and re-created under the same UUID SHALL NOT\n'
-        'acknowledge files into a dead life that the janitor then deletes.\n'
-        '\n'
+        "[ClickHouse] SHALL persist logical refs as append-only `_log` records with\n"
+        "compacted `_snap` snapshots and `_ckpt` checkpoints under opaque namespace\n"
+        "`life_id` values. Dropping and recreating a logical namespace name SHALL mint a\n"
+        "new `life_id`; an old physical life SHALL NOT alias the new namespace.\n"
+        "`cas_server_root_id` SHALL root ownership, manifest, loose-root, and staging\n"
+        "subtrees, but SHALL NOT be embedded in ref-stream keys.\n"
+        "\n"
+        "A namespace runtime admitted from a cold path SHALL NOT be published for a\n"
+        "life retired while that admission was in flight, and a runtime whose recovered\n"
+        "state is terminal SHALL be refused. A retirement observed during a cold\n"
+        "admission SHALL make the admission fail with a retryable error that re-reads\n"
+        "the catalog, so a table dropped and re-created under the same UUID SHALL NOT\n"
+        "acknowledge files into a dead life that the janitor then deletes.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.3.6'
+    num="4.3.6",
 )
 
 RQ_SRS_048_CAS_ObjectModel_Catalog = Requirement(
-    name='RQ.SRS-048.CAS.ObjectModel.Catalog',
-    version='1.0',
+    name="RQ.SRS-048.CAS.ObjectModel.Catalog",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL keep one pool-wide namespace catalog object as the sole\n'
-        'authority for which namespaces exist, read on every [GC] fold round and every\n'
-        'ref-table recovery and mutated by one token-compare-and-swap write per\n'
-        'lifecycle transition. Its entries SHALL be canonically ordered by namespace\n'
-        'bytes, strictly ascending and without a duplicate name, enforced by both the\n'
-        'encoder and the decoder, so an out-of-order or duplicate-keyed catalog SHALL\n'
-        'NOT become durable.\n'
-        '\n'
-        'Each row SHALL carry the namespace name, a state of `Creating`, `Live`, or\n'
+        "[ClickHouse] SHALL keep one pool-wide namespace catalog object as the sole\n"
+        "authority for which namespaces exist, read on every [GC] fold round and every\n"
+        "ref-table recovery and mutated by one token-compare-and-swap write per\n"
+        "lifecycle transition. Its entries SHALL be canonically ordered by namespace\n"
+        "bytes, strictly ascending and without a duplicate name, enforced by both the\n"
+        "encoder and the decoder, so an out-of-order or duplicate-keyed catalog SHALL\n"
+        "NOT become durable.\n"
+        "\n"
+        "Each row SHALL carry the namespace name, a state of `Creating`, `Live`, or\n"
         "`Removing`, a nonzero never-reused `life_id`, the creating writer's fence\n"
-        'identity (required for `Creating`, forbidden otherwise), and the [GC] round\n'
-        'observed when removal began (required for `Removing`, absent otherwise). State\n'
-        'values SHALL be append-only on the wire, never renumbered or repurposed, so a\n'
-        'catalog written by one build stays readable by another.\n'
-        '\n'
-        'A row SHALL advance `Creating` to `Live` to `Removing` to absent. A stalled\n'
-        '`Creating` row SHALL NOT be stolen while its creator fence is still live, and\n'
-        'SHALL be completed by a fresh opener only once that fence is provably dead. A\n'
-        'namespace name SHALL become creatable again only after its previous row is\n'
-        'completely gone, and SHALL then take a brand-new `life_id`.\n'
-        '\n'
+        "identity (required for `Creating`, forbidden otherwise), and the [GC] round\n"
+        "observed when removal began (required for `Removing`, absent otherwise). State\n"
+        "values SHALL be append-only on the wire, never renumbered or repurposed, so a\n"
+        "catalog written by one build stays readable by another.\n"
+        "\n"
+        "A row SHALL advance `Creating` to `Live` to `Removing` to absent. A stalled\n"
+        "`Creating` row SHALL NOT be stolen while its creator fence is still live, and\n"
+        "SHALL be completed by a fresh opener only once that fence is provably dead. A\n"
+        "namespace name SHALL become creatable again only after its previous row is\n"
+        "completely gone, and SHALL then take a brand-new `life_id`.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.3.7'
+    num="4.3.7",
 )
 
 RQ_SRS_048_CAS_ObjectModel_FormatGeneration = Requirement(
-    name='RQ.SRS-048.CAS.ObjectModel.FormatGeneration',
-    version='1.0',
+    name="RQ.SRS-048.CAS.ObjectModel.FormatGeneration",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL record a `min_reader_generation` in the pool and SHALL\n'
-        'refuse to mount a pool whose recorded generation is newer than the generation\n'
-        'this build can read. A ref log that carries a record of a generation above 1\n'
-        '(currently `Move`, see\n'
-        '[RQ.SRS-048.CAS.Write.PartRename](#rqsrs-048caswritepartrename)) SHALL be\n'
-        'stamped with that generation, and the first writable mount by a build that\n'
+        "[ClickHouse] SHALL record a `min_reader_generation` in the pool and SHALL\n"
+        "refuse to mount a pool whose recorded generation is newer than the generation\n"
+        "this build can read. A ref log that carries a record of a generation above 1\n"
+        "(currently `Move`, see\n"
+        "[RQ.SRS-048.CAS.Write.PartRename](#rqsrs-048caswritepartrename)) SHALL be\n"
+        "stamped with that generation, and the first writable mount by a build that\n"
         "emits it SHALL raise the pool's `min_reader_generation` once. Raising the\n"
-        'generation SHALL be one-way, so a build that predates it can no longer mount\n'
-        'that pool and operators SHALL upgrade every server in a pool before the first\n'
-        'writable mount.\n'
-        '\n'
+        "generation SHALL be one-way, so a build that predates it can no longer mount\n"
+        "that pool and operators SHALL upgrade every server in a pool before the first\n"
+        "writable mount.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.3.8'
+    num="4.3.8",
 )
 
 RQ_SRS_048_CAS_ObjectModel_ManifestLimits = Requirement(
-    name='RQ.SRS-048.CAS.ObjectModel.ManifestLimits',
-    version='1.0',
+    name="RQ.SRS-048.CAS.ObjectModel.ManifestLimits",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL apply write-path backpressure before publishing a part\n'
-        'manifest and reject one that exceeds any documented limit: 1,048,576 entries,\n'
-        '256 MiB of encoded text, 16 MiB of total inline content, or 1 MiB for one\n'
-        'inline entry.\n'
-        '\n'
+        "[ClickHouse] SHALL apply write-path backpressure before publishing a part\n"
+        "manifest and reject one that exceeds any documented limit: 1,048,576 entries,\n"
+        "256 MiB of encoded text, 16 MiB of total inline content, or 1 MiB for one\n"
+        "inline entry.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.3.9'
+    num="4.3.9",
 )
 
 RQ_SRS_048_CAS_Write_Publish = Requirement(
-    name='RQ.SRS-048.CAS.Write.Publish',
-    version='1.1',
+    name="RQ.SRS-048.CAS.Write.Publish",
+    version="1.1",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL publish one logical part in this durable order:\n'
-        '\n'
-        '1. stage and create the immutable manifest;\n'
-        '2. append the ref precommit;\n'
-        '3. materialize or adopt every required blob;\n'
-        '4. promote the precommit to a committed ref.\n'
-        '\n'
-        'Promotion SHALL validate the live precommit and its dependency proofs. It\n'
-        'SHALL reuse the proof recorded when the manifest was staged instead of reading\n'
-        'the manifest back, and cleanup of an abandoned staged manifest SHALL delete it\n'
-        'by the recorded incarnation without a preliminary `HEAD`. Manifest staging\n'
-        'SHALL NOT race the orphan sweep into deleting a committed manifest. An\n'
-        'unresolved append or promotion SHALL be treated as an uncertain outcome and\n'
-        'reconciled or retried; it SHALL NOT be treated as proof that the write did not\n'
-        'land. Which of the three commit outcomes a failure reports is specified by\n'
-        '[RQ.SRS-048.CAS.Write.CommitOutcome](#rqsrs-048caswritecommitoutcome).\n'
-        '\n'
+        "[ClickHouse] SHALL publish one logical part in this durable order:\n"
+        "\n"
+        "1. stage and create the immutable manifest;\n"
+        "2. append the ref precommit;\n"
+        "3. materialize or adopt every required blob;\n"
+        "4. promote the precommit to a committed ref.\n"
+        "\n"
+        "Promotion SHALL validate the live precommit and its dependency proofs. It\n"
+        "SHALL reuse the proof recorded when the manifest was staged instead of reading\n"
+        "the manifest back, and cleanup of an abandoned staged manifest SHALL delete it\n"
+        "by the recorded incarnation without a preliminary `HEAD`. Manifest staging\n"
+        "SHALL NOT race the orphan sweep into deleting a committed manifest. An\n"
+        "unresolved append or promotion SHALL be treated as an uncertain outcome and\n"
+        "reconciled or retried; it SHALL NOT be treated as proof that the write did not\n"
+        "land. Which of the three commit outcomes a failure reports is specified by\n"
+        "[RQ.SRS-048.CAS.Write.CommitOutcome](#rqsrs-048caswritecommitoutcome).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.4.1'
+    num="4.4.1",
 )
 
 RQ_SRS_048_CAS_Write_BlobMaterialization = Requirement(
-    name='RQ.SRS-048.CAS.Write.BlobMaterialization',
-    version='2.0',
+    name="RQ.SRS-048.CAS.Write.BlobMaterialization",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL begin each blob materialization attempt with `HEAD` and\n'
-        'SHALL adopt a present body only when the freshness marker read after that\n'
-        '`HEAD` reads `Clean`. A present body whose marker is absent SHALL be\n'
-        'republished like an absent body and SHALL NOT be adopted by backfilling the\n'
-        'marker: [GC] can delete a body and then its marker between the two reads, so\n'
-        'an absent marker is not proof that the body is live. A `Condemned` body SHALL\n'
-        'be republished under a new incarnation. An absent body SHALL be published\n'
-        'unconditionally, and a retry SHALL restart from `HEAD`. A backend token used\n'
-        'for exact deletion SHALL continue to identify the same content for that\n'
-        'incarnation (`TOKEN` implies `CONTENT`). A publication started on an absent\n'
-        'marker SHALL be counted in `CASMetaAbsentRepublish`.\n'
-        '\n'
-        '[GC] SHALL remove a condemned marker together with its body even when the\n'
-        'graduation gate re-stamped that marker at a later round, so a marker SHALL NOT\n'
-        'outlive the body it describes.\n'
-        '\n'
+        "[ClickHouse] SHALL begin each blob materialization attempt with `HEAD` and\n"
+        "SHALL adopt a present body only when the freshness marker read after that\n"
+        "`HEAD` reads `Clean`. A present body whose marker is absent SHALL be\n"
+        "republished like an absent body and SHALL NOT be adopted by backfilling the\n"
+        "marker: [GC] can delete a body and then its marker between the two reads, so\n"
+        "an absent marker is not proof that the body is live. A `Condemned` body SHALL\n"
+        "be republished under a new incarnation. An absent body SHALL be published\n"
+        "unconditionally, and a retry SHALL restart from `HEAD`. A backend token used\n"
+        "for exact deletion SHALL continue to identify the same content for that\n"
+        "incarnation (`TOKEN` implies `CONTENT`). A publication started on an absent\n"
+        "marker SHALL be counted in `CASMetaAbsentRepublish`.\n"
+        "\n"
+        "[GC] SHALL remove a condemned marker together with its body even when the\n"
+        "graduation gate re-stamped that marker at a later round, so a marker SHALL NOT\n"
+        "outlive the body it describes.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.4.2'
+    num="4.4.2",
 )
 
 RQ_SRS_048_CAS_Write_BlobPublishRetries = Requirement(
-    name='RQ.SRS-048.CAS.Write.BlobPublishRetries',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Write.BlobPublishRetries",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL send each object-creating request of a blob publication at\n'
-        'most once. `PutObject`, `CopyObject`, and `CompleteMultipartUpload` SHALL NOT\n'
-        'be resent by the object-storage client, because a resend carries the same\n'
-        'bytes and therefore the same backend token, which can resurrect an incarnation\n'
-        'that [GC] has already condemned and deleted and leave a committed reference\n'
-        'without data. `CreateMultipartUpload`, `UploadPart`, and `UploadPartCopy`\n'
-        'SHALL keep their ordinary retries, so a large multipart blob still survives\n'
-        'throttling. A copy made under the single-attempt rule SHALL use native\n'
-        'same-store copy only and SHALL reject any other copy mode with\n'
-        '`BAD_ARGUMENTS`.\n'
-        '\n'
-        'Retry SHALL happen one level up: the [CAS] publish loop SHALL re-observe the\n'
-        'key per\n'
-        '[RQ.SRS-048.CAS.Write.BlobMaterialization](#rqsrs-048caswriteblobmaterialization)\n'
-        'and publish a fresh envelope under a new incarnation tag. Each failed attempt\n'
-        'SHALL be counted in `CASBlobPublishAttemptFailed`, and a publication that ends\n'
-        'in an exception after a failed attempt in `CASBlobPublishGaveUp`. The first\n'
-        'failed attempt SHALL be logged below `Warning`, so a single retried failure\n'
-        'does not reach a client that requested warning-level logs.\n'
-        '\n'
+        "[ClickHouse] SHALL send each object-creating request of a blob publication at\n"
+        "most once. `PutObject`, `CopyObject`, and `CompleteMultipartUpload` SHALL NOT\n"
+        "be resent by the object-storage client, because a resend carries the same\n"
+        "bytes and therefore the same backend token, which can resurrect an incarnation\n"
+        "that [GC] has already condemned and deleted and leave a committed reference\n"
+        "without data. `CreateMultipartUpload`, `UploadPart`, and `UploadPartCopy`\n"
+        "SHALL keep their ordinary retries, so a large multipart blob still survives\n"
+        "throttling. A copy made under the single-attempt rule SHALL use native\n"
+        "same-store copy only and SHALL reject any other copy mode with\n"
+        "`BAD_ARGUMENTS`.\n"
+        "\n"
+        "Retry SHALL happen one level up: the [CAS] publish loop SHALL re-observe the\n"
+        "key per\n"
+        "[RQ.SRS-048.CAS.Write.BlobMaterialization](#rqsrs-048caswriteblobmaterialization)\n"
+        "and publish a fresh envelope under a new incarnation tag. Each failed attempt\n"
+        "SHALL be counted in `CASBlobPublishAttemptFailed`, and a publication that ends\n"
+        "in an exception after a failed attempt in `CASBlobPublishGaveUp`. The first\n"
+        "failed attempt SHALL be logged below `Warning`, so a single retried failure\n"
+        "does not reach a client that requested warning-level logs.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.4.3'
+    num="4.4.3",
 )
 
 RQ_SRS_048_CAS_Write_CommitOutcome = Requirement(
-    name='RQ.SRS-048.CAS.Write.CommitOutcome',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Write.CommitOutcome",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL state, in the error of a failed ref-log commit, which of\n'
-        'three outcomes applies, so a client can tell whether retrying may duplicate\n'
-        'the write:\n'
-        '\n'
-        '* the transaction is durable and only the `_ckpt` frontier publish failed;\n'
-        '* the outcome is unknown;\n'
-        '* the write is not durable.\n'
-        '\n'
-        'The original error SHALL be kept inside that message. A give-up while\n'
-        'publishing the checkpoint SHALL report its real cause — policy deadline,\n'
-        'lease deadline, or unresolved — rather than a generic contention message.\n'
-        'This requirement constrains the message, not the behavior: error codes for\n'
-        '`DB::Exception` SHALL be unchanged.\n'
-        '\n'
+        "[ClickHouse] SHALL state, in the error of a failed ref-log commit, which of\n"
+        "three outcomes applies, so a client can tell whether retrying may duplicate\n"
+        "the write:\n"
+        "\n"
+        "* the transaction is durable and only the `_ckpt` frontier publish failed;\n"
+        "* the outcome is unknown;\n"
+        "* the write is not durable.\n"
+        "\n"
+        "The original error SHALL be kept inside that message. A give-up while\n"
+        "publishing the checkpoint SHALL report its real cause — policy deadline,\n"
+        "lease deadline, or unresolved — rather than a generic contention message.\n"
+        "This requirement constrains the message, not the behavior: error codes for\n"
+        "`DB::Exception` SHALL be unchanged.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.4.4'
+    num="4.4.4",
 )
 
 RQ_SRS_048_CAS_Write_PartRename = Requirement(
-    name='RQ.SRS-048.CAS.Write.PartRename',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Write.PartRename",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL rename a committed part on a [CAS] disk with a single\n'
-        'ref-log owner `Move` record rather than by republishing the part manifest, so\n'
-        'a rename costs no additional manifest write and no ref drop. A ref log that\n'
-        'carries a `Move` SHALL be stamped manifest format generation 2 per\n'
-        '[RQ.SRS-048.CAS.ObjectModel.FormatGeneration](#rqsrs-048casobjectmodelformatgeneration).\n'
-        'An ownership conflict raised on that path SHALL use `CAS_OWNERSHIP_CONFLICT`\n'
-        'and SHALL be counted in `CASOwnershipConflict`.\n'
-        '\n'
+        "[ClickHouse] SHALL rename a committed part on a [CAS] disk with a single\n"
+        "ref-log owner `Move` record rather than by republishing the part manifest, so\n"
+        "a rename costs no additional manifest write and no ref drop. A ref log that\n"
+        "carries a `Move` SHALL be stamped manifest format generation 2 per\n"
+        "[RQ.SRS-048.CAS.ObjectModel.FormatGeneration](#rqsrs-048casobjectmodelformatgeneration).\n"
+        "An ownership conflict raised on that path SHALL use `CAS_OWNERSHIP_CONFLICT`\n"
+        "and SHALL be counted in `CASOwnershipConflict`.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.4.5'
+    num="4.4.5",
 )
 
 RQ_SRS_048_CAS_Write_HashCollision = Requirement(
-    name='RQ.SRS-048.CAS.Write.HashCollision',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Write.HashCollision",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL use hash equality as blob identity and SHALL NOT claim that a\n'
-        '`HEAD`-only adoption compares the stored body with the incoming payload.\n'
-        '`cityhash128` SHALL remain the compatibility default, while `sha256` SHALL be\n'
-        'the documented choice when mutually untrusted writers share a pool or\n'
-        'collision resistance is required.\n'
-        '\n'
+        "[ClickHouse] SHALL use hash equality as blob identity and SHALL NOT claim that a\n"
+        "`HEAD`-only adoption compares the stored body with the incoming payload.\n"
+        "`cityhash128` SHALL remain the compatibility default, while `sha256` SHALL be\n"
+        "the documented choice when mutually untrusted writers share a pool or\n"
+        "collision resistance is required.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.4.6'
+    num="4.4.6",
 )
 
 RQ_SRS_048_CAS_Read = Requirement(
-    name='RQ.SRS-048.CAS.Read',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Read",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL resolve a part ref to its immutable manifest and serve each\n'
-        'file from its manifest entry. Inline entries SHALL require no additional\n'
-        'object-store request. Blob entries SHALL use a ranged `GET` bounded to the blob\n'
-        'payload, excluding the blob envelope. Verbatim files SHALL use a plain object\n'
-        'read.\n'
-        '\n'
+        "[ClickHouse] SHALL resolve a part ref to its immutable manifest and serve each\n"
+        "file from its manifest entry. Inline entries SHALL require no additional\n"
+        "object-store request. Blob entries SHALL use a ranged `GET` bounded to the blob\n"
+        "payload, excluding the blob envelope. Verbatim files SHALL use a plain object\n"
+        "read.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.5.1'
+    num="4.5.1",
 )
 
 RQ_SRS_048_CAS_Read_ManifestValidation = Requirement(
-    name='RQ.SRS-048.CAS.Read.ManifestValidation',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Read.ManifestValidation",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL read and validate a manifest body before caching it. A live\n'
-        'ref naming a missing manifest SHALL raise `FILE_DOESNT_EXIST`; a manifest whose\n'
-        'decoded `ref` or `root_namespace_id` does not match the requested manifest key\n'
-        'SHALL raise `CORRUPTED_DATA`.\n'
-        '\n'
+        "[ClickHouse] SHALL read and validate a manifest body before caching it. A live\n"
+        "ref naming a missing manifest SHALL raise `FILE_DOESNT_EXIST`; a manifest whose\n"
+        "decoded `ref` or `root_namespace_id` does not match the requested manifest key\n"
+        "SHALL raise `CORRUPTED_DATA`.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.5.2'
+    num="4.5.2",
 )
 
 RQ_SRS_048_CAS_Read_Caches = Requirement(
-    name='RQ.SRS-048.CAS.Read.Caches',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Read.Caches",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL cache decoded manifests by immutable `ManifestId` and\n'
-        'part-folder views by part-ref key. A validated cache hit SHALL perform no\n'
-        'object-store request. Setting `cas_manifest_decode_cache_bytes = 0` or\n'
-        '`cas_part_folder_cache_bytes = 0` SHALL disable the corresponding retention\n'
-        'without weakening validation. Promote and repoint SHALL invalidate the\n'
-        'part-folder view, and concurrent cold readers of one view SHALL coalesce into a\n'
-        'single build.\n'
-        '\n'
+        "[ClickHouse] SHALL cache decoded manifests by immutable `ManifestId` and\n"
+        "part-folder views by part-ref key. A validated cache hit SHALL perform no\n"
+        "object-store request. Setting `cas_manifest_decode_cache_bytes = 0` or\n"
+        "`cas_part_folder_cache_bytes = 0` SHALL disable the corresponding retention\n"
+        "without weakening validation. Promote and repoint SHALL invalidate the\n"
+        "part-folder view, and concurrent cold readers of one view SHALL coalesce into a\n"
+        "single build.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.5.3'
+    num="4.5.3",
 )
 
 RQ_SRS_048_CAS_Read_DirectoryProbes = Requirement(
-    name='RQ.SRS-048.CAS.Read.DirectoryProbes',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Read.DirectoryProbes",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL answer `existsDirectory` and `listDirectory` inside a\n'
-        'resolved part from the part manifest: a plain file is not a directory, while a\n'
-        'nested directory exists and lists its children. These probes SHALL NOT issue\n'
-        'an object-store `LIST`. Paths that cannot be resolved as a part MAY use the\n'
-        'ordinary listing fallback. Part-load listing cost SHALL not grow with the\n'
-        'number of files in each part.\n'
-        '\n'
+        "[ClickHouse] SHALL answer `existsDirectory` and `listDirectory` inside a\n"
+        "resolved part from the part manifest: a plain file is not a directory, while a\n"
+        "nested directory exists and lists its children. These probes SHALL NOT issue\n"
+        "an object-store `LIST`. Paths that cannot be resolved as a part MAY use the\n"
+        "ordinary listing fallback. Part-load listing cost SHALL not grow with the\n"
+        "number of files in each part.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.5.4'
+    num="4.5.4",
 )
 
 RQ_SRS_048_CAS_Read_InFlight = Requirement(
-    name='RQ.SRS-048.CAS.Read.InFlight',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Read.InFlight",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'A part still inside an open write transaction SHALL NOT be visible through the\n'
-        'ordinary ref resolve. [ClickHouse] SHALL serve a read of such a part through\n'
-        'the explicit read-your-writes overlay of that transaction, so a writer sees its\n'
-        'own uncommitted files while other readers do not. The bare part directory\n'
-        'SHALL report as absent in that overlay, so cleanup of a rejected temporary part\n'
-        'is never mistaken for a real, resolvable part.\n'
-        '\n'
+        "A part still inside an open write transaction SHALL NOT be visible through the\n"
+        "ordinary ref resolve. [ClickHouse] SHALL serve a read of such a part through\n"
+        "the explicit read-your-writes overlay of that transaction, so a writer sees its\n"
+        "own uncommitted files while other readers do not. The bare part directory\n"
+        "SHALL report as absent in that overlay, so cleanup of a rejected temporary part\n"
+        "is never mistaken for a real, resolvable part.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.5.5'
+    num="4.5.5",
 )
 
 RQ_SRS_048_CAS_Read_ReadOnly = Requirement(
-    name='RQ.SRS-048.CAS.Read.ReadOnly',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Read.ReadOnly",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'A read-only or diagnostic [CAS] opener SHALL NOT claim mount ownership,\n'
-        'schedule [GC], or mint writer state. The backend SHALL reject mutating metadata\n'
-        'operations with a `READONLY`-class error even when a caller bypasses an\n'
-        'ordinary facade check.\n'
-        '\n'
+        "A read-only or diagnostic [CAS] opener SHALL NOT claim mount ownership,\n"
+        "schedule [GC], or mint writer state. The backend SHALL reject mutating metadata\n"
+        "operations with a `READONLY`-class error even when a caller bypasses an\n"
+        "ordinary facade check.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.5.6'
+    num="4.5.6",
 )
 
 RQ_SRS_048_CAS_MergeTree = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support the [MergeTree] engine family on a [CAS] disk without\n'
-        'requiring CAS-specific DDL beyond disk / policy selection.\n'
-        '\n'
+        "[ClickHouse] SHALL support the [MergeTree] engine family on a [CAS] disk without\n"
+        "requiring CAS-specific DDL beyond disk / policy selection.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.1'
+    num="4.6.1",
 )
 
 RQ_SRS_048_CAS_MergeTree_Transparency = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Transparency',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Transparency",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL preserve ordinary [MergeTree] logical behavior for tables on\n'
-        'a [CAS] disk. User-visible query results, part lifecycle semantics, and\n'
-        'supported `ALTER` / partition operations SHALL match non-CAS [MergeTree] unless\n'
-        'an explicit [CAS] restriction applies. [CAS] MUST NOT invent a separate SQL\n'
-        'dialect for everyday table use.\n'
-        '\n'
+        "[ClickHouse] SHALL preserve ordinary [MergeTree] logical behavior for tables on\n"
+        "a [CAS] disk. User-visible query results, part lifecycle semantics, and\n"
+        "supported `ALTER` / partition operations SHALL match non-CAS [MergeTree] unless\n"
+        "an explicit [CAS] restriction applies. [CAS] MUST NOT invent a separate SQL\n"
+        "dialect for everyday table use.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.2'
+    num="4.6.2",
 )
 
 RQ_SRS_048_CAS_MergeTree_Engines = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Engines',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Engines",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support the mainstream [MergeTree] engine family on a [CAS]\n'
-        'disk, including at least:\n'
-        '\n'
-        '* `MergeTree`\n'
-        '* `ReplicatedMergeTree`\n'
-        '* `ReplacingMergeTree` / `ReplicatedReplacingMergeTree`\n'
-        '* `SummingMergeTree` / `ReplicatedSummingMergeTree`\n'
-        '* `AggregatingMergeTree` / `ReplicatedAggregatingMergeTree`\n'
-        '* `CollapsingMergeTree` / `ReplicatedCollapsingMergeTree`\n'
-        '* `VersionedCollapsingMergeTree` / `ReplicatedVersionedCollapsingMergeTree`\n'
-        '\n'
+        "[ClickHouse] SHALL support the mainstream [MergeTree] engine family on a [CAS]\n"
+        "disk, including at least:\n"
+        "\n"
+        "* `MergeTree`\n"
+        "* `ReplicatedMergeTree`\n"
+        "* `ReplacingMergeTree` / `ReplicatedReplacingMergeTree`\n"
+        "* `SummingMergeTree` / `ReplicatedSummingMergeTree`\n"
+        "* `AggregatingMergeTree` / `ReplicatedAggregatingMergeTree`\n"
+        "* `CollapsingMergeTree` / `ReplicatedCollapsingMergeTree`\n"
+        "* `VersionedCollapsingMergeTree` / `ReplicatedVersionedCollapsingMergeTree`\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.3'
+    num="4.6.3",
 )
 
 RQ_SRS_048_CAS_MergeTree_InsertSelect = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.InsertSelect',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.InsertSelect",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `INSERT` and `SELECT` on [MergeTree] tables stored on\n'
-        'a [CAS] disk with the same logical results as on a non-CAS disk for the same\n'
-        'data.\n'
-        '\n'
+        "[ClickHouse] SHALL support `INSERT` and `SELECT` on [MergeTree] tables stored on\n"
+        "a [CAS] disk with the same logical results as on a non-CAS disk for the same\n"
+        "data.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.4'
+    num="4.6.4",
 )
 
 RQ_SRS_048_CAS_MergeTree_Merge = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Merge',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Merge",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support merges (`OPTIMIZE` / background merges) of parts on a\n'
-        '[CAS] disk. After merge, logical table contents SHALL remain correct and unused\n'
-        'source parts SHALL become eligible for [GC] reclaim when no longer referenced.\n'
-        '\n'
+        "[ClickHouse] SHALL support merges (`OPTIMIZE` / background merges) of parts on a\n"
+        "[CAS] disk. After merge, logical table contents SHALL remain correct and unused\n"
+        "source parts SHALL become eligible for [GC] reclaim when no longer referenced.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.5'
+    num="4.6.5",
 )
 
 RQ_SRS_048_CAS_MergeTree_Replicated = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Replicated',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Replicated",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ReplicatedMergeTree` tables on a shared [CAS] pool\n'
-        'so that replicas converge to the same logical data while each replica owns its\n'
-        'own ref namespace under a distinct `cas_server_root_id`.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ReplicatedMergeTree` tables on a shared [CAS] pool\n"
+        "so that replicas converge to the same logical data while each replica owns its\n"
+        "own ref namespace under a distinct `cas_server_root_id`.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.6'
+    num="4.6.6",
 )
 
 RQ_SRS_048_CAS_MergeTree_PartTypes = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.PartTypes',
-    version='2.0',
+    name="RQ.SRS-048.CAS.MergeTree.PartTypes",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support Wide, Compact, and Packed [MergeTree] parts on a\n'
-        '[CAS] disk. Projections, patch parts, detached parts, temporary parts, and\n'
-        'frozen/shadow parts SHALL be representable in the [CAS] object model.\n'
-        '\n'
+        "[ClickHouse] SHALL support Wide, Compact, and Packed [MergeTree] parts on a\n"
+        "[CAS] disk. Projections, patch parts, detached parts, temporary parts, and\n"
+        "frozen/shadow parts SHALL be representable in the [CAS] object model.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.7'
+    num="4.6.7",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_Schema = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.Schema',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.Schema",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support schema-changing `ALTER TABLE` operations on\n'
-        '[CAS]-backed [MergeTree] tables (for example add / drop / modify / rename\n'
-        'column, codec changes) with the same logical outcome as on non-CAS storage,\n'
-        'implemented via the ordinary new-part / drop-old-part [MergeTree] path.\n'
-        'The full [MergeTree] `ALTER TABLE` catalog is specified under\n'
-        '[RQ.SRS-048.CAS.MergeTree.Alter](#rqsrs-048casmergetreealter).\n'
-        '\n'
+        "[ClickHouse] SHALL support schema-changing `ALTER TABLE` operations on\n"
+        "[CAS]-backed [MergeTree] tables (for example add / drop / modify / rename\n"
+        "column, codec changes) with the same logical outcome as on non-CAS storage,\n"
+        "implemented via the ordinary new-part / drop-old-part [MergeTree] path.\n"
+        "The full [MergeTree] `ALTER TABLE` catalog is specified under\n"
+        "[RQ.SRS-048.CAS.MergeTree.Alter](#rqsrs-048casmergetreealter).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.8'
+    num="4.6.8",
 )
 
 RQ_SRS_048_CAS_MergeTree_Mutations = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Mutations',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Mutations",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support mutations on [CAS]-backed [MergeTree] tables. Where\n'
-        'Wide-part carry-forward applies, unchanged column blobs MAY be re-referenced\n'
-        'without re-upload; logical mutation results SHALL match non-CAS behavior.\n'
-        '\n'
+        "[ClickHouse] SHALL support mutations on [CAS]-backed [MergeTree] tables. Where\n"
+        "Wide-part carry-forward applies, unchanged column blobs MAY be re-referenced\n"
+        "without re-upload; logical mutation results SHALL match non-CAS behavior.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.9'
+    num="4.6.9",
 )
 
 RQ_SRS_048_CAS_MergeTree_LightweightDelete = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.LightweightDelete',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.LightweightDelete",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support lightweight deletes on [CAS]-backed [MergeTree]\n'
-        'tables with correct logical visibility of deleted rows.\n'
-        '\n'
+        "[ClickHouse] SHALL support lightweight deletes on [CAS]-backed [MergeTree]\n"
+        "tables with correct logical visibility of deleted rows.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.10'
+    num="4.6.10",
 )
 
 RQ_SRS_048_CAS_MergeTree_PatchParts = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.PatchParts',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.PatchParts",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support patch parts on [CAS]-backed [MergeTree] tables and\n'
-        'SHALL preserve patch-part durability across server restart.\n'
-        '\n'
+        "[ClickHouse] SHALL support patch parts on [CAS]-backed [MergeTree] tables and\n"
+        "SHALL preserve patch-part durability across server restart.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.11'
+    num="4.6.11",
 )
 
 RQ_SRS_048_CAS_MergeTree_Projections = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Projections',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Projections",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support [MergeTree] projections on a [CAS] disk. Projection\n'
-        'files SHALL be stored as nested entries of the parent part manifest (not as an\n'
+        "[ClickHouse] SHALL support [MergeTree] projections on a [CAS] disk. Projection\n"
+        "files SHALL be stored as nested entries of the parent part manifest (not as an\n"
         "independently GC'd projection ref namespace), and projection query results SHALL\n"
-        'match non-CAS behavior.\n'
-        '\n'
+        "match non-CAS behavior.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.12'
+    num="4.6.12",
 )
 
 RQ_SRS_048_CAS_MergeTree_TTL = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.TTL',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.TTL",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support TTL delete and TTL move rules on [CAS]-backed\n'
-        '[MergeTree] tables with correct logical data removal or relocation semantics.\n'
-        'Cross-disk TTL / `MOVE PARTITION ... TO DISK|VOLUME` onto or off [CAS] MAY be\n'
-        'subject to additional verification constraints documented under restrictions.\n'
-        '\n'
+        "[ClickHouse] SHALL support TTL delete and TTL move rules on [CAS]-backed\n"
+        "[MergeTree] tables with correct logical data removal or relocation semantics.\n"
+        "Cross-disk TTL / `MOVE PARTITION ... TO DISK|VOLUME` onto or off [CAS] MAY be\n"
+        "subject to additional verification constraints documented under restrictions.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.13'
+    num="4.6.13",
 )
 
 RQ_SRS_048_CAS_MergeTree_Transactions = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Transactions',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Transactions",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support [MergeTree] transactions / MVCC metadata on a [CAS]\n'
-        'disk through the content-addressed transactional mutable-file capability, so\n'
-        'that transaction metadata files (for example `txn_version.txt`) are carried as\n'
-        'ordinary manifest entries and atomically repointed with the part ref.\n'
-        '\n'
+        "[ClickHouse] SHALL support [MergeTree] transactions / MVCC metadata on a [CAS]\n"
+        "disk through the content-addressed transactional mutable-file capability, so\n"
+        "that transaction metadata files (for example `txn_version.txt`) are carried as\n"
+        "ordinary manifest entries and atomically repointed with the part ref.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.14'
+    num="4.6.14",
 )
 
 RQ_SRS_048_CAS_MergeTree_RestartDurability = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.RestartDurability',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.RestartDurability",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL preserve committed [CAS]-backed table data and applicable\n'
-        'mutation / patch-part / projection state across ClickHouse server restart.\n'
-        '\n'
+        "[ClickHouse] SHALL preserve committed [CAS]-backed table data and applicable\n"
+        "mutation / patch-part / projection state across ClickHouse server restart.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.15'
+    num="4.6.15",
 )
 
 RQ_SRS_048_CAS_MergeTree_Rename = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Rename',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Rename",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `RENAME TABLE` by republishing every ref and\n'
-        'verbatim file into the destination namespace and then dropping the old\n'
-        'namespace. The operation SHALL be idempotent and re-drivable after failure, but\n'
-        'need not be atomic across the two namespaces.\n'
-        '\n'
+        "[ClickHouse] SHALL support `RENAME TABLE` by republishing every ref and\n"
+        "verbatim file into the destination namespace and then dropping the old\n"
+        "namespace. The operation SHALL be idempotent and re-drivable after failure, but\n"
+        "need not be atomic across the two namespaces.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.16'
+    num="4.6.16",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support the documented `ALTER TABLE` modifiers for the\n'
-        '[MergeTree] family on a [CAS] disk with the same logical outcome as on\n'
-        'non-CAS [MergeTree] storage, except where this [SRS] lists a restriction.\n'
-        'There SHALL be no [CAS]-specific SQL dialect for these commands.\n'
-        '\n'
-        'The catalog follows the upstream [ALTER](https://clickhouse.com/docs/reference/statements/alter)\n'
-        'index. Commands that create mutations (`UPDATE`, `DELETE`, `MATERIALIZE *`,\n'
-        '`CLEAR INDEX` / `CLEAR STATISTICS` / `CLEAR PROJECTION`, `APPLY DELETED MASK`,\n'
-        '`APPLY PATCHES`, `REWRITE PARTS`, and similar) SHALL rewrite parts through the\n'
-        'ordinary [MergeTree] mutation path (new parts / new refs). Metadata-only\n'
-        'commands SHALL not invent a separate [CAS] rewrite of immutable blobs.\n'
-        '\n'
-        'Partition commands are additionally gated by\n'
-        '[RQ.SRS-048.CAS.Partition.AlterAllowList](#rqsrs-048caspartitionalterallowlist).\n'
-        'View, RBAC, named-collection, and `ALTER DATABASE` statements are out of\n'
-        'scope for [CAS] table storage.\n'
-        '\n'
+        "[ClickHouse] SHALL support the documented `ALTER TABLE` modifiers for the\n"
+        "[MergeTree] family on a [CAS] disk with the same logical outcome as on\n"
+        "non-CAS [MergeTree] storage, except where this [SRS] lists a restriction.\n"
+        "There SHALL be no [CAS]-specific SQL dialect for these commands.\n"
+        "\n"
+        "The catalog follows the upstream [ALTER](https://clickhouse.com/docs/reference/statements/alter)\n"
+        "index. Commands that create mutations (`UPDATE`, `DELETE`, `MATERIALIZE *`,\n"
+        "`CLEAR INDEX` / `CLEAR STATISTICS` / `CLEAR PROJECTION`, `APPLY DELETED MASK`,\n"
+        "`APPLY PATCHES`, `REWRITE PARTS`, and similar) SHALL rewrite parts through the\n"
+        "ordinary [MergeTree] mutation path (new parts / new refs). Metadata-only\n"
+        "commands SHALL not invent a separate [CAS] rewrite of immutable blobs.\n"
+        "\n"
+        "Partition commands are additionally gated by\n"
+        "[RQ.SRS-048.CAS.Partition.AlterAllowList](#rqsrs-048caspartitionalterallowlist).\n"
+        "View, RBAC, named-collection, and `ALTER DATABASE` statements are out of\n"
+        "scope for [CAS] table storage.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.17'
+    num="4.6.17",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_Column = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.Column',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.Column",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support column `ALTER TABLE` actions on [CAS]-backed\n'
-        '[MergeTree] tables:\n'
-        '\n'
-        '* `ADD COLUMN [IF NOT EXISTS] ... [AFTER ... | FIRST]`\n'
-        '* `DROP COLUMN [IF EXISTS] ...`\n'
-        '* `RENAME COLUMN [IF EXISTS] ... TO ...`\n'
-        '* `CLEAR COLUMN [IF EXISTS] ... IN PARTITION ...`\n'
-        '* `COMMENT COLUMN [IF EXISTS] ...`\n'
-        '* `MODIFY COLUMN` / `ALTER COLUMN ... TYPE` (type, default, codec, TTL,\n'
-        '  statistics, column settings, `FIRST` / `AFTER`)\n'
-        '* `MODIFY COLUMN ... REMOVE` (`DEFAULT`, `ALIAS`, `MATERIALIZED`, `CODEC`,\n'
-        '  `COMMENT`, `TTL`, `SETTINGS`)\n'
-        '* `MODIFY COLUMN ... MODIFY SETTING ...`\n'
-        '* `MODIFY COLUMN ... RESET SETTING ...`\n'
-        '* `MODIFY COLUMN ... ADD ENUM VALUES ...`\n'
-        '* `MATERIALIZE COLUMN ... [IN PARTITION ... | IN PARTITION ID ...]`\n'
-        '\n'
-        'Logical results SHALL match non-CAS [MergeTree]. `MATERIALIZE COLUMN` SHALL\n'
-        'be implemented as a mutation. Key-column rename / type-change limitations\n'
-        'SHALL match upstream [MergeTree] (not [CAS]-specific).\n'
-        '\n'
+        "[ClickHouse] SHALL support column `ALTER TABLE` actions on [CAS]-backed\n"
+        "[MergeTree] tables:\n"
+        "\n"
+        "* `ADD COLUMN [IF NOT EXISTS] ... [AFTER ... | FIRST]`\n"
+        "* `DROP COLUMN [IF EXISTS] ...`\n"
+        "* `RENAME COLUMN [IF EXISTS] ... TO ...`\n"
+        "* `CLEAR COLUMN [IF EXISTS] ... IN PARTITION ...`\n"
+        "* `COMMENT COLUMN [IF EXISTS] ...`\n"
+        "* `MODIFY COLUMN` / `ALTER COLUMN ... TYPE` (type, default, codec, TTL,\n"
+        "  statistics, column settings, `FIRST` / `AFTER`)\n"
+        "* `MODIFY COLUMN ... REMOVE` (`DEFAULT`, `ALIAS`, `MATERIALIZED`, `CODEC`,\n"
+        "  `COMMENT`, `TTL`, `SETTINGS`)\n"
+        "* `MODIFY COLUMN ... MODIFY SETTING ...`\n"
+        "* `MODIFY COLUMN ... RESET SETTING ...`\n"
+        "* `MODIFY COLUMN ... ADD ENUM VALUES ...`\n"
+        "* `MATERIALIZE COLUMN ... [IN PARTITION ... | IN PARTITION ID ...]`\n"
+        "\n"
+        "Logical results SHALL match non-CAS [MergeTree]. `MATERIALIZE COLUMN` SHALL\n"
+        "be implemented as a mutation. Key-column rename / type-change limitations\n"
+        "SHALL match upstream [MergeTree] (not [CAS]-specific).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.18'
+    num="4.6.18",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_Update = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.Update',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.Update",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support heavyweight\n'
-        '\n'
-        '```sql\n'
-        'ALTER TABLE [db.]table UPDATE column1 = expr1 [, ...] [IN PARTITION partition_expr] WHERE filter_expr\n'
-        '```\n'
-        '\n'
-        'on [CAS]-backed [MergeTree] tables as a mutation. Logical updated values\n'
-        'SHALL match non-CAS behavior. Updating columns used in the primary or\n'
-        'partition key SHALL remain unsupported, as on non-CAS [MergeTree].\n'
-        '\n'
+        "[ClickHouse] SHALL support heavyweight\n"
+        "\n"
+        "```sql\n"
+        "ALTER TABLE [db.]table UPDATE column1 = expr1 [, ...] [IN PARTITION partition_expr] WHERE filter_expr\n"
+        "```\n"
+        "\n"
+        "on [CAS]-backed [MergeTree] tables as a mutation. Logical updated values\n"
+        "SHALL match non-CAS behavior. Updating columns used in the primary or\n"
+        "partition key SHALL remain unsupported, as on non-CAS [MergeTree].\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.19'
+    num="4.6.19",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_Delete = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.Delete',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.Delete",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support heavyweight\n'
-        '\n'
-        '```sql\n'
-        'ALTER TABLE [db.]table DELETE [IN PARTITION partition_expr] WHERE filter_expr\n'
-        '```\n'
-        '\n'
-        'on [CAS]-backed [MergeTree] tables as a mutation. Logical row removal SHALL\n'
-        'match non-CAS behavior. This requirement covers `ALTER TABLE ... DELETE`,\n'
-        'not `DELETE FROM` lightweight deletes\n'
-        '([RQ.SRS-048.CAS.MergeTree.LightweightDelete](#rqsrs-048casmergetreelightweightdelete)).\n'
-        '\n'
+        "[ClickHouse] SHALL support heavyweight\n"
+        "\n"
+        "```sql\n"
+        "ALTER TABLE [db.]table DELETE [IN PARTITION partition_expr] WHERE filter_expr\n"
+        "```\n"
+        "\n"
+        "on [CAS]-backed [MergeTree] tables as a mutation. Logical row removal SHALL\n"
+        "match non-CAS behavior. This requirement covers `ALTER TABLE ... DELETE`,\n"
+        "not `DELETE FROM` lightweight deletes\n"
+        "([RQ.SRS-048.CAS.MergeTree.LightweightDelete](#rqsrs-048casmergetreelightweightdelete)).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.20'
+    num="4.6.20",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_OrderBy = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.OrderBy',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.OrderBy",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... MODIFY ORDER BY ...` on\n'
-        '[CAS]-backed [MergeTree] tables as a metadata-only change of the sorting\n'
-        'key (primary key unchanged), with the same restrictions as non-CAS\n'
-        '[MergeTree].\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... MODIFY ORDER BY ...` on\n"
+        "[CAS]-backed [MergeTree] tables as a metadata-only change of the sorting\n"
+        "key (primary key unchanged), with the same restrictions as non-CAS\n"
+        "[MergeTree].\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.21'
+    num="4.6.21",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_SampleBy = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.SampleBy',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.SampleBy",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... MODIFY SAMPLE BY ...` and\n'
-        '`ALTER TABLE ... REMOVE SAMPLE BY` on [CAS]-backed [MergeTree] tables as\n'
-        'metadata-only sampling-key changes, with the same primary-key containment\n'
-        'rules as non-CAS [MergeTree].\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... MODIFY SAMPLE BY ...` and\n"
+        "`ALTER TABLE ... REMOVE SAMPLE BY` on [CAS]-backed [MergeTree] tables as\n"
+        "metadata-only sampling-key changes, with the same primary-key containment\n"
+        "rules as non-CAS [MergeTree].\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.22'
+    num="4.6.22",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_Index = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.Index',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.Index",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support data-skipping-index `ALTER TABLE` actions on\n'
-        '[CAS]-backed [MergeTree] tables:\n'
-        '\n'
-        '* `ADD INDEX [IF NOT EXISTS] ... TYPE ... [GRANULARITY ...] [FIRST | AFTER ...]`\n'
-        '* `DROP INDEX [IF EXISTS] ...`\n'
-        '* `MATERIALIZE INDEX [IF EXISTS] ... [IN PARTITION ...]`\n'
-        '* `CLEAR INDEX [IF EXISTS] ... [IN PARTITION ...]`\n'
-        '\n'
-        '`ADD INDEX` SHALL update metadata. `MATERIALIZE INDEX`, `DROP INDEX`, and\n'
-        '`CLEAR INDEX` SHALL follow upstream mutation / file-removal semantics.\n'
-        'Logical skip-index behavior SHALL match non-CAS [MergeTree].\n'
-        '\n'
+        "[ClickHouse] SHALL support data-skipping-index `ALTER TABLE` actions on\n"
+        "[CAS]-backed [MergeTree] tables:\n"
+        "\n"
+        "* `ADD INDEX [IF NOT EXISTS] ... TYPE ... [GRANULARITY ...] [FIRST | AFTER ...]`\n"
+        "* `DROP INDEX [IF EXISTS] ...`\n"
+        "* `MATERIALIZE INDEX [IF EXISTS] ... [IN PARTITION ...]`\n"
+        "* `CLEAR INDEX [IF EXISTS] ... [IN PARTITION ...]`\n"
+        "\n"
+        "`ADD INDEX` SHALL update metadata. `MATERIALIZE INDEX`, `DROP INDEX`, and\n"
+        "`CLEAR INDEX` SHALL follow upstream mutation / file-removal semantics.\n"
+        "Logical skip-index behavior SHALL match non-CAS [MergeTree].\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.23'
+    num="4.6.23",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_Projection = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.Projection',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.Projection",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support projection `ALTER TABLE` actions on [CAS]-backed\n'
-        '[MergeTree] tables:\n'
-        '\n'
-        '* `ADD PROJECTION [IF NOT EXISTS] ...`\n'
-        '* `DROP PROJECTION [IF EXISTS] ...`\n'
-        '* `MATERIALIZE PROJECTION [IF EXISTS] ... [IN PARTITION ...]`\n'
-        '* `CLEAR PROJECTION [IF EXISTS] ... [IN PARTITION ...]`\n'
-        '* `MODIFY PROJECTION [IF EXISTS] ... ( SELECT ... ) WITH SETTINGS (...)`\n'
-        '\n'
-        'Projection files SHALL remain nested entries of the parent part manifest\n'
-        '([RQ.SRS-048.CAS.MergeTree.Projections](#rqsrs-048casmergetreeprojections)).\n'
-        'Query results that use the projection SHALL match non-CAS behavior.\n'
-        '\n'
-        '`MODIFY PROJECTION` only applies to [ClickHouse] >= 26.9, where the command\n'
-        'was added to the parser. Older builds, including the 26.6-based Antalya\n'
-        'build, reject it with `SYNTAX_ERROR` on non-CAS [MergeTree] as well, so\n'
-        'scenarios covering it SHALL be skipped there.\n'
-        '\n'
+        "[ClickHouse] SHALL support projection `ALTER TABLE` actions on [CAS]-backed\n"
+        "[MergeTree] tables:\n"
+        "\n"
+        "* `ADD PROJECTION [IF NOT EXISTS] ...`\n"
+        "* `DROP PROJECTION [IF EXISTS] ...`\n"
+        "* `MATERIALIZE PROJECTION [IF EXISTS] ... [IN PARTITION ...]`\n"
+        "* `CLEAR PROJECTION [IF EXISTS] ... [IN PARTITION ...]`\n"
+        "* `MODIFY PROJECTION [IF EXISTS] ... ( SELECT ... ) WITH SETTINGS (...)`\n"
+        "\n"
+        "Projection files SHALL remain nested entries of the parent part manifest\n"
+        "([RQ.SRS-048.CAS.MergeTree.Projections](#rqsrs-048casmergetreeprojections)).\n"
+        "Query results that use the projection SHALL match non-CAS behavior.\n"
+        "\n"
+        "`MODIFY PROJECTION` only applies to [ClickHouse] >= 26.9, where the command\n"
+        "was added to the parser. Older builds, including the 26.6-based Antalya\n"
+        "build, reject it with `SYNTAX_ERROR` on non-CAS [MergeTree] as well, so\n"
+        "scenarios covering it SHALL be skipped there.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.24'
+    num="4.6.24",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_Constraint = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.Constraint',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.Constraint",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support constraint `ALTER TABLE` actions on [CAS]-backed\n'
-        '[MergeTree] tables:\n'
-        '\n'
-        '* `ADD CONSTRAINT [IF NOT EXISTS] ... {CHECK | ASSUME} ...`\n'
-        '* `DROP CONSTRAINT [IF EXISTS] ...`\n'
-        '* `MODIFY CONSTRAINT [IF EXISTS] ... {CHECK | ASSUME} ...`\n'
-        '\n'
-        'These commands SHALL change table metadata immediately and SHALL NOT\n'
-        're-check existing rows, matching non-CAS [MergeTree].\n'
-        '\n'
-        '`MODIFY CONSTRAINT` only applies to [ClickHouse] >= 26.7, where the command\n'
-        'was added to the parser. Older builds, including the 26.6-based Antalya\n'
-        'build, reject it with `SYNTAX_ERROR` on non-CAS [MergeTree] as well, so\n'
-        'scenarios covering it SHALL be skipped there.\n'
-        '\n'
+        "[ClickHouse] SHALL support constraint `ALTER TABLE` actions on [CAS]-backed\n"
+        "[MergeTree] tables:\n"
+        "\n"
+        "* `ADD CONSTRAINT [IF NOT EXISTS] ... {CHECK | ASSUME} ...`\n"
+        "* `DROP CONSTRAINT [IF EXISTS] ...`\n"
+        "* `MODIFY CONSTRAINT [IF EXISTS] ... {CHECK | ASSUME} ...`\n"
+        "\n"
+        "These commands SHALL change table metadata immediately and SHALL NOT\n"
+        "re-check existing rows, matching non-CAS [MergeTree].\n"
+        "\n"
+        "`MODIFY CONSTRAINT` only applies to [ClickHouse] >= 26.7, where the command\n"
+        "was added to the parser. Older builds, including the 26.6-based Antalya\n"
+        "build, reject it with `SYNTAX_ERROR` on non-CAS [MergeTree] as well, so\n"
+        "scenarios covering it SHALL be skipped there.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.25'
+    num="4.6.25",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_TTL = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.TTL',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.TTL",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support table-TTL `ALTER TABLE` actions on [CAS]-backed\n'
-        '[MergeTree] tables:\n'
-        '\n'
-        '* `MODIFY TTL ...`\n'
-        '* `REMOVE TTL`\n'
-        '* `MATERIALIZE TTL`\n'
-        '\n'
-        '`MODIFY TTL` / `REMOVE TTL` SHALL update metadata. `MATERIALIZE TTL` SHALL\n'
-        'force TTL application as a mutation. Column TTL SHALL be covered by\n'
-        '`MODIFY COLUMN ... TTL` /\n'
-        '[RQ.SRS-048.CAS.MergeTree.Alter.Column](#rqsrs-048casmergetreealtercolumn).\n'
-        'Logical delete / move-to-volume TTL semantics SHALL match\n'
-        '[RQ.SRS-048.CAS.MergeTree.TTL](#rqsrs-048casmergetreettl).\n'
-        '\n'
+        "[ClickHouse] SHALL support table-TTL `ALTER TABLE` actions on [CAS]-backed\n"
+        "[MergeTree] tables:\n"
+        "\n"
+        "* `MODIFY TTL ...`\n"
+        "* `REMOVE TTL`\n"
+        "* `MATERIALIZE TTL`\n"
+        "\n"
+        "`MODIFY TTL` / `REMOVE TTL` SHALL update metadata. `MATERIALIZE TTL` SHALL\n"
+        "force TTL application as a mutation. Column TTL SHALL be covered by\n"
+        "`MODIFY COLUMN ... TTL` /\n"
+        "[RQ.SRS-048.CAS.MergeTree.Alter.Column](#rqsrs-048casmergetreealtercolumn).\n"
+        "Logical delete / move-to-volume TTL semantics SHALL match\n"
+        "[RQ.SRS-048.CAS.MergeTree.TTL](#rqsrs-048casmergetreettl).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.26'
+    num="4.6.26",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_Statistics = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.Statistics',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.Statistics",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support column-statistics `ALTER TABLE` actions on\n'
-        '[CAS]-backed [MergeTree] tables:\n'
-        '\n'
-        '* `ADD STATISTICS [IF NOT EXISTS] ... TYPE ...`\n'
-        '* `MODIFY STATISTICS ... TYPE ...`\n'
-        '* `DROP STATISTICS [IF EXISTS] ...`\n'
-        '* `CLEAR STATISTICS [IF EXISTS] ...`\n'
-        '* `MATERIALIZE STATISTICS (ALL | [IF EXISTS] ...)`\n'
-        '\n'
-        'Metadata commands SHALL match non-CAS behavior. `MATERIALIZE STATISTICS`\n'
-        'and `CLEAR STATISTICS` SHALL follow upstream mutation semantics.\n'
-        '\n'
+        "[ClickHouse] SHALL support column-statistics `ALTER TABLE` actions on\n"
+        "[CAS]-backed [MergeTree] tables:\n"
+        "\n"
+        "* `ADD STATISTICS [IF NOT EXISTS] ... TYPE ...`\n"
+        "* `MODIFY STATISTICS ... TYPE ...`\n"
+        "* `DROP STATISTICS [IF EXISTS] ...`\n"
+        "* `CLEAR STATISTICS [IF EXISTS] ...`\n"
+        "* `MATERIALIZE STATISTICS (ALL | [IF EXISTS] ...)`\n"
+        "\n"
+        "Metadata commands SHALL match non-CAS behavior. `MATERIALIZE STATISTICS`\n"
+        "and `CLEAR STATISTICS` SHALL follow upstream mutation semantics.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.27'
+    num="4.6.27",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_Setting = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.Setting',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.Setting",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support table-setting `ALTER TABLE` actions on\n'
-        '[CAS]-backed [MergeTree] tables:\n'
-        '\n'
-        '* `MODIFY SETTING setting_name = value [, ...]`\n'
-        '* `RESET SETTING setting_name [, ...]`\n'
-        '\n'
-        'These commands SHALL apply only to [MergeTree] table settings, matching\n'
-        'non-CAS behavior.\n'
-        '\n'
+        "[ClickHouse] SHALL support table-setting `ALTER TABLE` actions on\n"
+        "[CAS]-backed [MergeTree] tables:\n"
+        "\n"
+        "* `MODIFY SETTING setting_name = value [, ...]`\n"
+        "* `RESET SETTING setting_name [, ...]`\n"
+        "\n"
+        "These commands SHALL apply only to [MergeTree] table settings, matching\n"
+        "non-CAS behavior.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.28'
+    num="4.6.28",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_Comment = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.Comment',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.Comment",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
         "[ClickHouse] SHALL support `ALTER TABLE ... MODIFY COMMENT '...'` on\n"
-        '[CAS]-backed [MergeTree] tables, including clearing the comment with an\n'
-        'empty string. On `ReplicatedMergeTree`, comment changes MAY remain\n'
-        'replica-local, matching upstream [MergeTree].\n'
-        '\n'
+        "[CAS]-backed [MergeTree] tables, including clearing the comment with an\n"
+        "empty string. On `ReplicatedMergeTree`, comment changes MAY remain\n"
+        "replica-local, matching upstream [MergeTree].\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.29'
+    num="4.6.29",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_ApplyDeletedMask = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.ApplyDeletedMask',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.ApplyDeletedMask",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support\n'
-        '\n'
-        '```sql\n'
-        'ALTER TABLE [db.]table APPLY DELETED MASK [IN PARTITION partition_id]\n'
-        '```\n'
-        '\n'
-        'on [CAS]-backed [MergeTree] tables as a mutation that physically removes\n'
-        'rows marked by lightweight delete (`_row_exists = 0`), with the same\n'
-        'logical outcome as on non-CAS storage.\n'
-        '\n'
+        "[ClickHouse] SHALL support\n"
+        "\n"
+        "```sql\n"
+        "ALTER TABLE [db.]table APPLY DELETED MASK [IN PARTITION partition_id]\n"
+        "```\n"
+        "\n"
+        "on [CAS]-backed [MergeTree] tables as a mutation that physically removes\n"
+        "rows marked by lightweight delete (`_row_exists = 0`), with the same\n"
+        "logical outcome as on non-CAS storage.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.30'
+    num="4.6.30",
 )
 
 RQ_SRS_048_CAS_MergeTree_Alter_ApplyPatches = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.Alter.ApplyPatches',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.Alter.ApplyPatches",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support\n'
-        '\n'
-        '```sql\n'
-        'ALTER TABLE [db.]table APPLY PATCHES [IN PARTITION partition_id]\n'
-        '```\n'
-        '\n'
-        'on [CAS]-backed [MergeTree] tables as a mutation that materializes pending\n'
-        'lightweight-update patch parts into data parts, with the same logical\n'
-        'outcome as on non-CAS storage.\n'
-        '\n'
+        "[ClickHouse] SHALL support\n"
+        "\n"
+        "```sql\n"
+        "ALTER TABLE [db.]table APPLY PATCHES [IN PARTITION partition_id]\n"
+        "```\n"
+        "\n"
+        "on [CAS]-backed [MergeTree] tables as a mutation that materializes pending\n"
+        "lightweight-update patch parts into data parts, with the same logical\n"
+        "outcome as on non-CAS storage.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.31'
+    num="4.6.31",
 )
 
 RQ_SRS_048_CAS_MergeTree_MaterializedView = Requirement(
-    name='RQ.SRS-048.CAS.MergeTree.MaterializedView',
-    version='1.0',
+    name="RQ.SRS-048.CAS.MergeTree.MaterializedView",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support materialized views when the source table, the\n'
+        "[ClickHouse] SHALL support materialized views when the source table, the\n"
         "`TO` destination, or the view's inner [MergeTree] is stored on a [CAS] disk.\n"
-        'Logical results SHALL match non-CAS [MergeTree].\n'
-        '\n'
-        '* `INSERT` into the source SHALL apply the view `SELECT` and write that\n'
-        '  result to the `TO` table, or to the inner table when the view declares\n'
+        "Logical results SHALL match non-CAS [MergeTree].\n"
+        "\n"
+        "* `INSERT` into the source SHALL apply the view `SELECT` and write that\n"
+        "  result to the `TO` table, or to the inner table when the view declares\n"
         "  its own `ENGINE`. Parts SHALL land on the destination table's disk or\n"
-        '  storage policy, which MAY differ from the source.\n'
-        '* `POPULATE` SHALL load rows already in the source into a view that\n'
-        '  declares its own `ENGINE`. A later `INSERT` SHALL append only the new\n'
-        '  result. Declaring both `TO` and `POPULATE` SHALL be rejected, matching\n'
-        '  non-CAS [MergeTree].\n'
-        '* A `SELECT` that filters, rewrites, or joins another [CAS] table SHALL\n'
-        '  write that result, including aggregate states into an\n'
-        '  `AggregatingMergeTree` destination. `SummingMergeTree` and\n'
-        '  `ReplacingMergeTree` destinations SHALL collapse view-written rows on\n'
-        '  merge, and a destination projection SHALL be built for view-written parts.\n'
+        "  storage policy, which MAY differ from the source.\n"
+        "* `POPULATE` SHALL load rows already in the source into a view that\n"
+        "  declares its own `ENGINE`. A later `INSERT` SHALL append only the new\n"
+        "  result. Declaring both `TO` and `POPULATE` SHALL be rejected, matching\n"
+        "  non-CAS [MergeTree].\n"
+        "* A `SELECT` that filters, rewrites, or joins another [CAS] table SHALL\n"
+        "  write that result, including aggregate states into an\n"
+        "  `AggregatingMergeTree` destination. `SummingMergeTree` and\n"
+        "  `ReplacingMergeTree` destinations SHALL collapse view-written rows on\n"
+        "  merge, and a destination projection SHALL be built for view-written parts.\n"
         "* Several views on one source, and a view whose source is another view's\n"
-        '  destination, SHALL each receive the insert, with or without\n'
-        '  `parallel_view_processing`.\n'
-        '* A multi-block `INSERT ... SELECT` and concurrent inserts into the source\n'
-        '  SHALL write every row to the destination exactly once.\n'
-        '* If the view `SELECT` throws, the `INSERT` SHALL fail and the destination\n'
-        '  SHALL not receive that block. The source keeps the block, matching\n'
-        '  non-CAS [MergeTree]. With `materialized_views_ignore_errors` the insert\n'
-        '  SHALL succeed without writing to the failing view. Both tables SHALL pass\n'
-        '  `CHECK TABLE` afterwards.\n'
-        '* A retried insert that the source deduplicates (by\n'
-        '  `insert_deduplication_token` with `non_replicated_deduplication_window`,\n'
-        '  or by a `ReplicatedMergeTree` retry on another replica) SHALL NOT write\n'
-        '  the block to the destination again.\n'
-        '* `ALTER TABLE ... MODIFY QUERY` SHALL change what later inserts write.\n'
-        '  `DETACH` / `ATTACH` and `RENAME` of the view, and a server restart, SHALL\n'
-        '  keep the rows on its [CAS] storage and SHALL keep later inserts\n'
-        '  propagating\n'
-        '  ([RQ.SRS-048.CAS.MergeTree.RestartDurability](#rqsrs-048casmergetreerestartdurability),\n'
-        '  [RQ.SRS-048.CAS.MergeTree.Rename](#rqsrs-048casmergetreerename)).\n'
-        '* `DETACH`, `ATTACH`, `MOVE PARTITION ... TO TABLE`, and `DROP PARTITION`\n'
-        '  on a [CAS] destination SHALL work while the view keeps writing to it.\n'
-        '* A refreshable view SHALL replace a [CAS] `TO` table or inner table with\n'
-        '  the current result on each refresh, or add the result with `APPEND`.\n'
-        '  Refreshing identical bytes SHALL keep sharing one blob through [GC].\n'
-        '* `ALTER TABLE ... UPDATE`, `ALTER TABLE ... DELETE`, and lightweight\n'
-        '  `DELETE` on the source SHALL leave rows the view already wrote unchanged.\n'
-        '* Lightweight `UPDATE` SHALL write a patch part on the [CAS] table it\n'
-        '  targets, whether that is the source, the `TO` destination, or the inner\n'
-        '  table, and SHALL NOT change the other side. The table needs\n'
-        '  `enable_block_number_column` and `enable_block_offset_column`, matching\n'
-        '  non-CAS [MergeTree]. A read SHALL return the\n'
-        '  patched values. The same read with `apply_patch_parts = 0` SHALL return\n'
-        '  the part as it was inserted. `ALTER TABLE ... APPLY PATCHES` SHALL fold\n'
-        '  the patch into a data part on [CAS]. The patch part MAY stay active\n'
-        '  afterwards, matching non-CAS [MergeTree]. The patch part SHALL survive a\n'
-        '  server restart. Patching a column SHALL NOT rewrite a blob the other\n'
-        '  table still shares\n'
-        '  ([RQ.SRS-048.CAS.MergeTree.PatchParts](#rqsrs-048casmergetreepatchparts),\n'
-        '  [RQ.SRS-048.CAS.MergeTree.Alter.ApplyPatches](#rqsrs-048casmergetreealterapplypatches)).\n'
-        '* With `check_referential_table_dependencies` enabled, `DROP` of the\n'
-        '  source or the destination SHALL be rejected while the view still\n'
-        '  references that table. With the setting left at its default, that `DROP`\n'
-        '  is allowed, matching non-CAS [MergeTree]. `DROP` of the view SHALL stop\n'
-        '  later inserts from propagating and SHALL leave both tables queryable.\n'
-        '  After the view is gone, `DROP` of the source SHALL leave the destination\n'
-        '  readable.\n'
-        '* Identical column bytes the view writes into the same pool SHALL share a\n'
-        '  blob with the source\n'
-        '  ([RQ.SRS-048.CAS.ObjectModel.Blobs](#rqsrs-048casobjectmodelblobs)).\n'
-        '  Different bytes SHALL be stored again. [GC] SHALL NOT delete a blob the\n'
-        '  destination still names\n'
-        '  ([RQ.SRS-048.CAS.GC.NoLoss](#rqsrs-048casgcnoloss)), and SHALL reclaim it\n'
-        '  after the last owner is dropped\n'
-        '  ([RQ.SRS-048.CAS.GC.ReclaimAfterDrop](#rqsrs-048casgcreclaimafterdrop)),\n'
-        '  including after `TRUNCATE` and after `DROP` of a view, which drops its\n'
-        '  inner table. A blob that [GC] has condemned but not yet deleted SHALL be\n'
-        '  kept when the view writes the same bytes again, and [GC] rounds that\n'
-        '  overlap inserts through the view SHALL NOT lose data.\n'
-        '  A view that writes into a different pool SHALL publish into that pool,\n'
+        "  destination, SHALL each receive the insert, with or without\n"
+        "  `parallel_view_processing`.\n"
+        "* A multi-block `INSERT ... SELECT` and concurrent inserts into the source\n"
+        "  SHALL write every row to the destination exactly once.\n"
+        "* If the view `SELECT` throws, the `INSERT` SHALL fail and the destination\n"
+        "  SHALL not receive that block. The source keeps the block, matching\n"
+        "  non-CAS [MergeTree]. With `materialized_views_ignore_errors` the insert\n"
+        "  SHALL succeed without writing to the failing view. Both tables SHALL pass\n"
+        "  `CHECK TABLE` afterwards.\n"
+        "* A retried insert that the source deduplicates (by\n"
+        "  `insert_deduplication_token` with `non_replicated_deduplication_window`,\n"
+        "  or by a `ReplicatedMergeTree` retry on another replica) SHALL NOT write\n"
+        "  the block to the destination again.\n"
+        "* `ALTER TABLE ... MODIFY QUERY` SHALL change what later inserts write.\n"
+        "  `DETACH` / `ATTACH` and `RENAME` of the view, and a server restart, SHALL\n"
+        "  keep the rows on its [CAS] storage and SHALL keep later inserts\n"
+        "  propagating\n"
+        "  ([RQ.SRS-048.CAS.MergeTree.RestartDurability](#rqsrs-048casmergetreerestartdurability),\n"
+        "  [RQ.SRS-048.CAS.MergeTree.Rename](#rqsrs-048casmergetreerename)).\n"
+        "* `DETACH`, `ATTACH`, `MOVE PARTITION ... TO TABLE`, and `DROP PARTITION`\n"
+        "  on a [CAS] destination SHALL work while the view keeps writing to it.\n"
+        "* A refreshable view SHALL replace a [CAS] `TO` table or inner table with\n"
+        "  the current result on each refresh, or add the result with `APPEND`.\n"
+        "  Refreshing identical bytes SHALL keep sharing one blob through [GC].\n"
+        "* `ALTER TABLE ... UPDATE`, `ALTER TABLE ... DELETE`, and lightweight\n"
+        "  `DELETE` on the source SHALL leave rows the view already wrote unchanged.\n"
+        "* Lightweight `UPDATE` SHALL write a patch part on the [CAS] table it\n"
+        "  targets, whether that is the source, the `TO` destination, or the inner\n"
+        "  table, and SHALL NOT change the other side. The table needs\n"
+        "  `enable_block_number_column` and `enable_block_offset_column`, matching\n"
+        "  non-CAS [MergeTree]. A read SHALL return the\n"
+        "  patched values. The same read with `apply_patch_parts = 0` SHALL return\n"
+        "  the part as it was inserted. `ALTER TABLE ... APPLY PATCHES` SHALL fold\n"
+        "  the patch into a data part on [CAS]. The patch part MAY stay active\n"
+        "  afterwards, matching non-CAS [MergeTree]. The patch part SHALL survive a\n"
+        "  server restart. Patching a column SHALL NOT rewrite a blob the other\n"
+        "  table still shares\n"
+        "  ([RQ.SRS-048.CAS.MergeTree.PatchParts](#rqsrs-048casmergetreepatchparts),\n"
+        "  [RQ.SRS-048.CAS.MergeTree.Alter.ApplyPatches](#rqsrs-048casmergetreealterapplypatches)).\n"
+        "* With `check_referential_table_dependencies` enabled, `DROP` of the\n"
+        "  source or the destination SHALL be rejected while the view still\n"
+        "  references that table. With the setting left at its default, that `DROP`\n"
+        "  is allowed, matching non-CAS [MergeTree]. `DROP` of the view SHALL stop\n"
+        "  later inserts from propagating and SHALL leave both tables queryable.\n"
+        "  After the view is gone, `DROP` of the source SHALL leave the destination\n"
+        "  readable.\n"
+        "* Identical column bytes the view writes into the same pool SHALL share a\n"
+        "  blob with the source\n"
+        "  ([RQ.SRS-048.CAS.ObjectModel.Blobs](#rqsrs-048casobjectmodelblobs)).\n"
+        "  Different bytes SHALL be stored again. [GC] SHALL NOT delete a blob the\n"
+        "  destination still names\n"
+        "  ([RQ.SRS-048.CAS.GC.NoLoss](#rqsrs-048casgcnoloss)), and SHALL reclaim it\n"
+        "  after the last owner is dropped\n"
+        "  ([RQ.SRS-048.CAS.GC.ReclaimAfterDrop](#rqsrs-048casgcreclaimafterdrop)),\n"
+        "  including after `TRUNCATE` and after `DROP` of a view, which drops its\n"
+        "  inner table. A blob that [GC] has condemned but not yet deleted SHALL be\n"
+        "  kept when the view writes the same bytes again, and [GC] rounds that\n"
+        "  overlap inserts through the view SHALL NOT lose data.\n"
+        "  A view that writes into a different pool SHALL publish into that pool,\n"
         "  and reclaiming one pool SHALL leave the other pool's copy readable.\n"
-        '* With `ReplicatedMergeTree` source and destination, creating the view on\n'
-        '  every replica SHALL make an `INSERT` on one replica visible in the\n'
-        '  destination on every replica after replication. A replicated inner\n'
-        '  table on [CAS] SHALL replicate the same way.\n'
+        "* With `ReplicatedMergeTree` source and destination, creating the view on\n"
+        "  every replica SHALL make an `INSERT` on one replica visible in the\n"
+        "  destination on every replica after replication. A replicated inner\n"
+        "  table on [CAS] SHALL replicate the same way.\n"
         "* An `INSERT` through a `Distributed` table SHALL run each shard's view on\n"
-        '  the rows routed to that shard.\n'
-        '\n'
-        'Merges of parts the view wrote are specified by\n'
-        '[RQ.SRS-048.CAS.MergeTree.Merge](#rqsrs-048casmergetreemerge).\n'
-        '\n'
+        "  the rows routed to that shard.\n"
+        "\n"
+        "Merges of parts the view wrote are specified by\n"
+        "[RQ.SRS-048.CAS.MergeTree.Merge](#rqsrs-048casmergetreemerge).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.6.32'
+    num="4.6.32",
 )
 
 RQ_SRS_048_CAS_Partition_AlterAllowList = Requirement(
-    name='RQ.SRS-048.CAS.Partition.AlterAllowList',
-    version='1.1',
+    name="RQ.SRS-048.CAS.Partition.AlterAllowList",
+    version="1.1",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL allow the following partition commands on a [CAS] disk and\n'
-        'SHALL reject unsupported partition commands fail-closed:\n'
-        '\n'
-        '* `DETACH PARTITION` / `DETACH PART`\n'
-        '* `DROP PARTITION` / `DROP PART`\n'
-        '* `DROP DETACHED PARTITION` / `DROP DETACHED PART`\n'
-        '* `FORGET PARTITION`\n'
-        '* `ATTACH PARTITION` / `ATTACH PART`\n'
-        '* `REPLACE PARTITION` / `ATTACH PARTITION ... FROM`\n'
-        '* `MOVE PARTITION` (including `MOVE PARTITION ... TO TABLE`)\n'
-        '* `FETCH PARTITION` / `FETCH PART`\n'
-        '* `FREEZE PARTITION` / `FREEZE`\n'
-        '* `UNFREEZE PARTITION` / `UNFREEZE`\n'
-        '* `EXPORT PART` / `EXPORT PARTITION`\n'
-        '  ([RQ.SRS-048.CAS.Partition.Export](#rqsrs-048caspartitionexport))\n'
-        '\n'
-        '`DROP` / `DETACH` / `ATTACH` / `ATTACH FROM` SHALL accept `PARTITION ALL`\n'
-        'where upstream [MergeTree] does. Partition-scoped mutations\n'
-        '(`CLEAR COLUMN` / `CLEAR INDEX`, `UPDATE` / `DELETE IN PARTITION`,\n'
-        '`REWRITE PARTS`) are specified under the following requirements and are\n'
-        'not limited to this allow-list when they use the ordinary mutation path.\n'
-        '\n'
+        "[ClickHouse] SHALL allow the following partition commands on a [CAS] disk and\n"
+        "SHALL reject unsupported partition commands fail-closed:\n"
+        "\n"
+        "* `DETACH PARTITION` / `DETACH PART`\n"
+        "* `DROP PARTITION` / `DROP PART`\n"
+        "* `DROP DETACHED PARTITION` / `DROP DETACHED PART`\n"
+        "* `FORGET PARTITION`\n"
+        "* `ATTACH PARTITION` / `ATTACH PART`\n"
+        "* `REPLACE PARTITION` / `ATTACH PARTITION ... FROM`\n"
+        "* `MOVE PARTITION` (including `MOVE PARTITION ... TO TABLE`)\n"
+        "* `FETCH PARTITION` / `FETCH PART`\n"
+        "* `FREEZE PARTITION` / `FREEZE`\n"
+        "* `UNFREEZE PARTITION` / `UNFREEZE`\n"
+        "* `EXPORT PART` / `EXPORT PARTITION`\n"
+        "  ([RQ.SRS-048.CAS.Partition.Export](#rqsrs-048caspartitionexport))\n"
+        "\n"
+        "`DROP` / `DETACH` / `ATTACH` / `ATTACH FROM` SHALL accept `PARTITION ALL`\n"
+        "where upstream [MergeTree] does. Partition-scoped mutations\n"
+        "(`CLEAR COLUMN` / `CLEAR INDEX`, `UPDATE` / `DELETE IN PARTITION`,\n"
+        "`REWRITE PARTS`) are specified under the following requirements and are\n"
+        "not limited to this allow-list when they use the ordinary mutation path.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.1'
+    num="4.7.1",
 )
 
 RQ_SRS_048_CAS_Partition_Replace = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Replace',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Replace",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... REPLACE PARTITION ... FROM ...`\n'
-        'between [MergeTree] tables on the same [CAS] pool with correct partition\n'
-        'contents on the destination and without deleting the replaced partition from\n'
-        'the source.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... REPLACE PARTITION ... FROM ...`\n"
+        "between [MergeTree] tables on the same [CAS] pool with correct partition\n"
+        "contents on the destination and without deleting the replaced partition from\n"
+        "the source.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.2'
+    num="4.7.2",
 )
 
 RQ_SRS_048_CAS_Partition_AttachFrom = Requirement(
-    name='RQ.SRS-048.CAS.Partition.AttachFrom',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.AttachFrom",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... ATTACH PARTITION ... FROM ...`\n'
-        'between [MergeTree] tables on the same [CAS] pool so that the destination gains\n'
-        'the partition and the source retains it.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... ATTACH PARTITION ... FROM ...`\n"
+        "between [MergeTree] tables on the same [CAS] pool so that the destination gains\n"
+        "the partition and the source retains it.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.3'
+    num="4.7.3",
 )
 
 RQ_SRS_048_CAS_Partition_Attach = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Attach',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Attach",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... ATTACH PARTITION` /\n'
-        '`ATTACH PART` of previously detached parts on a [CAS]-backed table so that\n'
-        'attached data becomes readable and survives restart.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... ATTACH PARTITION` /\n"
+        "`ATTACH PART` of previously detached parts on a [CAS]-backed table so that\n"
+        "attached data becomes readable and survives restart.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.4'
+    num="4.7.4",
 )
 
 RQ_SRS_048_CAS_Partition_Detach = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Detach',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Detach",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... DETACH PARTITION` /\n'
-        '`DETACH PART` on a [CAS]-backed table so that detached data is no longer\n'
-        'queryable from the active table while remaining available under the detached\n'
-        'namespace for later attach or drop.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... DETACH PARTITION` /\n"
+        "`DETACH PART` on a [CAS]-backed table so that detached data is no longer\n"
+        "queryable from the active table while remaining available under the detached\n"
+        "namespace for later attach or drop.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.5'
+    num="4.7.5",
 )
 
 RQ_SRS_048_CAS_Partition_DetachAttach = Requirement(
-    name='RQ.SRS-048.CAS.Partition.DetachAttach',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.DetachAttach",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `DETACH PARTITION` / `ATTACH PARTITION` round-trips\n'
-        'on a [CAS]-backed [MergeTree] table without logical data loss.\n'
-        '\n'
+        "[ClickHouse] SHALL support `DETACH PARTITION` / `ATTACH PARTITION` round-trips\n"
+        "on a [CAS]-backed [MergeTree] table without logical data loss.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.6'
+    num="4.7.6",
 )
 
 RQ_SRS_048_CAS_Partition_MoveToTable = Requirement(
-    name='RQ.SRS-048.CAS.Partition.MoveToTable',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.MoveToTable",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... MOVE PARTITION ... TO TABLE ...`\n'
-        'between [MergeTree] tables on the same [CAS] pool so that the partition leaves\n'
-        'the source and appears on the destination with unchanged contents.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... MOVE PARTITION ... TO TABLE ...`\n"
+        "between [MergeTree] tables on the same [CAS] pool so that the partition leaves\n"
+        "the source and appears on the destination with unchanged contents.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.7'
+    num="4.7.7",
 )
 
 RQ_SRS_048_CAS_Partition_Drop = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Drop',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Drop",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... DROP PARTITION` / `DROP PART` on a\n'
-        '[CAS]-backed table. Dropped part refs SHALL be removed and their blobs /\n'
-        'manifests SHALL become eligible for [GC] when no other ownership remains.\n'
-        'Logical drop semantics SHALL match non-CAS [MergeTree] (including documented\n'
-        'weak guarantees when `DROP PART` races a concurrent merge).\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... DROP PARTITION` / `DROP PART` on a\n"
+        "[CAS]-backed table. Dropped part refs SHALL be removed and their blobs /\n"
+        "manifests SHALL become eligible for [GC] when no other ownership remains.\n"
+        "Logical drop semantics SHALL match non-CAS [MergeTree] (including documented\n"
+        "weak guarantees when `DROP PART` races a concurrent merge).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.8'
+    num="4.7.8",
 )
 
 RQ_SRS_048_CAS_Partition_DropDetached = Requirement(
-    name='RQ.SRS-048.CAS.Partition.DropDetached',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.DropDetached",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... DROP DETACHED PARTITION` /\n'
-        '`DROP DETACHED PART` on a [CAS]-backed table when `allow_drop_detached` permits\n'
-        'the command.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... DROP DETACHED PARTITION` /\n"
+        "`DROP DETACHED PART` on a [CAS]-backed table when `allow_drop_detached` permits\n"
+        "the command.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.9'
+    num="4.7.9",
 )
 
 RQ_SRS_048_CAS_Partition_Forget = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Forget',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Forget",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... FORGET PARTITION` on\n'
-        '`ReplicatedMergeTree` tables stored on [CAS]. The command manipulates Keeper\n'
-        'partition metadata and SHALL NOT require rewriting or deleting [CAS] part blobs\n'
-        'as part of the forget itself.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... FORGET PARTITION` on\n"
+        "`ReplicatedMergeTree` tables stored on [CAS]. The command manipulates Keeper\n"
+        "partition metadata and SHALL NOT require rewriting or deleting [CAS] part blobs\n"
+        "as part of the forget itself.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.10'
+    num="4.7.10",
 )
 
 RQ_SRS_048_CAS_Partition_Fetch = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Fetch',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Fetch",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... FETCH PARTITION` /\n'
-        '`FETCH PART` (including fetch into detached) for `ReplicatedMergeTree` tables\n'
-        'on a [CAS] disk. When the peer shares the same pool, fetch MAY use relink;\n'
-        'otherwise it SHALL use ordinary byte fetch. Logical fetched data SHALL match\n'
-        'the source.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... FETCH PARTITION` /\n"
+        "`FETCH PART` (including fetch into detached) for `ReplicatedMergeTree` tables\n"
+        "on a [CAS] disk. When the peer shares the same pool, fetch MAY use relink;\n"
+        "otherwise it SHALL use ordinary byte fetch. Logical fetched data SHALL match\n"
+        "the source.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.11'
+    num="4.7.11",
 )
 
 RQ_SRS_048_CAS_Partition_Freeze = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Freeze',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Freeze",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... FREEZE PARTITION` / `FREEZE` on a\n'
-        '[CAS]-backed table by materializing readable file bytes in a separate shadow\n'
-        'namespace. The shadow namespace SHALL be a [GC] reachability root scoped under\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... FREEZE PARTITION` / `FREEZE` on a\n"
+        "[CAS]-backed table by materializing readable file bytes in a separate shadow\n"
+        "namespace. The shadow namespace SHALL be a [GC] reachability root scoped under\n"
         "the creating server's `cas_server_root_id`, so one server's `UNFREEZE` cannot\n"
         "reach another server's snapshots in the same pool.\n"
-        '\n'
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.12'
+    num="4.7.12",
 )
 
 RQ_SRS_048_CAS_Partition_Unfreeze = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Unfreeze',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Unfreeze",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... UNFREEZE PARTITION` / `UNFREEZE` on\n'
-        'a [CAS]-backed table by removing the corresponding shadow refs without deleting\n'
-        'blobs still referenced by live table ownership.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... UNFREEZE PARTITION` / `UNFREEZE` on\n"
+        "a [CAS]-backed table by removing the corresponding shadow refs without deleting\n"
+        "blobs still referenced by live table ownership.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.13'
+    num="4.7.13",
 )
 
 RQ_SRS_048_CAS_Partition_Clone = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Clone',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Clone",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support partition / part clone paths used by attach, replace,\n'
-        'and cross-disk operations as one whole-part disk transaction. Same-pool attach\n'
-        'and replace paths MAY republish refs over shared blobs. `FREEZE` SHALL follow\n'
-        '[RQ.SRS-048.CAS.Partition.Freeze](#rqsrs-048caspartitionfreeze) and materialize\n'
-        'its separate shadow namespace.\n'
-        '\n'
+        "[ClickHouse] SHALL support partition / part clone paths used by attach, replace,\n"
+        "and cross-disk operations as one whole-part disk transaction. Same-pool attach\n"
+        "and replace paths MAY republish refs over shared blobs. `FREEZE` SHALL follow\n"
+        "[RQ.SRS-048.CAS.Partition.Freeze](#rqsrs-048caspartitionfreeze) and materialize\n"
+        "its separate shadow namespace.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.14'
+    num="4.7.14",
 )
 
 RQ_SRS_048_CAS_Partition_ClearColumn = Requirement(
-    name='RQ.SRS-048.CAS.Partition.ClearColumn',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.ClearColumn",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support\n'
-        '`ALTER TABLE ... CLEAR COLUMN ... IN PARTITION ...` on a [CAS]-backed\n'
-        '[MergeTree] table, resetting the column in that partition to default\n'
-        'values with the same logical outcome as on non-CAS storage.\n'
-        '\n'
+        "[ClickHouse] SHALL support\n"
+        "`ALTER TABLE ... CLEAR COLUMN ... IN PARTITION ...` on a [CAS]-backed\n"
+        "[MergeTree] table, resetting the column in that partition to default\n"
+        "values with the same logical outcome as on non-CAS storage.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.15'
+    num="4.7.15",
 )
 
 RQ_SRS_048_CAS_Partition_ClearIndex = Requirement(
-    name='RQ.SRS-048.CAS.Partition.ClearIndex',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.ClearIndex",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support\n'
-        '`ALTER TABLE ... CLEAR INDEX ... IN PARTITION ...` on a [CAS]-backed\n'
-        '[MergeTree] table, removing skip-index files for that partition without\n'
-        'dropping the index description, matching non-CAS behavior.\n'
-        '\n'
+        "[ClickHouse] SHALL support\n"
+        "`ALTER TABLE ... CLEAR INDEX ... IN PARTITION ...` on a [CAS]-backed\n"
+        "[MergeTree] table, removing skip-index files for that partition without\n"
+        "dropping the index description, matching non-CAS behavior.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.16'
+    num="4.7.16",
 )
 
 RQ_SRS_048_CAS_Partition_RewriteParts = Requirement(
-    name='RQ.SRS-048.CAS.Partition.RewriteParts',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.RewriteParts",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... REWRITE PARTS` and\n'
-        '`ALTER TABLE ... REWRITE PARTS IN PARTITION ...` on a [CAS]-backed\n'
-        '[MergeTree] table, rewriting parts with current table settings and\n'
-        'preserving logical table contents.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... REWRITE PARTS` and\n"
+        "`ALTER TABLE ... REWRITE PARTS IN PARTITION ...` on a [CAS]-backed\n"
+        "[MergeTree] table, rewriting parts with current table settings and\n"
+        "preserving logical table contents.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.17'
+    num="4.7.17",
 )
 
 RQ_SRS_048_CAS_Partition_Update = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Update',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Update",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... UPDATE ... IN PARTITION ...`\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... UPDATE ... IN PARTITION ...`\n"
         "(and `IN PARTITION ID '...'`) on a [CAS]-backed [MergeTree] table as a\n"
-        'partition-scoped mutation, matching\n'
-        '[RQ.SRS-048.CAS.MergeTree.Alter.Update](#rqsrs-048casmergetreealterupdate).\n'
-        '\n'
+        "partition-scoped mutation, matching\n"
+        "[RQ.SRS-048.CAS.MergeTree.Alter.Update](#rqsrs-048casmergetreealterupdate).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.18'
+    num="4.7.18",
 )
 
 RQ_SRS_048_CAS_Partition_Delete = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Delete',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Delete",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... DELETE IN PARTITION ...`\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... DELETE IN PARTITION ...`\n"
         "(and `IN PARTITION ID '...'`) on a [CAS]-backed [MergeTree] table as a\n"
-        'partition-scoped mutation, matching\n'
-        '[RQ.SRS-048.CAS.MergeTree.Alter.Delete](#rqsrs-048casmergetreealterdelete).\n'
-        '\n'
+        "partition-scoped mutation, matching\n"
+        "[RQ.SRS-048.CAS.MergeTree.Alter.Delete](#rqsrs-048casmergetreealterdelete).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.19'
+    num="4.7.19",
 )
 
 RQ_SRS_048_CAS_Partition_MoveToDisk = Requirement(
-    name='RQ.SRS-048.CAS.Partition.MoveToDisk',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.MoveToDisk",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support\n'
+        "[ClickHouse] SHALL support\n"
         "`ALTER TABLE ... MOVE PARTITION|PART ... TO DISK|VOLUME '...'` on\n"
-        '[CAS]-backed [MergeTree] tables when the destination is admitted by the\n'
-        'table storage policy. This is the documented migration path onto and off\n'
-        '[CAS] (including a cache-over-[CAS] disk named in the policy). Moving a\n'
-        'partition off [CAS] SHALL make the abandoned blobs eligible for [GC]\n'
-        'without deleting them synchronously. Commands that the partition\n'
-        'allow-list does not admit SHALL fail closed.\n'
-        '\n'
+        "[CAS]-backed [MergeTree] tables when the destination is admitted by the\n"
+        "table storage policy. This is the documented migration path onto and off\n"
+        "[CAS] (including a cache-over-[CAS] disk named in the policy). Moving a\n"
+        "partition off [CAS] SHALL make the abandoned blobs eligible for [GC]\n"
+        "without deleting them synchronously. Commands that the partition\n"
+        "allow-list does not admit SHALL fail closed.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.20'
+    num="4.7.20",
 )
 
 RQ_SRS_048_CAS_Partition_Export = Requirement(
-    name='RQ.SRS-048.CAS.Partition.Export',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Partition.Export",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ALTER TABLE ... EXPORT PART` and\n'
-        '`ALTER TABLE ... EXPORT PARTITION` from a [CAS]-backed `ReplicatedMergeTree`\n'
-        'source to a supported destination such as Iceberg, with the same exported rows\n'
-        'as from a non-CAS disk. `partition_exports` SHALL be a reserved table-level\n'
-        'directory, so its descriptor SHALL NOT be parsed as a part name.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ALTER TABLE ... EXPORT PART` and\n"
+        "`ALTER TABLE ... EXPORT PARTITION` from a [CAS]-backed `ReplicatedMergeTree`\n"
+        "source to a supported destination such as Iceberg, with the same exported rows\n"
+        "as from a non-CAS disk. `partition_exports` SHALL be a reserved table-level\n"
+        "directory, so its descriptor SHALL NOT be parsed as a part name.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.7.21'
+    num="4.7.21",
 )
 
 RQ_SRS_048_CAS_Backup = Requirement(
-    name='RQ.SRS-048.CAS.Backup',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Backup",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `BACKUP` of [CAS]-backed [MergeTree] tables on Atomic\n'
-        '(UUID) databases via the pointer-holding backup path, preserving logical table\n'
-        'contents for a subsequent restore. This is ordinary [ClickHouse] `BACKUP`, not\n'
-        'the unshipped native [CAS] snapshot / mirror design\n'
-        '([RQ.SRS-048.CAS.Restrictions.Backup.NativeSnapshot](#rqsrs-048casrestrictionsbackupnativesnapshot)).\n'
-        '\n'
+        "[ClickHouse] SHALL support `BACKUP` of [CAS]-backed [MergeTree] tables on Atomic\n"
+        "(UUID) databases via the pointer-holding backup path, preserving logical table\n"
+        "contents for a subsequent restore. This is ordinary [ClickHouse] `BACKUP`, not\n"
+        "the unshipped native [CAS] snapshot / mirror design\n"
+        "([RQ.SRS-048.CAS.Restrictions.Backup.NativeSnapshot](#rqsrs-048casrestrictionsbackupnativesnapshot)).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.8.1'
+    num="4.8.1",
 )
 
 RQ_SRS_048_CAS_Restore = Requirement(
-    name='RQ.SRS-048.CAS.Restore',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restore",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `RESTORE` of [CAS]-backed [MergeTree] table backups\n'
-        'produced through the supported backup path, restoring queryable logical contents\n'
-        'equivalent to the backed-up table.\n'
-        '\n'
+        "[ClickHouse] SHALL support `RESTORE` of [CAS]-backed [MergeTree] table backups\n"
+        "produced through the supported backup path, restoring queryable logical contents\n"
+        "equivalent to the backed-up table.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.8.2'
+    num="4.8.2",
 )
 
 RQ_SRS_048_CAS_Backup_SameEndpointCopy = Requirement(
-    name='RQ.SRS-048.CAS.Backup.SameEndpointCopy',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Backup.SameEndpointCopy",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL back up a [CAS]-backed table to an `S3(...)` or `Disk(...)`\n'
-        'destination that sits on the same S3 endpoint as the pool. Because a blob\n'
-        'entry is a range inside a blob envelope rather than a whole object, the backup\n'
-        'SHALL copy the payload with a ranged server-side copy rather than copying the\n'
-        'envelope. A blob payload of 5 MiB or smaller SHALL fall back to a buffered\n'
-        'read-and-write copy, since S3 ranged part copy has a 5 MiB minimum part size.\n'
-        'Restored contents SHALL match\n'
-        '[RQ.SRS-048.CAS.Restore](#rqsrs-048casrestore).\n'
-        '\n'
+        "[ClickHouse] SHALL back up a [CAS]-backed table to an `S3(...)` or `Disk(...)`\n"
+        "destination that sits on the same S3 endpoint as the pool. Because a blob\n"
+        "entry is a range inside a blob envelope rather than a whole object, the backup\n"
+        "SHALL copy the payload with a ranged server-side copy rather than copying the\n"
+        "envelope. A blob payload of 5 MiB or smaller SHALL fall back to a buffered\n"
+        "read-and-write copy, since S3 ranged part copy has a 5 MiB minimum part size.\n"
+        "Restored contents SHALL match\n"
+        "[RQ.SRS-048.CAS.Restore](#rqsrs-048casrestore).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.8.3'
+    num="4.8.3",
 )
 
 RQ_SRS_048_CAS_SharedPool = Requirement(
-    name='RQ.SRS-048.CAS.SharedPool',
-    version='1.0',
+    name="RQ.SRS-048.CAS.SharedPool",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL allow multiple servers to mount one [CAS] pool concurrently\n'
-        'when each server uses a distinct `cas_server_root_id`.\n'
-        '\n'
+        "[ClickHouse] SHALL allow multiple servers to mount one [CAS] pool concurrently\n"
+        "when each server uses a distinct `cas_server_root_id`.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.9.1'
+    num="4.9.1",
 )
 
 RQ_SRS_048_CAS_SharedPool_Deduplication = Requirement(
-    name='RQ.SRS-048.CAS.SharedPool.Deduplication',
-    version='1.0',
+    name="RQ.SRS-048.CAS.SharedPool.Deduplication",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL deduplicate identical blob content across servers that share\n'
-        'one pool so that writing the same bytes does not require storing a second pool\n'
-        'copy of that blob.\n'
-        '\n'
+        "[ClickHouse] SHALL deduplicate identical blob content across servers that share\n"
+        "one pool so that writing the same bytes does not require storing a second pool\n"
+        "copy of that blob.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.9.2'
+    num="4.9.2",
 )
 
 RQ_SRS_048_CAS_SharedPool_IndependentRefs = Requirement(
-    name='RQ.SRS-048.CAS.SharedPool.IndependentRefs',
-    version='1.0',
+    name="RQ.SRS-048.CAS.SharedPool.IndependentRefs",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
         "[ClickHouse] SHALL keep each server's refs independent under its\n"
-        '`cas_server_root_id` even when those refs resolve to the same shared blobs.\n'
-        '\n'
+        "`cas_server_root_id` even when those refs resolve to the same shared blobs.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.9.3'
+    num="4.9.3",
 )
 
 RQ_SRS_048_CAS_SharedPool_NodeCrash = Requirement(
-    name='RQ.SRS-048.CAS.SharedPool.NodeCrash',
-    version='1.0',
+    name="RQ.SRS-048.CAS.SharedPool.NodeCrash",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL keep the shared pool and surviving servers consistent when\n'
-        'one pool member process crashes or is killed, without corrupting surviving\n'
+        "[ClickHouse] SHALL keep the shared pool and surviving servers consistent when\n"
+        "one pool member process crashes or is killed, without corrupting surviving\n"
         "members' committed data.\n"
-        '\n'
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.9.4'
+    num="4.9.4",
 )
 
 RQ_SRS_048_CAS_SharedPool_MountRecovery = Requirement(
-    name='RQ.SRS-048.CAS.SharedPool.MountRecovery',
-    version='1.0',
+    name="RQ.SRS-048.CAS.SharedPool.MountRecovery",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL fence local writes when mount-lease renewal reaches a\n'
-        'terminal or unresolved outcome, enter the `TransientNotLive` lifecycle, and\n'
-        'schedule self-remount under a fresh `writer_epoch`. Every durable write or\n'
-        'delete SHALL recheck its captured fence generation before completion. A\n'
-        'confirmed foreign holder, successor, same-pair conflict, or fenced epoch SHALL\n'
+        "[ClickHouse] SHALL fence local writes when mount-lease renewal reaches a\n"
+        "terminal or unresolved outcome, enter the `TransientNotLive` lifecycle, and\n"
+        "schedule self-remount under a fresh `writer_epoch`. Every durable write or\n"
+        "delete SHALL recheck its captured fence generation before completion. A\n"
+        "confirmed foreign holder, successor, same-pair conflict, or fenced epoch SHALL\n"
         "fail closed and SHALL NOT be adopted as this process's renewal.\n"
-        '\n'
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.9.5'
+    num="4.9.5",
 )
 
 RQ_SRS_048_CAS_SharedPool_TerminalLifecycle = Requirement(
-    name='RQ.SRS-048.CAS.SharedPool.TerminalLifecycle',
-    version='1.0',
+    name="RQ.SRS-048.CAS.SharedPool.TerminalLifecycle",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL treat `identity_lost`, `vanished(replaced)`, and\n'
-        '`vanished(forgotten)` as terminal, absorbing pool lifecycles. A transient\n'
-        'remount SHALL retry with bounded backoff when the probe is inconclusive and\n'
-        'return to `live` only after a valid claim and renewal under the fresh epoch.\n'
-        '\n'
+        "[ClickHouse] SHALL treat `identity_lost`, `vanished(replaced)`, and\n"
+        "`vanished(forgotten)` as terminal, absorbing pool lifecycles. A transient\n"
+        "remount SHALL retry with bounded backoff when the probe is inconclusive and\n"
+        "return to `live` only after a valid claim and renewal under the fresh epoch.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.9.6'
+    num="4.9.6",
 )
 
 RQ_SRS_048_CAS_Relink = Requirement(
-    name='RQ.SRS-048.CAS.Relink',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support fetch-by-relink for `ReplicatedMergeTree` replicas\n'
-        'that mount the same [CAS] pool: a receiving replica MAY publish a local ref to\n'
+        "[ClickHouse] SHALL support fetch-by-relink for `ReplicatedMergeTree` replicas\n"
+        "that mount the same [CAS] pool: a receiving replica MAY publish a local ref to\n"
         "the sender's manifest instead of transferring all part bytes, when the relink\n"
-        'protocol succeeds. The receiver SHALL advertise the `cas_pool_uuid` of every\n'
-        'writable [CAS] pool in its storage policy, and the sender SHALL offer relink\n'
+        "protocol succeeds. The receiver SHALL advertise the `cas_pool_uuid` of every\n"
+        "writable [CAS] pool in its storage policy, and the sender SHALL offer relink\n"
         "only when its disk's pool uuid occurs in that set.\n"
-        '\n'
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.1'
+    num="4.10.1",
 )
 
 RQ_SRS_048_CAS_Relink_HappyPath = Requirement(
-    name='RQ.SRS-048.CAS.Relink.HappyPath',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.HappyPath",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL complete the relink happy path by publishing the receiver\n'
-        'precommit first, confirming the source still holds the offered manifest, then\n'
+        "[ClickHouse] SHALL complete the relink happy path by publishing the receiver\n"
+        "precommit first, confirming the source still holds the offered manifest, then\n"
         "promoting the receiver's committed ref. Only a literal confirm-proven answer\n"
-        'SHALL authorize promotion. Logical data SHALL be identical on both replicas\n'
-        'without requiring a full byte copy of already-present blobs.\n'
-        '\n'
+        "SHALL authorize promotion. Logical data SHALL be identical on both replicas\n"
+        "without requiring a full byte copy of already-present blobs.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.2'
+    num="4.10.2",
 )
 
 RQ_SRS_048_CAS_Relink_DetachedFetch = Requirement(
-    name='RQ.SRS-048.CAS.Relink.DetachedFetch',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.DetachedFetch",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL use relink when fetching a part or partition into detached\n'
-        'status on a same-pool replica (`FETCH PART` / `FETCH PARTITION` into detached),\n'
-        'subject to the same pool-identity rules as ordinary fetch.\n'
-        '\n'
+        "[ClickHouse] SHALL use relink when fetching a part or partition into detached\n"
+        "status on a same-pool replica (`FETCH PART` / `FETCH PARTITION` into detached),\n"
+        "subject to the same pool-identity rules as ordinary fetch.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.3'
+    num="4.10.3",
 )
 
 RQ_SRS_048_CAS_Relink_CrossPool_ByteFallback = Requirement(
-    name='RQ.SRS-048.CAS.Relink.CrossPool.ByteFallback',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.CrossPool.ByteFallback",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL fall back to ordinary byte fetch when sender and receiver do\n'
-        'not share the same [CAS] `cas_pool_uuid`, when the sender predates the confirm\n'
-        'protocol, or when a mechanism failure proves that promotion did not commit\n'
-        '(for example an absent precommit or ref conflict). It SHALL not claim a\n'
-        'metadata-only relink in those cases. An unavailable or unproven confirmation is\n'
-        'an uncertain outcome governed by\n'
-        '[RQ.SRS-048.CAS.Relink.ConfirmRace](#rqsrs-048casrelinkconfirmrace), not a byte\n'
-        'fallback. Byte-fetched files SHALL still content-address and deduplicate on\n'
-        'arrival.\n'
-        '\n'
+        "[ClickHouse] SHALL fall back to ordinary byte fetch when sender and receiver do\n"
+        "not share the same [CAS] `cas_pool_uuid`, when the sender predates the confirm\n"
+        "protocol, or when a mechanism failure proves that promotion did not commit\n"
+        "(for example an absent precommit or ref conflict). It SHALL not claim a\n"
+        "metadata-only relink in those cases. An unavailable or unproven confirmation is\n"
+        "an uncertain outcome governed by\n"
+        "[RQ.SRS-048.CAS.Relink.ConfirmRace](#rqsrs-048casrelinkconfirmrace), not a byte\n"
+        "fallback. Byte-fetched files SHALL still content-address and deduplicate on\n"
+        "arrival.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.4'
+    num="4.10.4",
 )
 
 RQ_SRS_048_CAS_Relink_AttachPartitionFrom = Requirement(
-    name='RQ.SRS-048.CAS.Relink.AttachPartitionFrom',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.AttachPartitionFrom",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `ATTACH PARTITION FROM` such that a subsequent\n'
-        'replication queue fetch on a same-pool replica MAY relink rather than copy\n'
-        'bytes, while preserving correct logical partition contents.\n'
-        '\n'
+        "[ClickHouse] SHALL support `ATTACH PARTITION FROM` such that a subsequent\n"
+        "replication queue fetch on a same-pool replica MAY relink rather than copy\n"
+        "bytes, while preserving correct logical partition contents.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.5'
+    num="4.10.5",
 )
 
 RQ_SRS_048_CAS_Relink_ReplacePartition = Requirement(
-    name='RQ.SRS-048.CAS.Relink.ReplacePartition',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.ReplacePartition",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support `REPLACE PARTITION` on a non-empty destination such\n'
-        'that a subsequent same-pool replica queue fetch MAY relink, while preserving\n'
-        'correct logical partition contents on all replicas.\n'
-        '\n'
+        "[ClickHouse] SHALL support `REPLACE PARTITION` on a non-empty destination such\n"
+        "that a subsequent same-pool replica queue fetch MAY relink, while preserving\n"
+        "correct logical partition contents on all replicas.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.6'
+    num="4.10.6",
 )
 
 RQ_SRS_048_CAS_Relink_VersionMix = Requirement(
-    name='RQ.SRS-048.CAS.Relink.VersionMix',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.VersionMix",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL serve ordinary byte fetch to a peer that cannot participate\n'
-        'in the relink confirm protocol (protocol version below the confirm promise,\n'
-        'currently 11), instead of leaving that peer unable to obtain the part.\n'
-        '\n'
+        "[ClickHouse] SHALL serve ordinary byte fetch to a peer that cannot participate\n"
+        "in the relink confirm protocol (protocol version below the confirm promise,\n"
+        "currently 11), instead of leaving that peer unable to obtain the part.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.7'
+    num="4.10.7",
 )
 
 RQ_SRS_048_CAS_Relink_ConfirmRace = Requirement(
-    name='RQ.SRS-048.CAS.Relink.ConfirmRace',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.ConfirmRace",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL refuse unsafe promotion when the source cannot prove it still\n'
-        'holds the offered manifest (unproven, missing cookie, timeout, or transport\n'
-        'error). The receiver SHALL throw and retry later and SHALL NOT promote or\n'
-        'immediately re-request bytes from that same uncertain source.\n'
-        '\n'
+        "[ClickHouse] SHALL refuse unsafe promotion when the source cannot prove it still\n"
+        "holds the offered manifest (unproven, missing cookie, timeout, or transport\n"
+        "error). The receiver SHALL throw and retry later and SHALL NOT promote or\n"
+        "immediately re-request bytes from that same uncertain source.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.8'
+    num="4.10.8",
 )
 
 RQ_SRS_048_CAS_Relink_StalledPublish = Requirement(
-    name='RQ.SRS-048.CAS.Relink.StalledPublish',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.StalledPublish",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL protect source blobs during a stalled publish and SHALL NOT\n'
-        'commit a receiver ref when promotion cannot complete safely.\n'
-        '\n'
+        "[ClickHouse] SHALL protect source blobs during a stalled publish and SHALL NOT\n"
+        "commit a receiver ref when promotion cannot complete safely.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.9'
+    num="4.10.9",
 )
 
 RQ_SRS_048_CAS_Relink_RecursionBrake = Requirement(
-    name='RQ.SRS-048.CAS.Relink.RecursionBrake',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.RecursionBrake",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL bound relink recursion: a byte-fetch fallback SHALL re-invoke\n'
-        'the fetch with relink disabled so the receiver stops advertising its pool uuid\n'
-        'and the relink path cannot be entered twice for one fetch.\n'
-        '\n'
+        "[ClickHouse] SHALL bound relink recursion: a byte-fetch fallback SHALL re-invoke\n"
+        "the fetch with relink disabled so the receiver stops advertising its pool uuid\n"
+        "and the relink path cannot be entered twice for one fetch.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.10'
+    num="4.10.10",
 )
 
 RQ_SRS_048_CAS_Relink_OfferIntegrity = Requirement(
-    name='RQ.SRS-048.CAS.Relink.OfferIntegrity',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.OfferIntegrity",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL resolve the sender manifest bytes and confirmation token\n'
-        'from one source-ref view. The receiver SHALL trust only the decoded manifest\n'
-        'entry list from the wire; it SHALL derive the destination namespace and ref\n'
+        "[ClickHouse] SHALL resolve the sender manifest bytes and confirmation token\n"
+        "from one source-ref view. The receiver SHALL trust only the decoded manifest\n"
+        "entry list from the wire; it SHALL derive the destination namespace and ref\n"
         "locally and ignore the sender's manifest id, namespace, and payload digest.\n"
-        'Protocol version 11 SHALL mean that the receiver promises to confirm before\n'
-        'promotion.\n'
-        '\n'
+        "Protocol version 11 SHALL mean that the receiver promises to confirm before\n"
+        "promotion.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.11'
+    num="4.10.11",
 )
 
 RQ_SRS_048_CAS_Relink_Placement = Requirement(
-    name='RQ.SRS-048.CAS.Relink.Placement',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.Placement",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'For a same-pool offer, [ClickHouse] SHALL place the fetched part on the first\n'
-        'writable policy disk that belongs to the offered pool, ahead of ordinary volume\n'
-        'order, JBOD balancing, `max_data_part_size_bytes`, and TTL destination rules.\n'
-        'TTL placement SHALL be deferred to the background mover. A read-only pool SHALL\n'
-        'be advertised only when another disk for that pool is writable.\n'
-        '\n'
+        "For a same-pool offer, [ClickHouse] SHALL place the fetched part on the first\n"
+        "writable policy disk that belongs to the offered pool, ahead of ordinary volume\n"
+        "order, JBOD balancing, `max_data_part_size_bytes`, and TTL destination rules.\n"
+        "TTL placement SHALL be deferred to the background mover. A read-only pool SHALL\n"
+        "be advertised only when another disk for that pool is writable.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.12'
+    num="4.10.12",
 )
 
 RQ_SRS_048_CAS_Relink_UnavailableTarget = Requirement(
-    name='RQ.SRS-048.CAS.Relink.UnavailableTarget',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.UnavailableTarget",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'When relink placement selects a pool disk whose mount is not live, [ClickHouse]\n'
-        'SHALL fail the fetch and let the replication queue retry. It SHALL NOT silently\n'
-        'choose a different disk and transfer bytes. A peer that predates multi-pool\n'
-        'advertisement MAY use byte fetch during a rolling upgrade.\n'
-        '\n'
+        "When relink placement selects a pool disk whose mount is not live, [ClickHouse]\n"
+        "SHALL fail the fetch and let the replication queue retry. It SHALL NOT silently\n"
+        "choose a different disk and transfer bytes. A peer that predates multi-pool\n"
+        "advertisement MAY use byte fetch during a rolling upgrade.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.13'
+    num="4.10.13",
 )
 
 RQ_SRS_048_CAS_Relink_FormatVersion = Requirement(
-    name='RQ.SRS-048.CAS.Relink.FormatVersion',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.FormatVersion",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL fail closed when a relink offer uses an unknown newer\n'
-        'manifest format. Until a documented compatibility path exists, it SHALL NOT\n'
-        'silently degrade that offer to byte fetch.\n'
-        '\n'
+        "[ClickHouse] SHALL fail closed when a relink offer uses an unknown newer\n"
+        "manifest format. Until a documented compatibility path exists, it SHALL NOT\n"
+        "silently degrade that offer to byte fetch.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.14'
+    num="4.10.14",
 )
 
 RQ_SRS_048_CAS_Relink_GCBackstop = Requirement(
-    name='RQ.SRS-048.CAS.Relink.GCBackstop',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Relink.GCBackstop",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'A successful confirmation SHALL prove only that the source held the exact\n'
-        'manifest at confirm time; it SHALL NOT be interpreted as proof that a later\n'
+        "A successful confirmation SHALL prove only that the source held the exact\n"
+        "manifest at confirm time; it SHALL NOT be interpreted as proof that a later\n"
         "[GC] fold observed the receiver's new edge through an eventually consistent\n"
-        'listing. `cas-fsck` SHALL detect and report a reachable-but-absent object as the\n'
-        'operator backstop for that documented gap.\n'
-        '\n'
+        "listing. `cas-fsck` SHALL detect and report a reachable-but-absent object as the\n"
+        "operator backstop for that documented gap.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.10.15'
+    num="4.10.15",
 )
 
 RQ_SRS_048_CAS_GC = Requirement(
-    name='RQ.SRS-048.CAS.GC',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL provide background garbage collection for a [CAS] pool that\n'
-        'reclaims objects no longer named by live ownership.\n'
-        '\n'
+        "[ClickHouse] SHALL provide background garbage collection for a [CAS] pool that\n"
+        "reclaims objects no longer named by live ownership.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.1'
+    num="4.11.1",
 )
 
 RQ_SRS_048_CAS_GC_NoLoss = Requirement(
-    name='RQ.SRS-048.CAS.GC.NoLoss',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.NoLoss",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL NOT delete a blob or manifest while any committed reference\n'
-        'or required ownership still names it. A dangling reference (live ref, missing\n'
-        'object) SHALL be treated as a data-loss invariant violation.\n'
-        '\n'
+        "[ClickHouse] SHALL NOT delete a blob or manifest while any committed reference\n"
+        "or required ownership still names it. A dangling reference (live ref, missing\n"
+        "object) SHALL be treated as a data-loss invariant violation.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.2'
+    num="4.11.2",
 )
 
 RQ_SRS_048_CAS_GC_ReclaimAfterDrop = Requirement(
-    name='RQ.SRS-048.CAS.GC.ReclaimAfterDrop',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.ReclaimAfterDrop",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL reclaim unreferenced blobs and part metadata after\n'
-        '`DROP TABLE ... SYNC` (and equivalent removal of the last owners) once [GC]\n'
-        'completes, returning the pool prefixes toward an empty / baseline state for\n'
-        'that dropped ownership. Reclamation SHALL require at least two full [GC] rounds\n'
-        'past condemnation (the grace period is measured in rounds, not acks); a single\n'
-        'manual `SYSTEM CAS GC RUN` SHALL NOT finish physical delete by itself.\n'
-        '\n'
+        "[ClickHouse] SHALL reclaim unreferenced blobs and part metadata after\n"
+        "`DROP TABLE ... SYNC` (and equivalent removal of the last owners) once [GC]\n"
+        "completes, returning the pool prefixes toward an empty / baseline state for\n"
+        "that dropped ownership. Reclamation SHALL require at least two full [GC] rounds\n"
+        "past condemnation (the grace period is measured in rounds, not acks); a single\n"
+        "manual `SYSTEM CAS GC RUN` SHALL NOT finish physical delete by itself.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.3'
+    num="4.11.3",
 )
 
 RQ_SRS_048_CAS_GC_Run = Requirement(
-    name='RQ.SRS-048.CAS.GC.Run',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.Run",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support a manual synchronous GC round via\n'
-        '\n'
-        '```sql\n'
-        'SYSTEM CAS GC RUN [ON CLUSTER cluster_name] [disk_name];\n'
-        '```\n'
-        '\n'
-        'When `disk_name` is omitted, one round SHALL run on every [CAS] disk on the\n'
-        'node. A manual run SHALL execute even if `SYSTEM CAS GC STOP` has paused the\n'
-        'background scheduler. It MAY acquire or renew GC leadership but SHALL NOT steal\n'
-        'leadership from a live leader. The command SHALL return one row per disk with\n'
-        '`disk`, `acquired_lease`, `deferred`, `round`, `candidates_marked`,\n'
-        '`objects_deleted`, `objects_absent`, `objects_replaced`, `objects_spared`,\n'
-        '`manifests_deleted`, `entries_condemned`, `entries_graduated`,\n'
-        '`entries_redeleted`, `entries_redelete_failed`, `fence_outs`, `anomalies`, and\n'
-        '`pending_candidates`, `pending_condemned`, and `pending_retired`.\n'
-        '\n'
+        "[ClickHouse] SHALL support a manual synchronous GC round via\n"
+        "\n"
+        "```sql\n"
+        "SYSTEM CAS GC RUN [ON CLUSTER cluster_name] [disk_name];\n"
+        "```\n"
+        "\n"
+        "When `disk_name` is omitted, one round SHALL run on every [CAS] disk on the\n"
+        "node. A manual run SHALL execute even if `SYSTEM CAS GC STOP` has paused the\n"
+        "background scheduler. It MAY acquire or renew GC leadership but SHALL NOT steal\n"
+        "leadership from a live leader. The command SHALL return one row per disk with\n"
+        "`disk`, `acquired_lease`, `deferred`, `round`, `candidates_marked`,\n"
+        "`objects_deleted`, `objects_absent`, `objects_replaced`, `objects_spared`,\n"
+        "`manifests_deleted`, `entries_condemned`, `entries_graduated`,\n"
+        "`entries_redeleted`, `entries_redelete_failed`, `fence_outs`, `anomalies`, and\n"
+        "`pending_candidates`, `pending_condemned`, and `pending_retired`.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.4'
+    num="4.11.4",
 )
 
 RQ_SRS_048_CAS_GC_Rebuild = Requirement(
-    name='RQ.SRS-048.CAS.GC.Rebuild',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.Rebuild",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support reconstructing conservative GC baseline state via\n'
-        '\n'
-        '```sql\n'
-        'SYSTEM CAS GC REBUILD [FORCE] [ON CLUSTER cluster_name] disk_name;\n'
-        '```\n'
-        '\n'
-        'and/or offline `clickhouse-disks ... cas-gc-rebuild`. `disk_name` SHALL be\n'
-        'required (no fan-out across every [CAS] disk). Rebuild SHALL refuse when\n'
-        'existing `gc/state` looks healthy unless `FORCE` is given, and SHALL refuse\n'
+        "[ClickHouse] SHALL support reconstructing conservative GC baseline state via\n"
+        "\n"
+        "```sql\n"
+        "SYSTEM CAS GC REBUILD [FORCE] [ON CLUSTER cluster_name] disk_name;\n"
+        "```\n"
+        "\n"
+        "and/or offline `clickhouse-disks ... cas-gc-rebuild`. `disk_name` SHALL be\n"
+        "required (no fan-out across every [CAS] disk). Rebuild SHALL refuse when\n"
+        "existing `gc/state` looks healthy unless `FORCE` is given, and SHALL refuse\n"
         "(regardless of `FORCE`) when another GC leader holds the disk's lease.\n"
-        'Rebuild SHALL write only the GC plane and SHALL fail closed rather than delete\n'
-        'uncertain content; temporary over-protection (leaks) is preferred over data\n'
-        'loss. Rebuild SHALL be documented as disaster recovery: it does not directly\n'
-        'delete blobs, but incorrect rebuilt bookkeeping can authorize deletion in later\n'
-        'ordinary rounds.\n'
-        '\n'
+        "Rebuild SHALL write only the GC plane and SHALL fail closed rather than delete\n"
+        "uncertain content; temporary over-protection (leaks) is preferred over data\n"
+        "loss. Rebuild SHALL be documented as disaster recovery: it does not directly\n"
+        "delete blobs, but incorrect rebuilt bookkeeping can authorize deletion in later\n"
+        "ordinary rounds.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.5'
+    num="4.11.5",
 )
 
 RQ_SRS_048_CAS_GC_Sharded = Requirement(
-    name='RQ.SRS-048.CAS.GC.Sharded',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.Sharded",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support sharded GC (`cas_gc_shards > 1`) such that GC work is\n'
-        'partitioned across shard buckets, completion is sealed per generation, and\n'
-        'reclaim remains free of dangle/loss under multi-replica pool use.\n'
-        '`cas_gc_shards` SHALL be recorded in the pool at first lease acquire; a\n'
-        'mismatching config SHALL be refused at mount.\n'
-        '\n'
+        "[ClickHouse] SHALL support sharded GC (`cas_gc_shards > 1`) such that GC work is\n"
+        "partitioned across shard buckets, completion is sealed per generation, and\n"
+        "reclaim remains free of dangle/loss under multi-replica pool use.\n"
+        "`cas_gc_shards` SHALL be recorded in the pool at first lease acquire; a\n"
+        "mismatching config SHALL be refused at mount.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.6'
+    num="4.11.6",
 )
 
 RQ_SRS_048_CAS_GC_RefSnaplog = Requirement(
-    name='RQ.SRS-048.CAS.GC.RefSnaplog',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.RefSnaplog",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL implement the snapshot+log ref protocol lifecycle so that\n'
-        'after insert churn and table drop, unreclaimed objects become reclaimable and a\n'
-        'read-only `cas-fsck` pass can report a clean pool for the inspected window.\n'
-        '\n'
+        "[ClickHouse] SHALL implement the snapshot+log ref protocol lifecycle so that\n"
+        "after insert churn and table drop, unreclaimed objects become reclaimable and a\n"
+        "read-only `cas-fsck` pass can report a clean pool for the inspected window.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.7'
+    num="4.11.7",
 )
 
 RQ_SRS_048_CAS_GC_StopStart = Requirement(
-    name='RQ.SRS-048.CAS.GC.StopStart',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.StopStart",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support pausing and resuming the background GC scheduler on\n'
-        'one disk without affecting reads or writes:\n'
-        '\n'
-        '```sql\n'
-        'SYSTEM CAS GC STOP [ON CLUSTER cluster_name] disk_name;\n'
-        'SYSTEM CAS GC START [ON CLUSTER cluster_name] disk_name;\n'
-        '```\n'
-        '\n'
-        '`disk_name` SHALL be required. `STOP` SHALL be idempotent, SHALL stop in place\n'
-        '(the same scheduler instance resumes on `START`), and SHALL NOT stop a manual\n'
-        '`SYSTEM CAS GC RUN`. `START` SHALL NOT automatically restore GC leadership.\n'
-        '`STOP` SHALL work on a sick or non-live disk and return no result set. `START`\n'
-        'SHALL reject a decommissioned or uncertain pool with a typed error.\n'
-        '\n'
+        "[ClickHouse] SHALL support pausing and resuming the background GC scheduler on\n"
+        "one disk without affecting reads or writes:\n"
+        "\n"
+        "```sql\n"
+        "SYSTEM CAS GC STOP [ON CLUSTER cluster_name] disk_name;\n"
+        "SYSTEM CAS GC START [ON CLUSTER cluster_name] disk_name;\n"
+        "```\n"
+        "\n"
+        "`disk_name` SHALL be required. `STOP` SHALL be idempotent, SHALL stop in place\n"
+        "(the same scheduler instance resumes on `START`), and SHALL NOT stop a manual\n"
+        "`SYSTEM CAS GC RUN`. `START` SHALL NOT automatically restore GC leadership.\n"
+        "`STOP` SHALL work on a sick or non-live disk and return no result set. `START`\n"
+        "SHALL reject a decommissioned or uncertain pool with a typed error.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.8'
+    num="4.11.8",
 )
 
 RQ_SRS_048_CAS_GC_Phases = Requirement(
-    name='RQ.SRS-048.CAS.GC.Phases',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.Phases",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL expose the current GC pipeline through ordered `Phase` rows\n'
-        'using these documented phase values:\n'
-        '\n'
-        '1. `lease`\n'
-        '2. `pre_fold_ref_drain`\n'
-        '3. `heartbeat_floor`\n'
-        '4. `defer_decision`\n'
-        '5. `parent_seal_read`\n'
-        '6. `fold_ref_group`\n'
-        '7. `fold_seal_read`\n'
-        '8. `fold_ref_intake`\n'
-        '9. `fold_reduce`\n'
-        '10. `fold_seal_write`\n'
-        '11. `pending_deletes`\n'
-        '12. `meta_pool_wait`\n'
-        '13. `round_commit`\n'
-        '14. `handoff_reclaim`\n'
-        '15. `manifest_deletes`\n'
-        '16. `namespace_cleanup`\n'
-        '17. `ref_object_cleanup`\n'
-        '18. `orphan_sweep`\n'
-        '\n'
-        'A follower SHALL emit only the phases it reaches and stop after `lease`. A\n'
-        'deferred leader round SHALL still drain eligible pre-fold work and run one\n'
-        'suppressed namespace-cleanup page, but SHALL not publish a fold generation.\n'
-        '\n'
+        "[ClickHouse] SHALL expose the current GC pipeline through ordered `Phase` rows\n"
+        "using these documented phase values:\n"
+        "\n"
+        "1. `lease`\n"
+        "2. `pre_fold_ref_drain`\n"
+        "3. `heartbeat_floor`\n"
+        "4. `defer_decision`\n"
+        "5. `parent_seal_read`\n"
+        "6. `fold_ref_group`\n"
+        "7. `fold_seal_read`\n"
+        "8. `fold_ref_intake`\n"
+        "9. `fold_reduce`\n"
+        "10. `fold_seal_write`\n"
+        "11. `pending_deletes`\n"
+        "12. `meta_pool_wait`\n"
+        "13. `round_commit`\n"
+        "14. `handoff_reclaim`\n"
+        "15. `manifest_deletes`\n"
+        "16. `namespace_cleanup`\n"
+        "17. `ref_object_cleanup`\n"
+        "18. `orphan_sweep`\n"
+        "\n"
+        "A follower SHALL emit only the phases it reaches and stop after `lease`. A\n"
+        "deferred leader round SHALL still drain eligible pre-fold work and run one\n"
+        "suppressed namespace-cleanup page, but SHALL not publish a fold generation.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.9'
+    num="4.11.9",
 )
 
 RQ_SRS_048_CAS_GC_Budgets = Requirement(
-    name='RQ.SRS-048.CAS.GC.Budgets',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.Budgets",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support the documented GC work controls:\n'
-        '\n'
-        '* `cas_manifest_sweep_list_budget_keys`\n'
-        '* `cas_manifest_sweep_delete_budget_keys`\n'
-        '* `cas_gc_bulk_delete_chunk_keys`\n'
-        '* `cas_gc_round_graduation_budget`\n'
-        '* `cas_gc_round_redelete_budget`\n'
-        '* `cas_gc_round_sweep_namespace_budget`\n'
-        '* `cas_gc_round_sweep_recovery_op_budget`\n'
-        '* `cas_gc_round_ref_cleanup_budget`\n'
-        '* `cas_gc_round_prefix_wholesale_budget`\n'
-        '* `cas_gc_round_handoff_prefix_wholesale_budget`\n'
-        '* `cas_gc_round_outcome_entry_budget`\n'
-        '\n'
-        'For `cas_gc_round_*` budgets, zero SHALL mean unbounded. For the manifest sweep,\n'
-        'a zero list budget SHALL disable the sweep and a zero delete budget SHALL permit\n'
-        'listing without nomination. `cas_gc_meta_pool_size` and\n'
-        '`cas_gc_bulk_delete_chunk_keys` SHALL reject zero.\n'
-        '\n'
+        "[ClickHouse] SHALL support the documented GC work controls:\n"
+        "\n"
+        "* `cas_manifest_sweep_list_budget_keys`\n"
+        "* `cas_manifest_sweep_delete_budget_keys`\n"
+        "* `cas_gc_bulk_delete_chunk_keys`\n"
+        "* `cas_gc_round_graduation_budget`\n"
+        "* `cas_gc_round_redelete_budget`\n"
+        "* `cas_gc_round_sweep_namespace_budget`\n"
+        "* `cas_gc_round_sweep_recovery_op_budget`\n"
+        "* `cas_gc_round_ref_cleanup_budget`\n"
+        "* `cas_gc_round_prefix_wholesale_budget`\n"
+        "* `cas_gc_round_handoff_prefix_wholesale_budget`\n"
+        "* `cas_gc_round_outcome_entry_budget`\n"
+        "\n"
+        "For `cas_gc_round_*` budgets, zero SHALL mean unbounded. For the manifest sweep,\n"
+        "a zero list budget SHALL disable the sweep and a zero delete budget SHALL permit\n"
+        "listing without nomination. `cas_gc_meta_pool_size` and\n"
+        "`cas_gc_bulk_delete_chunk_keys` SHALL reject zero.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.10'
+    num="4.11.10",
 )
 
 RQ_SRS_048_CAS_GC_ReadAhead = Requirement(
-    name='RQ.SRS-048.CAS.GC.ReadAhead',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.ReadAhead",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[GC] read-ahead SHALL cache results, never decisions: every take, decode,\n'
-        'counter, hold, and event SHALL stay at its own site, and a round run at\n'
-        '`cas_gc_io_concurrency = 1` SHALL reach the same verdicts as the same round run\n'
+        "[GC] read-ahead SHALL cache results, never decisions: every take, decode,\n"
+        "counter, hold, and event SHALL stay at its own site, and a round run at\n"
+        "`cas_gc_io_concurrency = 1` SHALL reach the same verdicts as the same round run\n"
         "concurrently. Read-ahead SHALL hint only ref-log ids that the round's own\n"
-        '`LIST` returned, so it SHALL NOT request the positions past an epoch seal,\n'
-        'which never exist. A log written after that `LIST` SHALL be taken inline, with\n'
-        'the same decision. Wasted hints SHALL be counted in `CASGCReadAheadWasted` and\n'
-        'useful ones in `CASGCReadAheadHit`.\n'
-        '\n'
+        "`LIST` returned, so it SHALL NOT request the positions past an epoch seal,\n"
+        "which never exist. A log written after that `LIST` SHALL be taken inline, with\n"
+        "the same decision. Wasted hints SHALL be counted in `CASGCReadAheadWasted` and\n"
+        "useful ones in `CASGCReadAheadHit`.\n"
+        "\n"
         "A namespace's mount floor SHALL be resolved only from the server roots the\n"
-        'caller already listed under `gc/server-roots/`, instead of probing every `/`\n'
-        'prefix of the namespace name. A mount created after that listing SHALL be seen\n'
-        'only on the next listing, which is the conservative direction: an unresolved\n'
-        'floor SHALL retain, keep the barrier, or over-protect.\n'
-        '\n'
+        "caller already listed under `gc/server-roots/`, instead of probing every `/`\n"
+        "prefix of the namespace name. A mount created after that listing SHALL be seen\n"
+        "only on the next listing, which is the conservative direction: an unresolved\n"
+        "floor SHALL retain, keep the barrier, or over-protect.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.11'
+    num="4.11.11",
 )
 
 RQ_SRS_048_CAS_GC_OrphanManifests = Requirement(
-    name='RQ.SRS-048.CAS.GC.OrphanManifests',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.OrphanManifests",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL reclaim never-precommitted manifest bodies through the\n'
-        'orphan-manifest sweep. Eligibility SHALL use namespace watermarks and mount\n'
-        'floors, not object age alone. A namespace without deletion authority from a\n'
-        'valid mount lease SHALL retain its candidate manifests.\n'
-        '\n'
+        "[ClickHouse] SHALL reclaim never-precommitted manifest bodies through the\n"
+        "orphan-manifest sweep. Eligibility SHALL use namespace watermarks and mount\n"
+        "floors, not object age alone. A namespace without deletion authority from a\n"
+        "valid mount lease SHALL retain its candidate manifests.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.12'
+    num="4.11.12",
 )
 
 RQ_SRS_048_CAS_GC_NamespaceJanitor = Requirement(
-    name='RQ.SRS-048.CAS.GC.NamespaceJanitor',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.NamespaceJanitor",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL run a perpetual namespace janitor that reclaims the ref\n'
-        'stream and state objects (`_log`, `_snap`, `_ckpt`, `_files`) left under a dead\n'
-        '`life_id`. It SHALL work in bounded `LIST` pages under a per-round time budget,\n'
-        'and SHALL act whenever it next lists a key whose `life_id` a fresh catalog cut\n'
-        'no longer names, independently of and not gated on deletion of the catalog row.\n'
-        '\n'
-        'The janitor SHALL be leak-only: it SHALL NOT fail a [GC] round, SHALL NOT block\n'
-        'round progress on an unreadable key, and a crash mid-page SHALL leave debris for\n'
-        'its next page rather than lose a live object. Its outstanding work SHALL be\n'
-        'observable as the `janitor-pending` state in `cas-fsck` and the\n'
-        '`namespace_janitor_pending`, `namespace_janitor_pending_bytes`, and\n'
-        '`namespace_janitor_pending_lives` counters of\n'
-        '[RQ.SRS-048.CAS.Fsck.Online](#rqsrs-048casfsckonline).\n'
-        '\n'
+        "[ClickHouse] SHALL run a perpetual namespace janitor that reclaims the ref\n"
+        "stream and state objects (`_log`, `_snap`, `_ckpt`, `_files`) left under a dead\n"
+        "`life_id`. It SHALL work in bounded `LIST` pages under a per-round time budget,\n"
+        "and SHALL act whenever it next lists a key whose `life_id` a fresh catalog cut\n"
+        "no longer names, independently of and not gated on deletion of the catalog row.\n"
+        "\n"
+        "The janitor SHALL be leak-only: it SHALL NOT fail a [GC] round, SHALL NOT block\n"
+        "round progress on an unreadable key, and a crash mid-page SHALL leave debris for\n"
+        "its next page rather than lose a live object. Its outstanding work SHALL be\n"
+        "observable as the `janitor-pending` state in `cas-fsck` and the\n"
+        "`namespace_janitor_pending`, `namespace_janitor_pending_bytes`, and\n"
+        "`namespace_janitor_pending_lives` counters of\n"
+        "[RQ.SRS-048.CAS.Fsck.Online](#rqsrs-048casfsckonline).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.13'
+    num="4.11.13",
 )
 
 RQ_SRS_048_CAS_GC_DeleteAuthority = Requirement(
-    name='RQ.SRS-048.CAS.GC.DeleteAuthority',
-    version='2.0',
+    name="RQ.SRS-048.CAS.GC.DeleteAuthority",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[GC] SHALL be the only component that deletes blob bodies and the only\n'
-        'reachability-driven deleter of manifest bodies. A writer MAY exact-delete its\n'
-        'own never-precommitted manifest. Pool-member decommission MAY remove that\n'
+        "[GC] SHALL be the only component that deletes blob bodies and the only\n"
+        "reachability-driven deleter of manifest bodies. A writer MAY exact-delete its\n"
+        "own never-precommitted manifest. Pool-member decommission MAY remove that\n"
         "member's manifest debris, staging objects, and roots, but SHALL NOT\n"
         "synchronously reclaim shared blob bodies, and SHALL keep the member's `owner`,\n"
-        '`epoch`, and `mount` control objects per\n'
-        '[RQ.SRS-048.CAS.DropPoolMember](#rqsrs-048casdroppoolmember).\n'
-        '\n'
+        "`epoch`, and `mount` control objects per\n"
+        "[RQ.SRS-048.CAS.DropPoolMember](#rqsrs-048casdroppoolmember).\n"
+        "\n"
         "Every delete of a retired blob body SHALL carry that object's backend token, so\n"
         "a body replaced by a newer incarnation is never removed by an older round's\n"
-        'delete. On S3 those deletes MAY be issued as batched `DeleteObjects` requests\n'
-        'that carry a per-object `ETag`, bounded by `cas_gc_bulk_delete_chunk_keys`; a\n'
-        'batch SHALL NOT weaken the exact-token rule.\n'
-        '\n'
+        "delete. On S3 those deletes MAY be issued as batched `DeleteObjects` requests\n"
+        "that carry a per-object `ETag`, bounded by `cas_gc_bulk_delete_chunk_keys`; a\n"
+        "batch SHALL NOT weaken the exact-token rule.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.14'
+    num="4.11.14",
 )
 
 RQ_SRS_048_CAS_GC_DryRun = Requirement(
-    name='RQ.SRS-048.CAS.GC.DryRun',
-    version='1.0',
+    name="RQ.SRS-048.CAS.GC.DryRun",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
         "[ClickHouse] SHALL support a write-free preview of the next GC round's deletes\n"
-        'via `clickhouse-disks ... cas-gc-dryrun` against a disk opened read-only. The\n'
-        'preview SHALL NOT claim a live mount lease. Away from quiescence the preview\n'
-        'MAY over-report; its output MUST NOT be used as a delete source.\n'
-        '\n'
+        "via `clickhouse-disks ... cas-gc-dryrun` against a disk opened read-only. The\n"
+        "preview SHALL NOT claim a live mount lease. Away from quiescence the preview\n"
+        "MAY over-report; its output MUST NOT be used as a delete source.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.15'
+    num="4.11.15",
 )
 
 RQ_SRS_048_CAS_Fsck = Requirement(
-    name='RQ.SRS-048.CAS.Fsck',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Fsck",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL provide an offline filesystem check\n'
-        '(`clickhouse-disks ... cas-fsck [--detail] [--timeout ...] [--namespace ...]\n'
-        '[--partial]`) that classifies `reachable`, `dangling`, `unreachable`,\n'
-        '`pending-gc`, `awaiting-gc`, `unaccounted`, `stale-edge`, `corrupted-run`,\n'
-        '`chain-broken`, `unchecked`, `lifeless-key`, `janitor-pending`, and related\n'
-        'object states for a [CAS] pool without mutating it. The tool SHALL open the disk\n'
+        "[ClickHouse] SHALL provide an offline filesystem check\n"
+        "(`clickhouse-disks ... cas-fsck [--detail] [--timeout ...] [--namespace ...]\n"
+        "[--partial]`) that classifies `reachable`, `dangling`, `unreachable`,\n"
+        "`pending-gc`, `awaiting-gc`, `unaccounted`, `stale-edge`, `corrupted-run`,\n"
+        "`chain-broken`, `unchecked`, `lifeless-key`, `janitor-pending`, and related\n"
+        "object states for a [CAS] pool without mutating it. The tool SHALL open the disk\n"
         "read-only and MUST NOT claim a live server's mount. Only `dangling` SHALL\n"
-        'directly mean data loss. `--detail` SHALL be the per-object listing; the SQL\n'
-        'form SHALL be summary-only.\n'
-        '\n'
+        "directly mean data loss. `--detail` SHALL be the per-object listing; the SQL\n"
+        "form SHALL be summary-only.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.16'
+    num="4.11.16",
 )
 
 RQ_SRS_048_CAS_Fsck_Online = Requirement(
-    name='RQ.SRS-048.CAS.Fsck.Online',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Fsck.Online",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support an online consistency check against a running,\n'
-        'mounted [CAS] disk via\n'
-        '\n'
-        '```sql\n'
-        'SYSTEM CAS FSCK [ON CLUSTER cluster_name] disk_name;\n'
-        '```\n'
-        '\n'
-        '`disk_name` SHALL be required. The scan SHALL re-validate findings against a\n'
-        'fresh authoritative read and SHALL need no quiesce. The command SHALL return\n'
-        'one summary row including at least `reachable`, `dangling`, `unreachable`,\n'
-        '`pending_gc`, `awaiting_gc`, `unaccounted`, `stale_edge`, `corrupted_runs`,\n'
-        '`chain_broken`, `unchecked`, `lifeless_keys`, `namespace_janitor_pending`,\n'
-        '`namespace_janitor_pending_bytes`, `namespace_janitor_pending_lives`,\n'
-        '`ref_records_walked`, `physical_bytes`, `referenced_logical_bytes`,\n'
-        '`distinct_blobs`, and `total_blob_refs`.\n'
-        '\n'
+        "[ClickHouse] SHALL support an online consistency check against a running,\n"
+        "mounted [CAS] disk via\n"
+        "\n"
+        "```sql\n"
+        "SYSTEM CAS FSCK [ON CLUSTER cluster_name] disk_name;\n"
+        "```\n"
+        "\n"
+        "`disk_name` SHALL be required. The scan SHALL re-validate findings against a\n"
+        "fresh authoritative read and SHALL need no quiesce. The command SHALL return\n"
+        "one summary row including at least `reachable`, `dangling`, `unreachable`,\n"
+        "`pending_gc`, `awaiting_gc`, `unaccounted`, `stale_edge`, `corrupted_runs`,\n"
+        "`chain_broken`, `unchecked`, `lifeless_keys`, `namespace_janitor_pending`,\n"
+        "`namespace_janitor_pending_bytes`, `namespace_janitor_pending_lives`,\n"
+        "`ref_records_walked`, `physical_bytes`, `referenced_logical_bytes`,\n"
+        "`distinct_blobs`, and `total_blob_refs`.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.11.17'
+    num="4.11.17",
 )
 
 RQ_SRS_048_CAS_DropPoolMember = Requirement(
-    name='RQ.SRS-048.CAS.DropPoolMember',
-    version='2.0',
+    name="RQ.SRS-048.CAS.DropPoolMember",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support decommissioning a dead pool member via\n'
-        '\n'
-        '```sql\n'
+        "[ClickHouse] SHALL support decommissioning a dead pool member via\n"
+        "\n"
+        "```sql\n"
         "SYSTEM CAS DROP POOL MEMBER 'server_root_id' FROM DISK 'disk_name' [ON CLUSTER cluster_name];\n"
-        '```\n'
-        '\n'
-        'and the offline twin `clickhouse-disks ... cas-drop-member <server_root_id>`.\n'
+        "```\n"
+        "\n"
+        "and the offline twin `clickhouse-disks ... cas-drop-member <server_root_id>`.\n"
         "The command SHALL claim the member's mount slot without waiting and SHALL\n"
-        'accept only a terminal slot: `terminated` (the member stopped cleanly) or\n'
+        "accept only a terminal slot: `terminated` (the member stopped cleanly) or\n"
         "`fenced` (the disk's GC leader fenced its lease). A `live` or `expired` slot\n"
-        'SHALL be refused, so a hard-killed member SHALL NOT be removable until it is\n'
-        'fenced; the refusal SHALL name that wait — about one lease TTL plus one renew\n'
-        'period after the leader first saw the lease. The command SHALL fence that\n'
+        "SHALL be refused, so a hard-killed member SHALL NOT be removable until it is\n"
+        "fenced; the refusal SHALL name that wait — about one lease TTL plus one renew\n"
+        "period after the leader first saw the lease. The command SHALL fence that\n"
         "`cas_server_root_id` from writing again, SHALL drop the member's table\n"
-        'namespaces, and SHALL mark the retirement verified only after drains are\n'
-        'confirmed. It SHALL emit ordinary ref-edge deltas rather than inventing GC\n'
-        'transitions, and SHALL NOT synchronously reclaim shared blob content.\n'
-        '\n'
+        "namespaces, and SHALL mark the retirement verified only after drains are\n"
+        "confirmed. It SHALL emit ordinary ref-edge deltas rather than inventing GC\n"
+        "transitions, and SHALL NOT synchronously reclaim shared blob content.\n"
+        "\n"
         "The run SHALL delete only the member's **data**, and SHALL keep its `owner`,\n"
-        '`epoch`, and `mount` objects, so writer epochs stay strictly increasing per\n'
-        '`cas_server_root_id` across lives and a late tombstone cannot land on a live\n'
+        "`epoch`, and `mount` objects, so writer epochs stay strictly increasing per\n"
+        "`cas_server_root_id` across lives and a late tombstone cannot land on a live\n"
         "successor. It SHALL proceed as: claim the victim's slot; tombstone the owner\n"
         "at a new life on the admin's fenced mount plane, so no attempt is sent past the\n"
         "admin's lease deadline; confirm the claim still holds, otherwise roll the\n"
-        'tombstone back on the unfenced control plane unless the owner was already\n'
-        'retired; drain the data on the fenced plane; write the farewell; then verify\n'
+        "tombstone back on the unfenced control plane unless the owner was already\n"
+        "retired; drain the data on the fenced plane; write the farewell; then verify\n"
         "the slot and owner and mark the retirement verified. When the tombstone's\n"
-        'outcome is unknown and the owner does not read back as tombstoned, the run\n'
-        'SHALL fail **without** writing its clean farewell, so the victim restarts only\n'
-        'after [GC] fences the slot rather than reclaiming it at once.\n'
-        '\n'
-        'The operation SHALL be resumable and SHALL return `server_root_id`,\n'
-        '`namespaces_removed`, `namespaces_already_removed`, `committed_refs_removed`,\n'
-        '`precommits_removed`, `manifest_debris_removed`, `staging_objects_removed`,\n'
-        '`mountpoint_objects_removed`, `member_retired`, `warnings`, and\n'
-        '`namespaces_pending_gc`. `member_retired` SHALL be true only for a verified\n'
-        'mark; an owner that moved on to a later unretired life SHALL report false with\n'
-        'its own warning. Rows still removing after the drain SHALL be reported in\n'
-        '`namespaces_pending_gc`, which [GC] clears without a rerun. Non-empty\n'
-        '`warnings` SHALL leave the slot as a resumable anchor. A rerun SHALL be\n'
-        'advised only for a `retired` member whose retirement is not verified.\n'
-        '\n'
-        'Whether the retired identity can come back is specified by\n'
-        '[RQ.SRS-048.CAS.Disk.ServerRootId.Rejoin](#rqsrs-048casdiskserverrootidrejoin).\n'
-        '\n'
+        "outcome is unknown and the owner does not read back as tombstoned, the run\n"
+        "SHALL fail **without** writing its clean farewell, so the victim restarts only\n"
+        "after [GC] fences the slot rather than reclaiming it at once.\n"
+        "\n"
+        "The operation SHALL be resumable and SHALL return `server_root_id`,\n"
+        "`namespaces_removed`, `namespaces_already_removed`, `committed_refs_removed`,\n"
+        "`precommits_removed`, `manifest_debris_removed`, `staging_objects_removed`,\n"
+        "`mountpoint_objects_removed`, `member_retired`, `warnings`, and\n"
+        "`namespaces_pending_gc`. `member_retired` SHALL be true only for a verified\n"
+        "mark; an owner that moved on to a later unretired life SHALL report false with\n"
+        "its own warning. Rows still removing after the drain SHALL be reported in\n"
+        "`namespaces_pending_gc`, which [GC] clears without a rerun. Non-empty\n"
+        "`warnings` SHALL leave the slot as a resumable anchor. A rerun SHALL be\n"
+        "advised only for a `retired` member whose retirement is not verified.\n"
+        "\n"
+        "Whether the retired identity can come back is specified by\n"
+        "[RQ.SRS-048.CAS.Disk.ServerRootId.Rejoin](#rqsrs-048casdiskserverrootidrejoin).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.12.1'
+    num="4.12.1",
 )
 
 RQ_SRS_048_CAS_DropPoolMember_ReadonlyRejected = Requirement(
-    name='RQ.SRS-048.CAS.DropPoolMember.ReadonlyRejected',
-    version='1.0',
+    name="RQ.SRS-048.CAS.DropPoolMember.ReadonlyRejected",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL reject the SQL `SYSTEM CAS DROP POOL MEMBER` command against\n'
-        'a read-only [CAS] disk. The offline `cas-drop-member` tool SHALL open the disk\n'
+        "[ClickHouse] SHALL reject the SQL `SYSTEM CAS DROP POOL MEMBER` command against\n"
+        "a read-only [CAS] disk. The offline `cas-drop-member` tool SHALL open the disk\n"
         "read-only and MUST NOT claim a live server's mount (the pool-admin claim\n"
-        'happens internally).\n'
-        '\n'
+        "happens internally).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.12.2'
+    num="4.12.2",
 )
 
 RQ_SRS_048_CAS_Forget = Requirement(
-    name='RQ.SRS-048.CAS.Forget',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Forget",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support a node-local assertion that a [CAS] disk is\n'
-        'permanently gone via\n'
-        '\n'
-        '```sql\n'
-        'SYSTEM CAS FORGET [ON CLUSTER cluster_name] disk_name;\n'
-        '```\n'
-        '\n'
-        '`FORGET` SHALL work on a disk that is not live. It is an assertion, not a proof\n'
-        'of erasure: the disk SHALL stay registered, further store-class access SHALL\n'
-        'return a typed error, and a server restart SHALL re-register the name. This is\n'
+        "[ClickHouse] SHALL support a node-local assertion that a [CAS] disk is\n"
+        "permanently gone via\n"
+        "\n"
+        "```sql\n"
+        "SYSTEM CAS FORGET [ON CLUSTER cluster_name] disk_name;\n"
+        "```\n"
+        "\n"
+        "`FORGET` SHALL work on a disk that is not live. It is an assertion, not a proof\n"
+        "of erasure: the disk SHALL stay registered, further store-class access SHALL\n"
+        "return a typed error, and a server restart SHALL re-register the name. This is\n"
         "distinct from `SYSTEM CAS DROP POOL MEMBER`, which retires one pool member's\n"
-        'identity across the whole shared pool.\n'
-        '\n'
+        "identity across the whole shared pool.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.12.3'
+    num="4.12.3",
 )
 
 RQ_SRS_048_CAS_Tools = Requirement(
-    name='RQ.SRS-048.CAS.Tools',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Tools",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL provide `clickhouse-disks` commands `cas-fsck`, `cas-inspect`,\n'
-        '`cas-gc-dryrun`, `cas-gc-rebuild`, and `cas-drop-member`. All five SHALL require\n'
+        "[ClickHouse] SHALL provide `clickhouse-disks` commands `cas-fsck`, `cas-inspect`,\n"
+        "`cas-gc-dryrun`, `cas-gc-rebuild`, and `cas-drop-member`. All five SHALL require\n"
         "the disk to be opened read-only and MUST NOT claim a live server's mount.\n"
-        '`cas-inspect` SHALL decode one raw object-storage key to JSON.\n'
-        '\n'
+        "`cas-inspect` SHALL decode one raw object-storage key to JSON.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.12.4'
+    num="4.12.4",
 )
 
 RQ_SRS_048_CAS_Fault_LostPartRecovery = Requirement(
-    name='RQ.SRS-048.CAS.Fault.LostPartRecovery',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Fault.LostPartRecovery",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL heal via ordinary lost-part recovery when a replica is\n'
-        'terminated after ZooKeeper multi / coordination commit but before durable [CAS]\n'
-        'publish completes, without requiring a fixed sync timeout as the sole success\n'
-        'oracle.\n'
-        '\n'
+        "[ClickHouse] SHALL heal via ordinary lost-part recovery when a replica is\n"
+        "terminated after ZooKeeper multi / coordination commit but before durable [CAS]\n"
+        "publish completes, without requiring a fixed sync timeout as the sole success\n"
+        "oracle.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.13.1'
+    num="4.13.1",
 )
 
 RQ_SRS_048_CAS_Fault_LazyLoad_S3Outage = Requirement(
-    name='RQ.SRS-048.CAS.Fault.LazyLoad.S3Outage',
-    version='2.0',
+    name="RQ.SRS-048.CAS.Fault.LazyLoad.S3Outage",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL retry table construction during asynchronous loading when\n'
-        'it fails on a transient [CAS] mount failure, so tables become available again\n'
-        'once the mount recovers, without a server restart. A permanent failure SHALL\n'
-        'stay terminal, lease fencing SHALL be preserved, and shutdown SHALL be able to\n'
-        'interrupt the recovery rather than wait indefinitely. This is the one\n'
-        '[CAS]-specific departure from the one-shot AsyncLoader design: a job that fails\n'
-        'for any other reason SHALL still remain `FAILED` until the server restarts or a\n'
-        'fresh load is issued for that table.\n'
-        '\n'
+        "[ClickHouse] SHALL retry table construction during asynchronous loading when\n"
+        "it fails on a transient [CAS] mount failure, so tables become available again\n"
+        "once the mount recovers, without a server restart. A permanent failure SHALL\n"
+        "stay terminal, lease fencing SHALL be preserved, and shutdown SHALL be able to\n"
+        "interrupt the recovery rather than wait indefinitely. This is the one\n"
+        "[CAS]-specific departure from the one-shot AsyncLoader design: a job that fails\n"
+        "for any other reason SHALL still remain `FAILED` until the server restarts or a\n"
+        "fresh load is issued for that table.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.13.2'
+    num="4.13.2",
 )
 
 RQ_SRS_048_CAS_Fault_FailClosed = Requirement(
-    name='RQ.SRS-048.CAS.Fault.FailClosed',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Fault.FailClosed",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL fail closed under ambiguity on the write / promote / delete\n'
-        'paths: an operation that may have landed MUST NOT be treated as one that did\n'
-        'not, and uncertain deletes MUST be suppressed rather than assumed safe.\n'
-        '\n'
+        "[ClickHouse] SHALL fail closed under ambiguity on the write / promote / delete\n"
+        "paths: an operation that may have landed MUST NOT be treated as one that did\n"
+        "not, and uncertain deletes MUST be suppressed rather than assumed safe.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.13.3'
+    num="4.13.3",
 )
 
 RQ_SRS_048_CAS_Cache = Requirement(
-    name='RQ.SRS-048.CAS.Cache',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Cache",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL support composing a filesystem cache disk over a [CAS]\n'
-        'object-storage disk. Cache-over-[CAS] is the supported wrapper shape (see\n'
-        '[RQ.SRS-048.CAS.Disk.Configuration](#rqsrs-048casdiskconfiguration)).\n'
-        '`system.cas_mounts` SHALL list a row per configured disk name, so a cache\n'
-        'layered in front MAY appear twice under the same `cas_server_root_id`.\n'
-        '\n'
+        "[ClickHouse] SHALL support composing a filesystem cache disk over a [CAS]\n"
+        "object-storage disk. Cache-over-[CAS] is the supported wrapper shape (see\n"
+        "[RQ.SRS-048.CAS.Disk.Configuration](#rqsrs-048casdiskconfiguration)).\n"
+        "`system.cas_mounts` SHALL list a row per configured disk name, so a cache\n"
+        "layered in front MAY appear twice under the same `cas_server_root_id`.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.14.1'
+    num="4.14.1",
 )
 
 RQ_SRS_048_CAS_Cache_Hits = Requirement(
-    name='RQ.SRS-048.CAS.Cache.Hits',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Cache.Hits",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL serve repeated reads of the same [CAS] objects from the\n'
-        'local cache when cache-over-CAS is configured, without changing logical query\n'
-        'results.\n'
-        '\n'
+        "[ClickHouse] SHALL serve repeated reads of the same [CAS] objects from the\n"
+        "local cache when cache-over-CAS is configured, without changing logical query\n"
+        "results.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.14.2'
+    num="4.14.2",
 )
 
 RQ_SRS_048_CAS_Observability = Requirement(
-    name='RQ.SRS-048.CAS.Observability',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Observability",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL expose [CAS] operational state through documented system\n'
-        'tables, `CAS*` / `CASGC*` `ProfileEvents`, and the `SYSTEM CAS` command\n'
-        'surface so operators can observe pool membership, GC progress, and related\n'
-        'health signals.\n'
-        '\n'
+        "[ClickHouse] SHALL expose [CAS] operational state through documented system\n"
+        "tables, `CAS*` / `CASGC*` `ProfileEvents`, and the `SYSTEM CAS` command\n"
+        "surface so operators can observe pool membership, GC progress, and related\n"
+        "health signals.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.15.1'
+    num="4.15.1",
 )
 
 RQ_SRS_048_CAS_Observability_SystemTables = Requirement(
-    name='RQ.SRS-048.CAS.Observability.SystemTables',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Observability.SystemTables",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL provide:\n'
-        '\n'
-        '* `system.cas_mounts` — live per-mount view of every `cas_server_root_id` in\n'
-        '  the pool (not only the local server), including lease and lifecycle state.\n'
-        '* `system.cas_gc_log` — per-round `Start` / `Finish` / `Phase` rows correlated\n'
-        '  by `round_id`, for both scheduled and manual (`SYSTEM CAS GC RUN`) rounds.\n'
-        '* `system.cas_log` — per-decision event log (blob puts, dedup adoptions, ref\n'
-        '  transitions, GC retire decisions, dangling-access findings).\n'
-        '\n'
-        '`system.cas_log` and `system.cas_gc_log` SHALL be created when the matching\n'
-        'server settings are specified (enabled by default in the shipped `config.xml`).\n'
-        '\n'
+        "[ClickHouse] SHALL provide:\n"
+        "\n"
+        "* `system.cas_mounts` — live per-mount view of every `cas_server_root_id` in\n"
+        "  the pool (not only the local server), including lease and lifecycle state.\n"
+        "* `system.cas_gc_log` — per-round `Start` / `Finish` / `Phase` rows correlated\n"
+        "  by `round_id`, for both scheduled and manual (`SYSTEM CAS GC RUN`) rounds.\n"
+        "* `system.cas_log` — per-decision event log (blob puts, dedup adoptions, ref\n"
+        "  transitions, GC retire decisions, dangling-access findings).\n"
+        "\n"
+        "`system.cas_log` and `system.cas_gc_log` SHALL be created when the matching\n"
+        "server settings are specified (enabled by default in the shipped `config.xml`).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.15.2'
+    num="4.15.2",
 )
 
 RQ_SRS_048_CAS_Observability_Mounts = Requirement(
-    name='RQ.SRS-048.CAS.Observability.Mounts',
-    version='2.0',
+    name="RQ.SRS-048.CAS.Observability.Mounts",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '`system.cas_mounts` SHALL read live backend state on each query and skip a disk\n'
-        'whose backend read fails without hiding other disks. It SHALL expose mount\n'
-        'states `live`, `expired`, `terminated`, `fenced`, `retired`, and `corrupt`;\n'
-        'lifecycle states `live`, `not_live`, `identity_lost`, `vanished`,\n'
-        '`constructing`, and `shutdown`; vanish reasons `replaced` and `forgotten`; and\n'
-        '`lifecycle_detail` / `lifecycle_since`. Process-local columns including\n'
-        '`is_leader`, `pending_reclaim`, `last_success_age_seconds`, and\n'
-        '`wedged_namespace_count` SHALL be `NULL` on peer rows.\n'
-        '\n'
-        'The table SHALL report a mount-lease renewal while it runs, so an operator can\n'
-        'tell a renewal retrying through an object-store outage from a renewal thread\n'
-        'that has died: `renewal_in_progress` (a renewal call is running),\n'
-        '`renewal_attempts` (physical `PUT`s sent by the current call), and\n'
-        '`last_renewal_error` (verb, key, and error class of the last refused request,\n'
-        'carrying no credentials and no bodies). A local failure of the resolve read,\n'
-        'which is not a request to the store, SHALL NOT be published there.\n'
-        '\n'
-        'A decommissioned member SHALL read as `retired`, with `retirement_verified`\n'
-        'reporting 1 once the retirement is verified and 0 otherwise. There SHALL be no\n'
-        '`retiring` state.\n'
-        '\n'
+        "`system.cas_mounts` SHALL read live backend state on each query and skip a disk\n"
+        "whose backend read fails without hiding other disks. It SHALL expose mount\n"
+        "states `live`, `expired`, `terminated`, `fenced`, `retired`, and `corrupt`;\n"
+        "lifecycle states `live`, `not_live`, `identity_lost`, `vanished`,\n"
+        "`constructing`, and `shutdown`; vanish reasons `replaced` and `forgotten`; and\n"
+        "`lifecycle_detail` / `lifecycle_since`. Process-local columns including\n"
+        "`is_leader`, `pending_reclaim`, `last_success_age_seconds`, and\n"
+        "`wedged_namespace_count` SHALL be `NULL` on peer rows.\n"
+        "\n"
+        "The table SHALL report a mount-lease renewal while it runs, so an operator can\n"
+        "tell a renewal retrying through an object-store outage from a renewal thread\n"
+        "that has died: `renewal_in_progress` (a renewal call is running),\n"
+        "`renewal_attempts` (physical `PUT`s sent by the current call), and\n"
+        "`last_renewal_error` (verb, key, and error class of the last refused request,\n"
+        "carrying no credentials and no bodies). A local failure of the resolve read,\n"
+        "which is not a request to the store, SHALL NOT be published there.\n"
+        "\n"
+        "A decommissioned member SHALL read as `retired`, with `retirement_verified`\n"
+        "reporting 1 once the retirement is verified and 0 otherwise. There SHALL be no\n"
+        "`retiring` state.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.15.3'
+    num="4.15.3",
 )
 
 RQ_SRS_048_CAS_Observability_GCLog = Requirement(
-    name='RQ.SRS-048.CAS.Observability.GCLog',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Observability.GCLog",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '`system.cas_gc_log` SHALL expose outcomes `Unknown`, `Success`, `NotALeader`,\n'
-        '`Deferred`, `Aborted`, `Stopped`, and `Error`; correlate rows with `round_id`;\n'
-        'and expose `phase`, `phase_duration_microseconds`, `phase_metrics`, and\n'
-        'per-row `ProfileEvents`. Monitoring SHALL key failures on `error_code` rather\n'
-        'than parsing `error` text. Work performed by helper threads MAY be absent from\n'
+        "`system.cas_gc_log` SHALL expose outcomes `Unknown`, `Success`, `NotALeader`,\n"
+        "`Deferred`, `Aborted`, `Stopped`, and `Error`; correlate rows with `round_id`;\n"
+        "and expose `phase`, `phase_duration_microseconds`, `phase_metrics`, and\n"
+        "per-row `ProfileEvents`. Monitoring SHALL key failures on `error_code` rather\n"
+        "than parsing `error` text. Work performed by helper threads MAY be absent from\n"
         "one phase row's `ProfileEvents` and SHALL remain attributable through the\n"
-        'documented phase metrics and finish-row totals.\n'
-        '\n'
+        "documented phase metrics and finish-row totals.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.15.4'
+    num="4.15.4",
 )
 
 RQ_SRS_048_CAS_Observability_EventLog = Requirement(
-    name='RQ.SRS-048.CAS.Observability.EventLog',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Observability.EventLog",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '`system.cas_log` SHALL expose per-decision events including `blob_put`,\n'
-        '`blob_reuse_adopt`, `root_remove`, `indegree_zero`, `gc_retire_decision`,\n'
-        '`gc_recheck_verdict`, `blob_delete`, `dangling_access`, `corrupt_dangle`,\n'
-        '`watermark_renew`, and `mount_remount`, with the relevant pool, namespace,\n'
-        'object, token, and decision context.\n'
-        '\n'
+        "`system.cas_log` SHALL expose per-decision events including `blob_put`,\n"
+        "`blob_reuse_adopt`, `root_remove`, `indegree_zero`, `gc_retire_decision`,\n"
+        "`gc_recheck_verdict`, `blob_delete`, `dangling_access`, `corrupt_dangle`,\n"
+        "`watermark_renew`, and `mount_remount`, with the relevant pool, namespace,\n"
+        "object, token, and decision context.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.15.5'
+    num="4.15.5",
 )
 
 RQ_SRS_048_CAS_Observability_ProfileEvents = Requirement(
-    name='RQ.SRS-048.CAS.Observability.ProfileEvents',
-    version='2.0',
+    name="RQ.SRS-048.CAS.Observability.ProfileEvents",
+    version="2.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL expose [CAS]-related `ProfileEvents` under the uppercase\n'
-        '`CAS` / `CASGC` prefix (blob, manifest, ref, mount-renewal/remount, and GC\n'
-        'counters) so operators can attribute pool I/O and diagnose mount-lease\n'
-        'recovery without reading server logs alone. The surface SHALL include ref\n'
-        'append/recovery failures, GC fence and anomaly counters, rollback cleanup\n'
-        'failures, and mount renewal/remount attempt, retry, success, loss, deadline,\n'
-        'and failure counters. Mount renewal attempts and retries SHALL be counted per\n'
-        'sent attempt rather than derived from the result of the call.\n'
-        '\n'
-        'The surface SHALL include at least `CASMetaAbsentRepublish`\n'
-        '([RQ.SRS-048.CAS.Write.BlobMaterialization](#rqsrs-048caswriteblobmaterialization)),\n'
-        '`CASBlobPublishAttemptFailed` and `CASBlobPublishGaveUp`\n'
-        '([RQ.SRS-048.CAS.Write.BlobPublishRetries](#rqsrs-048caswriteblobpublishretries)),\n'
-        '`CASGCReadAheadWasted` and `CASGCReadAheadHit`\n'
-        '([RQ.SRS-048.CAS.GC.ReadAhead](#rqsrs-048casgcreadahead)), and `CASRefMove`\n'
-        'and `CASOwnershipConflict`\n'
-        '([RQ.SRS-048.CAS.Write.PartRename](#rqsrs-048caswritepartrename)).\n'
-        '`CASMetaAdoptBackfill` SHALL be gone; a dashboard that read it SHALL read\n'
-        '`CASMetaAbsentRepublish` instead.\n'
-        '\n'
+        "[ClickHouse] SHALL expose [CAS]-related `ProfileEvents` under the uppercase\n"
+        "`CAS` / `CASGC` prefix (blob, manifest, ref, mount-renewal/remount, and GC\n"
+        "counters) so operators can attribute pool I/O and diagnose mount-lease\n"
+        "recovery without reading server logs alone. The surface SHALL include ref\n"
+        "append/recovery failures, GC fence and anomaly counters, rollback cleanup\n"
+        "failures, and mount renewal/remount attempt, retry, success, loss, deadline,\n"
+        "and failure counters. Mount renewal attempts and retries SHALL be counted per\n"
+        "sent attempt rather than derived from the result of the call.\n"
+        "\n"
+        "The surface SHALL include at least `CASMetaAbsentRepublish`\n"
+        "([RQ.SRS-048.CAS.Write.BlobMaterialization](#rqsrs-048caswriteblobmaterialization)),\n"
+        "`CASBlobPublishAttemptFailed` and `CASBlobPublishGaveUp`\n"
+        "([RQ.SRS-048.CAS.Write.BlobPublishRetries](#rqsrs-048caswriteblobpublishretries)),\n"
+        "`CASGCReadAheadWasted` and `CASGCReadAheadHit`\n"
+        "([RQ.SRS-048.CAS.GC.ReadAhead](#rqsrs-048casgcreadahead)), and `CASRefMove`\n"
+        "and `CASOwnershipConflict`\n"
+        "([RQ.SRS-048.CAS.Write.PartRename](#rqsrs-048caswritepartrename)).\n"
+        "`CASMetaAdoptBackfill` SHALL be gone; a dashboard that read it SHALL read\n"
+        "`CASMetaAbsentRepublish` instead.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.15.6'
+    num="4.15.6",
 )
 
 RQ_SRS_048_CAS_Access = Requirement(
-    name='RQ.SRS-048.CAS.Access',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Access",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL enforce a distinct `GLOBAL SYSTEM` privilege for each\n'
-        '`SYSTEM CAS` verb: `GC RUN`, `GC REBUILD`, `GC STOP`, `GC START`, `FSCK`,\n'
-        '`FORGET`, and `DROP POOL MEMBER`. A read-only fsck grant SHALL be grantable\n'
-        'without the destructive verbs.\n'
-        '\n'
+        "[ClickHouse] SHALL enforce a distinct `GLOBAL SYSTEM` privilege for each\n"
+        "`SYSTEM CAS` verb: `GC RUN`, `GC REBUILD`, `GC STOP`, `GC START`, `FSCK`,\n"
+        "`FORGET`, and `DROP POOL MEMBER`. A read-only fsck grant SHALL be grantable\n"
+        "without the destructive verbs.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.15.7'
+    num="4.15.7",
 )
 
 RQ_SRS_048_CAS_Restrictions_BackendCapabilities = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.BackendCapabilities',
-    version='1.1',
+    name="RQ.SRS-048.CAS.Restrictions.BackendCapabilities",
+    version="1.1",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL require an object store that provides the capabilities\n'
-        'needed by the [CAS] mount and delete protocols, checked by a capability probe\n'
-        'at every writable mount. Required capabilities include read-after-write,\n'
-        'conditional create (`If-None-Match: *`) for manifests and control objects,\n'
-        'conditional overwrite (`If-Match`) for mount leases and `gc/state`,\n'
-        'unconditional blob publication, exact-token delete (single or batched, per\n'
-        '[RQ.SRS-048.CAS.GC.DeleteAuthority](#rqsrs-048casgcdeleteauthority)), ranged\n'
-        '`GET`, and resumable `LIST`. Bucket versioning SHALL be disabled (a versioned or\n'
-        'confirmed-enabled versioning probe SHALL refuse a writable generation-token\n'
-        'mount). An inconclusive GCS versioning probe SHALL warn and continue, leaving\n'
-        'verification to the operator.\n'
-        'Object soft-delete MUST be disabled by the operator (not verified at mount).\n'
-        'When those capabilities are absent, mount SHALL fail closed rather than\n'
-        'silently run an unsafe configuration. `skip_access_check = true` SHALL be\n'
-        'refused on a writable generation-token (GCS) disk.\n'
-        '\n'
+        "[ClickHouse] SHALL require an object store that provides the capabilities\n"
+        "needed by the [CAS] mount and delete protocols, checked by a capability probe\n"
+        "at every writable mount. Required capabilities include read-after-write,\n"
+        "conditional create (`If-None-Match: *`) for manifests and control objects,\n"
+        "conditional overwrite (`If-Match`) for mount leases and `gc/state`,\n"
+        "unconditional blob publication, exact-token delete (single or batched, per\n"
+        "[RQ.SRS-048.CAS.GC.DeleteAuthority](#rqsrs-048casgcdeleteauthority)), ranged\n"
+        "`GET`, and resumable `LIST`. Bucket versioning SHALL be disabled (a versioned or\n"
+        "confirmed-enabled versioning probe SHALL refuse a writable generation-token\n"
+        "mount). An inconclusive GCS versioning probe SHALL warn and continue, leaving\n"
+        "verification to the operator.\n"
+        "Object soft-delete MUST be disabled by the operator (not verified at mount).\n"
+        "When those capabilities are absent, mount SHALL fail closed rather than\n"
+        "silently run an unsafe configuration. `skip_access_check = true` SHALL be\n"
+        "refused on a writable generation-token (GCS) disk.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.1'
+    num="4.16.1",
 )
 
 RQ_SRS_048_CAS_Restrictions_ConditionalWriteRetries = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.ConditionalWriteRetries',
-    version='1.1',
+    name="RQ.SRS-048.CAS.Restrictions.ConditionalWriteRetries",
+    version="1.1",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'Before admitting a writable mount, [ClickHouse] SHALL verify that the\n'
-        'object-storage client supports a single-HTTP-attempt retry profile for\n'
-        'conditional writes. A client with hidden conditional-write retries SHALL be\n'
-        'rejected because a retry can outlive the mount lease and obscure whether the\n'
-        'operation committed. Conditional retries SHALL occur only as explicit [CAS]\n'
-        'state-machine transitions. The same single-attempt rule applies per verb to\n'
-        'the unconditional object-creating requests of blob publication, specified by\n'
-        '[RQ.SRS-048.CAS.Write.BlobPublishRetries](#rqsrs-048caswriteblobpublishretries).\n'
-        '\n'
+        "Before admitting a writable mount, [ClickHouse] SHALL verify that the\n"
+        "object-storage client supports a single-HTTP-attempt retry profile for\n"
+        "conditional writes. A client with hidden conditional-write retries SHALL be\n"
+        "rejected because a retry can outlive the mount lease and obscure whether the\n"
+        "operation committed. Conditional retries SHALL occur only as explicit [CAS]\n"
+        "state-machine transitions. The same single-attempt rule applies per verb to\n"
+        "the unconditional object-creating requests of blob publication, specified by\n"
+        "[RQ.SRS-048.CAS.Write.BlobPublishRetries](#rqsrs-048caswriteblobpublishretries).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.2'
+    num="4.16.2",
 )
 
 RQ_SRS_048_CAS_Restrictions_BackendToken = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.BackendToken',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.BackendToken",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'The object store SHALL preserve `TOKEN` implies `CONTENT`: one observed ETag or\n'
-        'generation token SHALL NOT name different object content over time. Because the\n'
-        'mount capability probe cannot prove this property, operators SHALL use only a\n'
-        'backend whose token and exact-delete semantics satisfy the documented contract.\n'
-        '\n'
+        "The object store SHALL preserve `TOKEN` implies `CONTENT`: one observed ETag or\n"
+        "generation token SHALL NOT name different object content over time. Because the\n"
+        "mount capability probe cannot prove this property, operators SHALL use only a\n"
+        "backend whose token and exact-delete semantics satisfy the documented contract.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.3'
+    num="4.16.3",
 )
 
 RQ_SRS_048_CAS_Restrictions_ZeroCopy = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.ZeroCopy',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.ZeroCopy",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL NOT use classic zero-copy replication\n'
-        '(`allow_remote_fs_zero_copy_replication`) as the [CAS] sharing mechanism.\n'
-        'Same-pool sharing uses [CAS] refs and fetch-by-relink instead.\n'
-        '`supportZeroCopyReplication` SHALL report false for content-addressed disks.\n'
-        '[CAS] SHALL coexist with zero-copy: disks that do not set `metadata_type = cas`\n'
-        'keep their existing zero-copy behavior.\n'
-        '\n'
+        "[ClickHouse] SHALL NOT use classic zero-copy replication\n"
+        "(`allow_remote_fs_zero_copy_replication`) as the [CAS] sharing mechanism.\n"
+        "Same-pool sharing uses [CAS] refs and fetch-by-relink instead.\n"
+        "`supportZeroCopyReplication` SHALL report false for content-addressed disks.\n"
+        "[CAS] SHALL coexist with zero-copy: disks that do not set `metadata_type = cas`\n"
+        "keep their existing zero-copy behavior.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.4'
+    num="4.16.4",
 )
 
 RQ_SRS_048_CAS_Restrictions_UniqueKey = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.UniqueKey',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.UniqueKey",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL reject UNIQUE KEY / upsert [MergeTree] tables on non-local\n'
-        'disks, which includes [CAS]. UNIQUE KEY on [CAS] is out of scope while that\n'
-        'upstream fence remains.\n'
-        '\n'
+        "[ClickHouse] SHALL reject UNIQUE KEY / upsert [MergeTree] tables on non-local\n"
+        "disks, which includes [CAS]. UNIQUE KEY on [CAS] is out of scope while that\n"
+        "upstream fence remains.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.5'
+    num="4.16.5",
 )
 
 RQ_SRS_048_CAS_Restrictions_NonMergeTree = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.NonMergeTree',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.NonMergeTree",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[CAS] is intended for the [MergeTree] engine family. Using a [CAS] disk as\n'
-        'generic storage for non-MergeTree engines, temporary-files disks, dictionary\n'
-        'SSD-cache backing, or Distributed spool is not a supported configuration and\n'
-        'MAY fail with `NOT_IMPLEMENTED` or an equivalent error.\n'
-        '\n'
+        "[CAS] is intended for the [MergeTree] engine family. Using a [CAS] disk as\n"
+        "generic storage for non-MergeTree engines, temporary-files disks, dictionary\n"
+        "SSD-cache backing, or Distributed spool is not a supported configuration and\n"
+        "MAY fail with `NOT_IMPLEMENTED` or an equivalent error.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.6'
+    num="4.16.6",
 )
 
 RQ_SRS_048_CAS_Restrictions_Backup_TempHardLinks = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.Backup.TempHardLinks',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.Backup.TempHardLinks",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        '[ClickHouse] SHALL reject the temporary-hard-link `BACKUP` path on a [CAS] disk\n'
-        '(Ordinary / non-UUID databases that require that path). Operators SHALL use an\n'
-        'Atomic database so backup uses the pointer-holding path.\n'
-        '\n'
+        "[ClickHouse] SHALL reject the temporary-hard-link `BACKUP` path on a [CAS] disk\n"
+        "(Ordinary / non-UUID databases that require that path). Operators SHALL use an\n"
+        "Atomic database so backup uses the pointer-holding path.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.7'
+    num="4.16.7",
 )
 
 RQ_SRS_048_CAS_Restrictions_Backup_NativeSnapshot = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.Backup.NativeSnapshot',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.Backup.NativeSnapshot",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'The git-shaped [CAS] `snapshot` / `mirror` / `fetch` / `restore` design is\n'
-        'approved but not implemented and SHALL NOT be treated as wired into the\n'
-        '`BACKUP` / `RESTORE` SQL surface. Ordinary pointer-holding `BACKUP` /\n'
-        '`RESTORE` of [CAS] tables remains\n'
-        '[RQ.SRS-048.CAS.Backup](#rqsrs-048casbackup) /\n'
-        '[RQ.SRS-048.CAS.Restore](#rqsrs-048casrestore).\n'
-        '\n'
+        "The git-shaped [CAS] `snapshot` / `mirror` / `fetch` / `restore` design is\n"
+        "approved but not implemented and SHALL NOT be treated as wired into the\n"
+        "`BACKUP` / `RESTORE` SQL surface. Ordinary pointer-holding `BACKUP` /\n"
+        "`RESTORE` of [CAS] tables remains\n"
+        "[RQ.SRS-048.CAS.Backup](#rqsrs-048casbackup) /\n"
+        "[RQ.SRS-048.CAS.Restore](#rqsrs-048casrestore).\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.8'
+    num="4.16.8",
 )
 
 RQ_SRS_048_CAS_Restrictions_Encryption = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.Encryption',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.Encryption",
+    version="1.1",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'An `encrypted` disk wrapping a [CAS] disk is not supported. `CREATE TABLE` on\n'
-        'such a disk MAY succeed; the first `INSERT` SHALL fail (documented as\n'
-        '`Autocommit writes are not supported for content part files on a\n'
-        'content-addressed disk`). Cache-over-[CAS] is the supported wrapper; encryption\n'
-        'at rest currently has to come from the object store.\n'
-        '\n'
+        "An `encrypted` disk wrapping a [CAS] disk is not supported. `CREATE TABLE` on\n"
+        "such a disk SHALL fail with `NOT_IMPLEMENTED` at creation, so that no unusable\n"
+        "table is left behind. Cache-over-[CAS] is the supported wrapper; encryption\n"
+        "at rest currently has to come from the object store.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.9'
+    num="4.16.9",
 )
 
 RQ_SRS_048_CAS_Restrictions_Azure = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.Azure',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.Azure",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
         "Azure Blob as a [CAS] backend is not supported. Azure's REST API documents\n"
-        'equivalent conditional headers, but ClickHouse does not wire a [CAS]\n'
-        'conditional dialect for Azure, and the capability probe does not validate it.\n'
-        '\n'
+        "equivalent conditional headers, but ClickHouse does not wire a [CAS]\n"
+        "conditional dialect for Azure, and the capability probe does not validate it.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.10'
+    num="4.16.10",
 )
 
 RQ_SRS_048_CAS_Restrictions_GCS = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.GCS',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.GCS",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
         "Google Cloud Storage's generation-token implementation is present, but the\n"
-        'credentialed real-GCS release gate is pending. Suites against a fake GCS\n'
+        "credentialed real-GCS release gate is pending. Suites against a fake GCS\n"
         "service SHALL NOT be treated as proof of Google's multipart, native-copy, or\n"
-        'exact-delete wire behavior. The GCS HMAC path SHALL reject server-side\n'
-        'encryption headers and unknown custom `x-amz-*` headers rather than guessing\n'
-        '`x-goog-*` equivalents. Operators SHALL account for GCS per-object-name write\n'
-        'limits on hot checkpoint and ref-catalog objects.\n'
-        '\n'
+        "exact-delete wire behavior. The GCS HMAC path SHALL reject server-side\n"
+        "encryption headers and unknown custom `x-amz-*` headers rather than guessing\n"
+        "`x-goog-*` equivalents. Operators SHALL account for GCS per-object-name write\n"
+        "limits on hot checkpoint and ref-catalog objects.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.11'
+    num="4.16.11",
 )
 
 RQ_SRS_048_CAS_Restrictions_LocalBackend = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.LocalBackend',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.LocalBackend",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'The `local` object-storage backend SHALL be treated as a single-node,\n'
-        'best-effort development backend. Blob publication MAY materialize a complete\n'
-        'blob in memory and serialize publication; it SHALL NOT be used as evidence of\n'
-        'production object-store concurrency or failure semantics.\n'
-        '\n'
+        "The `local` object-storage backend SHALL be treated as a single-node,\n"
+        "best-effort development backend. Blob publication MAY materialize a complete\n"
+        "blob in memory and serialize publication; it SHALL NOT be used as evidence of\n"
+        "production object-store concurrency or failure semantics.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.12'
+    num="4.16.12",
 )
 
 RQ_SRS_048_CAS_Restrictions_WideParts = Requirement(
-    name='RQ.SRS-048.CAS.Restrictions.WideParts',
-    version='1.0',
+    name="RQ.SRS-048.CAS.Restrictions.WideParts",
+    version="1.0",
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
-        'Operators SHALL account for one object-store request per blob-backed column\n'
-        'file when opening wide parts. Very wide merges MAY exhaust local ephemeral\n'
-        'ports unless connection reuse and concurrency are configured appropriately.\n'
-        '\n'
+        "Operators SHALL account for one object-store request per blob-backed column\n"
+        "file when opening wide parts. Very wide merges MAY exhaust local ephemeral\n"
+        "ports unless connection reuse and concurrency are configured appropriately.\n"
+        "\n"
     ),
     link=None,
     level=3,
-    num='4.16.13'
+    num="4.16.13",
 )
 
 SRS_048_ClickHouse_Content_Addressed_Storage = Specification(
-    name='SRS-048 ClickHouse Content-Addressed Storage',
+    name="SRS-048 ClickHouse Content-Addressed Storage",
     description=None,
     author=None,
     date=None,
@@ -3757,191 +3756,245 @@ SRS_048_ClickHouse_Content_Addressed_Storage = Specification(
     parent=None,
     children=None,
     headings=(
-        Heading(name='Revision History', level=1, num='1'),
-        Heading(name='Introduction', level=1, num='2'),
-        Heading(name='Terminology', level=1, num='3'),
-        Heading(name='Requirements', level=1, num='4'),
-        Heading(name='Generic', level=2, num='4.1'),
-        Heading(name='RQ.SRS-048.CAS', level=3, num='4.1.1'),
-        Heading(name='RQ.SRS-048.CAS.NotATableEngine', level=3, num='4.1.2'),
-        Heading(name='Configuration', level=2, num='4.2'),
-        Heading(name='RQ.SRS-048.CAS.Disk.Configuration', level=3, num='4.2.1'),
-        Heading(name='RQ.SRS-048.CAS.Disk.MetadataType', level=3, num='4.2.2'),
-        Heading(name='RQ.SRS-048.CAS.Disk.ServerRootId', level=3, num='4.2.3'),
-        Heading(name='RQ.SRS-048.CAS.Disk.ServerRootId.Unique', level=3, num='4.2.4'),
-        Heading(name='RQ.SRS-048.CAS.Disk.ServerRootId.Validation', level=3, num='4.2.5'),
-        Heading(name='RQ.SRS-048.CAS.Disk.ServerRootId.Ownership', level=3, num='4.2.6'),
-        Heading(name='RQ.SRS-048.CAS.Disk.ServerRootId.Rejoin', level=3, num='4.2.7'),
-        Heading(name='RQ.SRS-048.CAS.Disk.Pool', level=3, num='4.2.8'),
-        Heading(name='RQ.SRS-048.CAS.Disk.Inline', level=3, num='4.2.9'),
-        Heading(name='RQ.SRS-048.CAS.Policy', level=3, num='4.2.10'),
-        Heading(name='RQ.SRS-048.CAS.Disk.Settings', level=3, num='4.2.11'),
-        Heading(name='RQ.SRS-048.CAS.Disk.CoreSettings', level=3, num='4.2.12'),
-        Heading(name='RQ.SRS-048.CAS.Disk.LeaseTiming', level=3, num='4.2.13'),
-        Heading(name='RQ.SRS-048.CAS.Disk.Staging', level=3, num='4.2.14'),
-        Heading(name='RQ.SRS-048.CAS.Disk.ConnectionReuse', level=3, num='4.2.15'),
-        Heading(name='RQ.SRS-048.CAS.Disk.BlobHash', level=3, num='4.2.16'),
-        Heading(name='RQ.SRS-048.CAS.Disk.Backends', level=3, num='4.2.17'),
-        Heading(name='Object Model', level=2, num='4.3'),
-        Heading(name='RQ.SRS-048.CAS.ObjectModel', level=3, num='4.3.1'),
-        Heading(name='RQ.SRS-048.CAS.ObjectModel.Blobs', level=3, num='4.3.2'),
-        Heading(name='RQ.SRS-048.CAS.ObjectModel.Manifests', level=3, num='4.3.3'),
-        Heading(name='RQ.SRS-048.CAS.ObjectModel.Refs', level=3, num='4.3.4'),
-        Heading(name='RQ.SRS-048.CAS.ObjectModel.Immutability', level=3, num='4.3.5'),
-        Heading(name='RQ.SRS-048.CAS.ObjectModel.PhysicalRefs', level=3, num='4.3.6'),
-        Heading(name='RQ.SRS-048.CAS.ObjectModel.Catalog', level=3, num='4.3.7'),
-        Heading(name='RQ.SRS-048.CAS.ObjectModel.FormatGeneration', level=3, num='4.3.8'),
-        Heading(name='RQ.SRS-048.CAS.ObjectModel.ManifestLimits', level=3, num='4.3.9'),
-        Heading(name='Write Path', level=2, num='4.4'),
-        Heading(name='RQ.SRS-048.CAS.Write.Publish', level=3, num='4.4.1'),
-        Heading(name='RQ.SRS-048.CAS.Write.BlobMaterialization', level=3, num='4.4.2'),
-        Heading(name='RQ.SRS-048.CAS.Write.BlobPublishRetries', level=3, num='4.4.3'),
-        Heading(name='RQ.SRS-048.CAS.Write.CommitOutcome', level=3, num='4.4.4'),
-        Heading(name='RQ.SRS-048.CAS.Write.PartRename', level=3, num='4.4.5'),
-        Heading(name='RQ.SRS-048.CAS.Write.HashCollision', level=3, num='4.4.6'),
-        Heading(name='Read Path', level=2, num='4.5'),
-        Heading(name='RQ.SRS-048.CAS.Read', level=3, num='4.5.1'),
-        Heading(name='RQ.SRS-048.CAS.Read.ManifestValidation', level=3, num='4.5.2'),
-        Heading(name='RQ.SRS-048.CAS.Read.Caches', level=3, num='4.5.3'),
-        Heading(name='RQ.SRS-048.CAS.Read.DirectoryProbes', level=3, num='4.5.4'),
-        Heading(name='RQ.SRS-048.CAS.Read.InFlight', level=3, num='4.5.5'),
-        Heading(name='RQ.SRS-048.CAS.Read.ReadOnly', level=3, num='4.5.6'),
-        Heading(name='MergeTree Compatibility', level=2, num='4.6'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree', level=3, num='4.6.1'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Transparency', level=3, num='4.6.2'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Engines', level=3, num='4.6.3'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.InsertSelect', level=3, num='4.6.4'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Merge', level=3, num='4.6.5'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Replicated', level=3, num='4.6.6'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.PartTypes', level=3, num='4.6.7'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.Schema', level=3, num='4.6.8'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Mutations', level=3, num='4.6.9'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.LightweightDelete', level=3, num='4.6.10'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.PatchParts', level=3, num='4.6.11'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Projections', level=3, num='4.6.12'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.TTL', level=3, num='4.6.13'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Transactions', level=3, num='4.6.14'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.RestartDurability', level=3, num='4.6.15'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Rename', level=3, num='4.6.16'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter', level=3, num='4.6.17'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.Column', level=3, num='4.6.18'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.Update', level=3, num='4.6.19'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.Delete', level=3, num='4.6.20'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.OrderBy', level=3, num='4.6.21'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.SampleBy', level=3, num='4.6.22'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.Index', level=3, num='4.6.23'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.Projection', level=3, num='4.6.24'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.Constraint', level=3, num='4.6.25'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.TTL', level=3, num='4.6.26'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.Statistics', level=3, num='4.6.27'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.Setting', level=3, num='4.6.28'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.Comment', level=3, num='4.6.29'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.ApplyDeletedMask', level=3, num='4.6.30'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.Alter.ApplyPatches', level=3, num='4.6.31'),
-        Heading(name='RQ.SRS-048.CAS.MergeTree.MaterializedView', level=3, num='4.6.32'),
-        Heading(name='Partition And Part Operations', level=2, num='4.7'),
-        Heading(name='RQ.SRS-048.CAS.Partition.AlterAllowList', level=3, num='4.7.1'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Replace', level=3, num='4.7.2'),
-        Heading(name='RQ.SRS-048.CAS.Partition.AttachFrom', level=3, num='4.7.3'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Attach', level=3, num='4.7.4'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Detach', level=3, num='4.7.5'),
-        Heading(name='RQ.SRS-048.CAS.Partition.DetachAttach', level=3, num='4.7.6'),
-        Heading(name='RQ.SRS-048.CAS.Partition.MoveToTable', level=3, num='4.7.7'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Drop', level=3, num='4.7.8'),
-        Heading(name='RQ.SRS-048.CAS.Partition.DropDetached', level=3, num='4.7.9'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Forget', level=3, num='4.7.10'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Fetch', level=3, num='4.7.11'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Freeze', level=3, num='4.7.12'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Unfreeze', level=3, num='4.7.13'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Clone', level=3, num='4.7.14'),
-        Heading(name='RQ.SRS-048.CAS.Partition.ClearColumn', level=3, num='4.7.15'),
-        Heading(name='RQ.SRS-048.CAS.Partition.ClearIndex', level=3, num='4.7.16'),
-        Heading(name='RQ.SRS-048.CAS.Partition.RewriteParts', level=3, num='4.7.17'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Update', level=3, num='4.7.18'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Delete', level=3, num='4.7.19'),
-        Heading(name='RQ.SRS-048.CAS.Partition.MoveToDisk', level=3, num='4.7.20'),
-        Heading(name='RQ.SRS-048.CAS.Partition.Export', level=3, num='4.7.21'),
-        Heading(name='Backup And Restore', level=2, num='4.8'),
-        Heading(name='RQ.SRS-048.CAS.Backup', level=3, num='4.8.1'),
-        Heading(name='RQ.SRS-048.CAS.Restore', level=3, num='4.8.2'),
-        Heading(name='RQ.SRS-048.CAS.Backup.SameEndpointCopy', level=3, num='4.8.3'),
-        Heading(name='Shared Pool', level=2, num='4.9'),
-        Heading(name='RQ.SRS-048.CAS.SharedPool', level=3, num='4.9.1'),
-        Heading(name='RQ.SRS-048.CAS.SharedPool.Deduplication', level=3, num='4.9.2'),
-        Heading(name='RQ.SRS-048.CAS.SharedPool.IndependentRefs', level=3, num='4.9.3'),
-        Heading(name='RQ.SRS-048.CAS.SharedPool.NodeCrash', level=3, num='4.9.4'),
-        Heading(name='RQ.SRS-048.CAS.SharedPool.MountRecovery', level=3, num='4.9.5'),
-        Heading(name='RQ.SRS-048.CAS.SharedPool.TerminalLifecycle', level=3, num='4.9.6'),
-        Heading(name='Replication Relink', level=2, num='4.10'),
-        Heading(name='RQ.SRS-048.CAS.Relink', level=3, num='4.10.1'),
-        Heading(name='RQ.SRS-048.CAS.Relink.HappyPath', level=3, num='4.10.2'),
-        Heading(name='RQ.SRS-048.CAS.Relink.DetachedFetch', level=3, num='4.10.3'),
-        Heading(name='RQ.SRS-048.CAS.Relink.CrossPool.ByteFallback', level=3, num='4.10.4'),
-        Heading(name='RQ.SRS-048.CAS.Relink.AttachPartitionFrom', level=3, num='4.10.5'),
-        Heading(name='RQ.SRS-048.CAS.Relink.ReplacePartition', level=3, num='4.10.6'),
-        Heading(name='RQ.SRS-048.CAS.Relink.VersionMix', level=3, num='4.10.7'),
-        Heading(name='RQ.SRS-048.CAS.Relink.ConfirmRace', level=3, num='4.10.8'),
-        Heading(name='RQ.SRS-048.CAS.Relink.StalledPublish', level=3, num='4.10.9'),
-        Heading(name='RQ.SRS-048.CAS.Relink.RecursionBrake', level=3, num='4.10.10'),
-        Heading(name='RQ.SRS-048.CAS.Relink.OfferIntegrity', level=3, num='4.10.11'),
-        Heading(name='RQ.SRS-048.CAS.Relink.Placement', level=3, num='4.10.12'),
-        Heading(name='RQ.SRS-048.CAS.Relink.UnavailableTarget', level=3, num='4.10.13'),
-        Heading(name='RQ.SRS-048.CAS.Relink.FormatVersion', level=3, num='4.10.14'),
-        Heading(name='RQ.SRS-048.CAS.Relink.GCBackstop', level=3, num='4.10.15'),
-        Heading(name='Garbage Collection', level=2, num='4.11'),
-        Heading(name='RQ.SRS-048.CAS.GC', level=3, num='4.11.1'),
-        Heading(name='RQ.SRS-048.CAS.GC.NoLoss', level=3, num='4.11.2'),
-        Heading(name='RQ.SRS-048.CAS.GC.ReclaimAfterDrop', level=3, num='4.11.3'),
-        Heading(name='RQ.SRS-048.CAS.GC.Run', level=3, num='4.11.4'),
-        Heading(name='RQ.SRS-048.CAS.GC.Rebuild', level=3, num='4.11.5'),
-        Heading(name='RQ.SRS-048.CAS.GC.Sharded', level=3, num='4.11.6'),
-        Heading(name='RQ.SRS-048.CAS.GC.RefSnaplog', level=3, num='4.11.7'),
-        Heading(name='RQ.SRS-048.CAS.GC.StopStart', level=3, num='4.11.8'),
-        Heading(name='RQ.SRS-048.CAS.GC.Phases', level=3, num='4.11.9'),
-        Heading(name='RQ.SRS-048.CAS.GC.Budgets', level=3, num='4.11.10'),
-        Heading(name='RQ.SRS-048.CAS.GC.ReadAhead', level=3, num='4.11.11'),
-        Heading(name='RQ.SRS-048.CAS.GC.OrphanManifests', level=3, num='4.11.12'),
-        Heading(name='RQ.SRS-048.CAS.GC.NamespaceJanitor', level=3, num='4.11.13'),
-        Heading(name='RQ.SRS-048.CAS.GC.DeleteAuthority', level=3, num='4.11.14'),
-        Heading(name='RQ.SRS-048.CAS.GC.DryRun', level=3, num='4.11.15'),
-        Heading(name='RQ.SRS-048.CAS.Fsck', level=3, num='4.11.16'),
-        Heading(name='RQ.SRS-048.CAS.Fsck.Online', level=3, num='4.11.17'),
-        Heading(name='Day-2 Operations', level=2, num='4.12'),
-        Heading(name='RQ.SRS-048.CAS.DropPoolMember', level=3, num='4.12.1'),
-        Heading(name='RQ.SRS-048.CAS.DropPoolMember.ReadonlyRejected', level=3, num='4.12.2'),
-        Heading(name='RQ.SRS-048.CAS.Forget', level=3, num='4.12.3'),
-        Heading(name='RQ.SRS-048.CAS.Tools', level=3, num='4.12.4'),
-        Heading(name='Fault Recovery', level=2, num='4.13'),
-        Heading(name='RQ.SRS-048.CAS.Fault.LostPartRecovery', level=3, num='4.13.1'),
-        Heading(name='RQ.SRS-048.CAS.Fault.LazyLoad.S3Outage', level=3, num='4.13.2'),
-        Heading(name='RQ.SRS-048.CAS.Fault.FailClosed', level=3, num='4.13.3'),
-        Heading(name='Cache', level=2, num='4.14'),
-        Heading(name='RQ.SRS-048.CAS.Cache', level=3, num='4.14.1'),
-        Heading(name='RQ.SRS-048.CAS.Cache.Hits', level=3, num='4.14.2'),
-        Heading(name='Observability And Access', level=2, num='4.15'),
-        Heading(name='RQ.SRS-048.CAS.Observability', level=3, num='4.15.1'),
-        Heading(name='RQ.SRS-048.CAS.Observability.SystemTables', level=3, num='4.15.2'),
-        Heading(name='RQ.SRS-048.CAS.Observability.Mounts', level=3, num='4.15.3'),
-        Heading(name='RQ.SRS-048.CAS.Observability.GCLog', level=3, num='4.15.4'),
-        Heading(name='RQ.SRS-048.CAS.Observability.EventLog', level=3, num='4.15.5'),
-        Heading(name='RQ.SRS-048.CAS.Observability.ProfileEvents', level=3, num='4.15.6'),
-        Heading(name='RQ.SRS-048.CAS.Access', level=3, num='4.15.7'),
-        Heading(name='Restrictions And Non-Goals', level=2, num='4.16'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.BackendCapabilities', level=3, num='4.16.1'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.ConditionalWriteRetries', level=3, num='4.16.2'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.BackendToken', level=3, num='4.16.3'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.ZeroCopy', level=3, num='4.16.4'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.UniqueKey', level=3, num='4.16.5'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.NonMergeTree', level=3, num='4.16.6'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.Backup.TempHardLinks', level=3, num='4.16.7'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.Backup.NativeSnapshot', level=3, num='4.16.8'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.Encryption', level=3, num='4.16.9'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.Azure', level=3, num='4.16.10'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.GCS', level=3, num='4.16.11'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.LocalBackend', level=3, num='4.16.12'),
-        Heading(name='RQ.SRS-048.CAS.Restrictions.WideParts', level=3, num='4.16.13'),
-        Heading(name='References', level=1, num='5'),
+        Heading(name="Revision History", level=1, num="1"),
+        Heading(name="Introduction", level=1, num="2"),
+        Heading(name="Terminology", level=1, num="3"),
+        Heading(name="Requirements", level=1, num="4"),
+        Heading(name="Generic", level=2, num="4.1"),
+        Heading(name="RQ.SRS-048.CAS", level=3, num="4.1.1"),
+        Heading(name="RQ.SRS-048.CAS.NotATableEngine", level=3, num="4.1.2"),
+        Heading(name="Configuration", level=2, num="4.2"),
+        Heading(name="RQ.SRS-048.CAS.Disk.Configuration", level=3, num="4.2.1"),
+        Heading(name="RQ.SRS-048.CAS.Disk.MetadataType", level=3, num="4.2.2"),
+        Heading(name="RQ.SRS-048.CAS.Disk.ServerRootId", level=3, num="4.2.3"),
+        Heading(name="RQ.SRS-048.CAS.Disk.ServerRootId.Unique", level=3, num="4.2.4"),
+        Heading(
+            name="RQ.SRS-048.CAS.Disk.ServerRootId.Validation", level=3, num="4.2.5"
         ),
+        Heading(
+            name="RQ.SRS-048.CAS.Disk.ServerRootId.Ownership", level=3, num="4.2.6"
+        ),
+        Heading(name="RQ.SRS-048.CAS.Disk.ServerRootId.Rejoin", level=3, num="4.2.7"),
+        Heading(name="RQ.SRS-048.CAS.Disk.Pool", level=3, num="4.2.8"),
+        Heading(name="RQ.SRS-048.CAS.Disk.Inline", level=3, num="4.2.9"),
+        Heading(name="RQ.SRS-048.CAS.Policy", level=3, num="4.2.10"),
+        Heading(name="RQ.SRS-048.CAS.Disk.Settings", level=3, num="4.2.11"),
+        Heading(name="RQ.SRS-048.CAS.Disk.CoreSettings", level=3, num="4.2.12"),
+        Heading(name="RQ.SRS-048.CAS.Disk.LeaseTiming", level=3, num="4.2.13"),
+        Heading(name="RQ.SRS-048.CAS.Disk.Staging", level=3, num="4.2.14"),
+        Heading(name="RQ.SRS-048.CAS.Disk.ConnectionReuse", level=3, num="4.2.15"),
+        Heading(name="RQ.SRS-048.CAS.Disk.BlobHash", level=3, num="4.2.16"),
+        Heading(name="RQ.SRS-048.CAS.Disk.Backends", level=3, num="4.2.17"),
+        Heading(name="Object Model", level=2, num="4.3"),
+        Heading(name="RQ.SRS-048.CAS.ObjectModel", level=3, num="4.3.1"),
+        Heading(name="RQ.SRS-048.CAS.ObjectModel.Blobs", level=3, num="4.3.2"),
+        Heading(name="RQ.SRS-048.CAS.ObjectModel.Manifests", level=3, num="4.3.3"),
+        Heading(name="RQ.SRS-048.CAS.ObjectModel.Refs", level=3, num="4.3.4"),
+        Heading(name="RQ.SRS-048.CAS.ObjectModel.Immutability", level=3, num="4.3.5"),
+        Heading(name="RQ.SRS-048.CAS.ObjectModel.PhysicalRefs", level=3, num="4.3.6"),
+        Heading(name="RQ.SRS-048.CAS.ObjectModel.Catalog", level=3, num="4.3.7"),
+        Heading(
+            name="RQ.SRS-048.CAS.ObjectModel.FormatGeneration", level=3, num="4.3.8"
+        ),
+        Heading(name="RQ.SRS-048.CAS.ObjectModel.ManifestLimits", level=3, num="4.3.9"),
+        Heading(name="Write Path", level=2, num="4.4"),
+        Heading(name="RQ.SRS-048.CAS.Write.Publish", level=3, num="4.4.1"),
+        Heading(name="RQ.SRS-048.CAS.Write.BlobMaterialization", level=3, num="4.4.2"),
+        Heading(name="RQ.SRS-048.CAS.Write.BlobPublishRetries", level=3, num="4.4.3"),
+        Heading(name="RQ.SRS-048.CAS.Write.CommitOutcome", level=3, num="4.4.4"),
+        Heading(name="RQ.SRS-048.CAS.Write.PartRename", level=3, num="4.4.5"),
+        Heading(name="RQ.SRS-048.CAS.Write.HashCollision", level=3, num="4.4.6"),
+        Heading(name="Read Path", level=2, num="4.5"),
+        Heading(name="RQ.SRS-048.CAS.Read", level=3, num="4.5.1"),
+        Heading(name="RQ.SRS-048.CAS.Read.ManifestValidation", level=3, num="4.5.2"),
+        Heading(name="RQ.SRS-048.CAS.Read.Caches", level=3, num="4.5.3"),
+        Heading(name="RQ.SRS-048.CAS.Read.DirectoryProbes", level=3, num="4.5.4"),
+        Heading(name="RQ.SRS-048.CAS.Read.InFlight", level=3, num="4.5.5"),
+        Heading(name="RQ.SRS-048.CAS.Read.ReadOnly", level=3, num="4.5.6"),
+        Heading(name="MergeTree Compatibility", level=2, num="4.6"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree", level=3, num="4.6.1"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Transparency", level=3, num="4.6.2"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Engines", level=3, num="4.6.3"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.InsertSelect", level=3, num="4.6.4"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Merge", level=3, num="4.6.5"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Replicated", level=3, num="4.6.6"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.PartTypes", level=3, num="4.6.7"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter.Schema", level=3, num="4.6.8"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Mutations", level=3, num="4.6.9"),
+        Heading(
+            name="RQ.SRS-048.CAS.MergeTree.LightweightDelete", level=3, num="4.6.10"
+        ),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.PatchParts", level=3, num="4.6.11"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Projections", level=3, num="4.6.12"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.TTL", level=3, num="4.6.13"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Transactions", level=3, num="4.6.14"),
+        Heading(
+            name="RQ.SRS-048.CAS.MergeTree.RestartDurability", level=3, num="4.6.15"
+        ),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Rename", level=3, num="4.6.16"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter", level=3, num="4.6.17"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter.Column", level=3, num="4.6.18"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter.Update", level=3, num="4.6.19"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter.Delete", level=3, num="4.6.20"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter.OrderBy", level=3, num="4.6.21"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter.SampleBy", level=3, num="4.6.22"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter.Index", level=3, num="4.6.23"),
+        Heading(
+            name="RQ.SRS-048.CAS.MergeTree.Alter.Projection", level=3, num="4.6.24"
+        ),
+        Heading(
+            name="RQ.SRS-048.CAS.MergeTree.Alter.Constraint", level=3, num="4.6.25"
+        ),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter.TTL", level=3, num="4.6.26"),
+        Heading(
+            name="RQ.SRS-048.CAS.MergeTree.Alter.Statistics", level=3, num="4.6.27"
+        ),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter.Setting", level=3, num="4.6.28"),
+        Heading(name="RQ.SRS-048.CAS.MergeTree.Alter.Comment", level=3, num="4.6.29"),
+        Heading(
+            name="RQ.SRS-048.CAS.MergeTree.Alter.ApplyDeletedMask",
+            level=3,
+            num="4.6.30",
+        ),
+        Heading(
+            name="RQ.SRS-048.CAS.MergeTree.Alter.ApplyPatches", level=3, num="4.6.31"
+        ),
+        Heading(
+            name="RQ.SRS-048.CAS.MergeTree.MaterializedView", level=3, num="4.6.32"
+        ),
+        Heading(name="Partition And Part Operations", level=2, num="4.7"),
+        Heading(name="RQ.SRS-048.CAS.Partition.AlterAllowList", level=3, num="4.7.1"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Replace", level=3, num="4.7.2"),
+        Heading(name="RQ.SRS-048.CAS.Partition.AttachFrom", level=3, num="4.7.3"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Attach", level=3, num="4.7.4"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Detach", level=3, num="4.7.5"),
+        Heading(name="RQ.SRS-048.CAS.Partition.DetachAttach", level=3, num="4.7.6"),
+        Heading(name="RQ.SRS-048.CAS.Partition.MoveToTable", level=3, num="4.7.7"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Drop", level=3, num="4.7.8"),
+        Heading(name="RQ.SRS-048.CAS.Partition.DropDetached", level=3, num="4.7.9"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Forget", level=3, num="4.7.10"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Fetch", level=3, num="4.7.11"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Freeze", level=3, num="4.7.12"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Unfreeze", level=3, num="4.7.13"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Clone", level=3, num="4.7.14"),
+        Heading(name="RQ.SRS-048.CAS.Partition.ClearColumn", level=3, num="4.7.15"),
+        Heading(name="RQ.SRS-048.CAS.Partition.ClearIndex", level=3, num="4.7.16"),
+        Heading(name="RQ.SRS-048.CAS.Partition.RewriteParts", level=3, num="4.7.17"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Update", level=3, num="4.7.18"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Delete", level=3, num="4.7.19"),
+        Heading(name="RQ.SRS-048.CAS.Partition.MoveToDisk", level=3, num="4.7.20"),
+        Heading(name="RQ.SRS-048.CAS.Partition.Export", level=3, num="4.7.21"),
+        Heading(name="Backup And Restore", level=2, num="4.8"),
+        Heading(name="RQ.SRS-048.CAS.Backup", level=3, num="4.8.1"),
+        Heading(name="RQ.SRS-048.CAS.Restore", level=3, num="4.8.2"),
+        Heading(name="RQ.SRS-048.CAS.Backup.SameEndpointCopy", level=3, num="4.8.3"),
+        Heading(name="Shared Pool", level=2, num="4.9"),
+        Heading(name="RQ.SRS-048.CAS.SharedPool", level=3, num="4.9.1"),
+        Heading(name="RQ.SRS-048.CAS.SharedPool.Deduplication", level=3, num="4.9.2"),
+        Heading(name="RQ.SRS-048.CAS.SharedPool.IndependentRefs", level=3, num="4.9.3"),
+        Heading(name="RQ.SRS-048.CAS.SharedPool.NodeCrash", level=3, num="4.9.4"),
+        Heading(name="RQ.SRS-048.CAS.SharedPool.MountRecovery", level=3, num="4.9.5"),
+        Heading(
+            name="RQ.SRS-048.CAS.SharedPool.TerminalLifecycle", level=3, num="4.9.6"
+        ),
+        Heading(name="Replication Relink", level=2, num="4.10"),
+        Heading(name="RQ.SRS-048.CAS.Relink", level=3, num="4.10.1"),
+        Heading(name="RQ.SRS-048.CAS.Relink.HappyPath", level=3, num="4.10.2"),
+        Heading(name="RQ.SRS-048.CAS.Relink.DetachedFetch", level=3, num="4.10.3"),
+        Heading(
+            name="RQ.SRS-048.CAS.Relink.CrossPool.ByteFallback", level=3, num="4.10.4"
+        ),
+        Heading(
+            name="RQ.SRS-048.CAS.Relink.AttachPartitionFrom", level=3, num="4.10.5"
+        ),
+        Heading(name="RQ.SRS-048.CAS.Relink.ReplacePartition", level=3, num="4.10.6"),
+        Heading(name="RQ.SRS-048.CAS.Relink.VersionMix", level=3, num="4.10.7"),
+        Heading(name="RQ.SRS-048.CAS.Relink.ConfirmRace", level=3, num="4.10.8"),
+        Heading(name="RQ.SRS-048.CAS.Relink.StalledPublish", level=3, num="4.10.9"),
+        Heading(name="RQ.SRS-048.CAS.Relink.RecursionBrake", level=3, num="4.10.10"),
+        Heading(name="RQ.SRS-048.CAS.Relink.OfferIntegrity", level=3, num="4.10.11"),
+        Heading(name="RQ.SRS-048.CAS.Relink.Placement", level=3, num="4.10.12"),
+        Heading(name="RQ.SRS-048.CAS.Relink.UnavailableTarget", level=3, num="4.10.13"),
+        Heading(name="RQ.SRS-048.CAS.Relink.FormatVersion", level=3, num="4.10.14"),
+        Heading(name="RQ.SRS-048.CAS.Relink.GCBackstop", level=3, num="4.10.15"),
+        Heading(name="Garbage Collection", level=2, num="4.11"),
+        Heading(name="RQ.SRS-048.CAS.GC", level=3, num="4.11.1"),
+        Heading(name="RQ.SRS-048.CAS.GC.NoLoss", level=3, num="4.11.2"),
+        Heading(name="RQ.SRS-048.CAS.GC.ReclaimAfterDrop", level=3, num="4.11.3"),
+        Heading(name="RQ.SRS-048.CAS.GC.Run", level=3, num="4.11.4"),
+        Heading(name="RQ.SRS-048.CAS.GC.Rebuild", level=3, num="4.11.5"),
+        Heading(name="RQ.SRS-048.CAS.GC.Sharded", level=3, num="4.11.6"),
+        Heading(name="RQ.SRS-048.CAS.GC.RefSnaplog", level=3, num="4.11.7"),
+        Heading(name="RQ.SRS-048.CAS.GC.StopStart", level=3, num="4.11.8"),
+        Heading(name="RQ.SRS-048.CAS.GC.Phases", level=3, num="4.11.9"),
+        Heading(name="RQ.SRS-048.CAS.GC.Budgets", level=3, num="4.11.10"),
+        Heading(name="RQ.SRS-048.CAS.GC.ReadAhead", level=3, num="4.11.11"),
+        Heading(name="RQ.SRS-048.CAS.GC.OrphanManifests", level=3, num="4.11.12"),
+        Heading(name="RQ.SRS-048.CAS.GC.NamespaceJanitor", level=3, num="4.11.13"),
+        Heading(name="RQ.SRS-048.CAS.GC.DeleteAuthority", level=3, num="4.11.14"),
+        Heading(name="RQ.SRS-048.CAS.GC.DryRun", level=3, num="4.11.15"),
+        Heading(name="RQ.SRS-048.CAS.Fsck", level=3, num="4.11.16"),
+        Heading(name="RQ.SRS-048.CAS.Fsck.Online", level=3, num="4.11.17"),
+        Heading(name="Day-2 Operations", level=2, num="4.12"),
+        Heading(name="RQ.SRS-048.CAS.DropPoolMember", level=3, num="4.12.1"),
+        Heading(
+            name="RQ.SRS-048.CAS.DropPoolMember.ReadonlyRejected", level=3, num="4.12.2"
+        ),
+        Heading(name="RQ.SRS-048.CAS.Forget", level=3, num="4.12.3"),
+        Heading(name="RQ.SRS-048.CAS.Tools", level=3, num="4.12.4"),
+        Heading(name="Fault Recovery", level=2, num="4.13"),
+        Heading(name="RQ.SRS-048.CAS.Fault.LostPartRecovery", level=3, num="4.13.1"),
+        Heading(name="RQ.SRS-048.CAS.Fault.LazyLoad.S3Outage", level=3, num="4.13.2"),
+        Heading(name="RQ.SRS-048.CAS.Fault.FailClosed", level=3, num="4.13.3"),
+        Heading(name="Cache", level=2, num="4.14"),
+        Heading(name="RQ.SRS-048.CAS.Cache", level=3, num="4.14.1"),
+        Heading(name="RQ.SRS-048.CAS.Cache.Hits", level=3, num="4.14.2"),
+        Heading(name="Observability And Access", level=2, num="4.15"),
+        Heading(name="RQ.SRS-048.CAS.Observability", level=3, num="4.15.1"),
+        Heading(
+            name="RQ.SRS-048.CAS.Observability.SystemTables", level=3, num="4.15.2"
+        ),
+        Heading(name="RQ.SRS-048.CAS.Observability.Mounts", level=3, num="4.15.3"),
+        Heading(name="RQ.SRS-048.CAS.Observability.GCLog", level=3, num="4.15.4"),
+        Heading(name="RQ.SRS-048.CAS.Observability.EventLog", level=3, num="4.15.5"),
+        Heading(
+            name="RQ.SRS-048.CAS.Observability.ProfileEvents", level=3, num="4.15.6"
+        ),
+        Heading(name="RQ.SRS-048.CAS.Access", level=3, num="4.15.7"),
+        Heading(name="Restrictions And Non-Goals", level=2, num="4.16"),
+        Heading(
+            name="RQ.SRS-048.CAS.Restrictions.BackendCapabilities",
+            level=3,
+            num="4.16.1",
+        ),
+        Heading(
+            name="RQ.SRS-048.CAS.Restrictions.ConditionalWriteRetries",
+            level=3,
+            num="4.16.2",
+        ),
+        Heading(name="RQ.SRS-048.CAS.Restrictions.BackendToken", level=3, num="4.16.3"),
+        Heading(name="RQ.SRS-048.CAS.Restrictions.ZeroCopy", level=3, num="4.16.4"),
+        Heading(name="RQ.SRS-048.CAS.Restrictions.UniqueKey", level=3, num="4.16.5"),
+        Heading(name="RQ.SRS-048.CAS.Restrictions.NonMergeTree", level=3, num="4.16.6"),
+        Heading(
+            name="RQ.SRS-048.CAS.Restrictions.Backup.TempHardLinks",
+            level=3,
+            num="4.16.7",
+        ),
+        Heading(
+            name="RQ.SRS-048.CAS.Restrictions.Backup.NativeSnapshot",
+            level=3,
+            num="4.16.8",
+        ),
+        Heading(name="RQ.SRS-048.CAS.Restrictions.Encryption", level=3, num="4.16.9"),
+        Heading(name="RQ.SRS-048.CAS.Restrictions.Azure", level=3, num="4.16.10"),
+        Heading(name="RQ.SRS-048.CAS.Restrictions.GCS", level=3, num="4.16.11"),
+        Heading(
+            name="RQ.SRS-048.CAS.Restrictions.LocalBackend", level=3, num="4.16.12"
+        ),
+        Heading(name="RQ.SRS-048.CAS.Restrictions.WideParts", level=3, num="4.16.13"),
+        Heading(name="References", level=1, num="5"),
+    ),
     requirements=(
         RQ_SRS_048_CAS,
         RQ_SRS_048_CAS_NotATableEngine,
@@ -4106,8 +4159,8 @@ SRS_048_ClickHouse_Content_Addressed_Storage = Specification(
         RQ_SRS_048_CAS_Restrictions_GCS,
         RQ_SRS_048_CAS_Restrictions_LocalBackend,
         RQ_SRS_048_CAS_Restrictions_WideParts,
-        ),
-    content=r'''
+    ),
+    content=r"""
 # SRS-048 ClickHouse Content-Addressed Storage
 # Software Requirements Specification
 
@@ -6313,12 +6366,11 @@ approved but not implemented and SHALL NOT be treated as wired into the
 [RQ.SRS-048.CAS.Restore](#rqsrs-048casrestore).
 
 #### RQ.SRS-048.CAS.Restrictions.Encryption
-version: 1.0
+version: 1.1
 
 An `encrypted` disk wrapping a [CAS] disk is not supported. `CREATE TABLE` on
-such a disk MAY succeed; the first `INSERT` SHALL fail (documented as
-`Autocommit writes are not supported for content part files on a
-content-addressed disk`). Cache-over-[CAS] is the supported wrapper; encryption
+such a disk SHALL fail with `NOT_IMPLEMENTED` at creation, so that no unusable
+table is left behind. Cache-over-[CAS] is the supported wrapper; encryption
 at rest currently has to come from the object store.
 
 #### RQ.SRS-048.CAS.Restrictions.Azure
@@ -6382,5 +6434,5 @@ ports unless connection reuse and concurrency are configured appropriately.
 [CAS documentation]: https://github.com/Altinity/ClickHouse/tree/antalya-26.6/docs/en/antalya/cas
 [SYSTEM CAS]: https://github.com/Altinity/ClickHouse/blob/antalya-26.6/docs/en/sql-reference/statements/system.md
 [CAS system tables]: https://github.com/Altinity/ClickHouse/tree/antalya-26.6/docs/en/operations/system-tables
-'''
+""",
 )
