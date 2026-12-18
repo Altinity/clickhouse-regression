@@ -1071,9 +1071,9 @@ The tests were run against Superset version `4.1.1`. Currently, there is an issu
 #### Grype
 
 Results:
-* [ClickHouse-Keeper](https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.3.13.10001.altinitystable/921dcf5c0189e5c731bb6a59316927eb8107d399/grype/altinityinfra_clickhouse-keeper_0-26.3.13.10001.altinitystable/results.html)
-* [ClickHouse-Server Alpine](https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.3.13.10001.altinitystable/921dcf5c0189e5c731bb6a59316927eb8107d399/grype/altinityinfra_clickhouse-server_0-26.3.13.10001.altinitystable-alpine/results.html)
-* [ClickHouse-Server Ubuntu](https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.3.13.10001.altinitystable/921dcf5c0189e5c731bb6a59316927eb8107d399/grype/altinityinfra_clickhouse-server_0-26.3.13.10001.altinitystable/results.html)
+* [ClickHouse-Keeper](https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/grype/altinityinfra_clickhouse-keeper_0-26.8.57.10001.altinitytest/results.html)
+* [ClickHouse-Server Alpine](https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/grype/altinityinfra_clickhouse-server_0-26.8.57.10001.altinitytest-alpine/results.html)
+* [ClickHouse-Server Ubuntu](https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/grype/altinityinfra_clickhouse-server_0-26.8.57.10001.altinitytest/results.html)
 
 
 
