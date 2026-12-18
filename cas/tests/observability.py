@@ -2,8 +2,9 @@
 
 * `system.cas_log` is the audit log of CAS decisions. A normal insert, read and
   drop must leave a readable record of the part lifecycle and no error event.
-* `system.cas_mounts` shows the mount lease of every pool member. A running
-  server must keep its own lease live and keep renewing it.
+* The mount lease of every pool member is in `system.cas_mounts`, or in
+  `system.cas_pool_members` on servers that split that table. A running server must
+  keep its own lease live and keep renewing it.
 """
 
 import time
@@ -14,7 +15,7 @@ from testflows.asserts import error
 from helpers.common import getuid
 from cas.requirements.requirements import RQ_SRS_048_CAS_MergeTree_InsertSelect
 from cas.cas_mode import CAS_DISK
-from cas.tests.steps import create_cas_merge_tree_table
+from cas.tests.steps import compat, create_cas_merge_tree_table
 
 COLUMNS = "p UInt8, i UInt64, payload String"
 
@@ -34,20 +35,17 @@ def flush_logs(node):
 
 
 def log_event_counts(node, disk):
-    """Return `{event_type: count}` of all `cas_log` rows of `disk`.
+    """Return `{event_type: count}` of all `cas_log` rows of `disk`, by old event type.
 
     Callers subtract two snapshots instead of filtering on time, because the
-    server and session time zones can differ between configurations.
+    server and session time zones can differ between configurations. On a new
+    server only the event types that `compat.CAS_LOG_TYPES` maps are counted.
     """
-    rows = node.query(
-        f"SELECT event_type, count() FROM system.cas_log WHERE disk_name = '{disk}' "
-        "GROUP BY event_type ORDER BY event_type FORMAT TSV"
-    ).output.strip()
-    counts = {}
-    for line in rows.splitlines():
-        name, count = line.split("\t")
-        counts[name] = int(count)
-    return counts
+    shape = compat.server_shape(node)
+    text = node.query(
+        compat.CAS_LOG_COUNT_QUERY[shape].format(where=f"disk_name = '{disk}'")
+    ).output
+    return compat.cas_log_counts(shape, text)
 
 
 def new_events(before, after):
@@ -116,25 +114,20 @@ def cas_log_part_lifecycle(self):
 @Name("own mount lease is live and renewed")
 @Requirements(RQ_SRS_048_CAS_MergeTree_InsertSelect("1.0"))
 def own_mount_renewal(self):
-    """Check that this server's row in `system.cas_mounts` is live and keeps renewing.
+    """Check that this server's mount lease is live and keeps renewing.
 
-    The row of the local server is the only one with the renewal columns
-    filled in. `renewal_sequence` must grow while the server runs, and the
-    lease must not be about to expire.
+    The renewal sequence must grow while the server runs, and the lease must
+    not be about to expire.
     """
     node = self.context.node
     disk = CAS_DISK  # the pool disk; with --cas-s3-cache the table disk is a cache in front of it
 
+    shape = compat.server_shape(node)
+
     def own_row():
-        row = node.query(
-            "SELECT state, lifecycle, renewal_sequence, "
-            "dateDiff('second', now(), expires_at), is_leader IS NULL, "
-            "renewal_attempts IS NULL "
-            f"FROM system.cas_mounts WHERE disk = '{disk}' "
-            "AND renewal_in_progress IS NOT NULL FORMAT TSV"
-        ).output.strip()
+        row = node.query(compat.OWN_MOUNT_QUERY[shape].format(disk=disk)).output.strip()
         assert row, error(f"no own row for disk {disk}")
-        state, lifecycle, sequence, remaining, no_leader, no_attempts = row.split("\t")
+        state, lifecycle, sequence, remaining = row.split("\t")
         return state, lifecycle, int(sequence), int(remaining)
 
     with Given("this server's mount row"):

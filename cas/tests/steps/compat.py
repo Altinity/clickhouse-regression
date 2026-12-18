@@ -525,6 +525,10 @@ CAS_LOG_TYPES = {
         CasLogRow("ManifestRead", "Failed", "ManifestIdMismatch"),
         CasLogRow("ManifestRead", "Failed", "ManifestNamespaceMismatch"),
     ),
+    ("build_start", None): (CasLogRow("BuildStart", None, None),),
+    ("build_publish", None): (CasLogRow("RefPublish", None, None),),
+    ("manifest_put", None): (CasLogRow("ManifestWrite", None, None),),
+    ("foreign_interference", None): (CasLogRow("ForeignInterferenceDetect", None, None),),
     ("watermark_renew", "recovered"): (CasLogRow("MountLeaseRenew", "Ok", None),),
     ("watermark_renew", "failed"): (
         CasLogRow("MountLeaseRenew", "Failed", None),
@@ -598,6 +602,33 @@ DISK_LIFECYCLE_QUERY = {
     "state = 'IdentityLost', 'identity_lost()', state = 'PoolReplaced', 'vanished(replaced)', "
     "state = 'PoolForgotten', 'vanished(forgotten)', state = 'Constructing', 'constructing()', "
     "'shutdown()') FROM system.cas_disks WHERE disk_name = '{disk}'",
+}
+
+# The mount slot of one pool member, ``state, writer_epoch, retirement_verified``, in the
+# old spelling of ``state`` (``live``, ``expired``, ``terminated``, ``fenced``, ``retired``).
+# New servers keep the members in ``system.cas_pool_members``.
+MOUNT_SLOT_QUERY = {
+    OLD: "SELECT state, writer_epoch, retirement_verified FROM system.cas_mounts "
+    "WHERE disk = '{disk}' AND server_root_id = '{server_root_id}' "
+    "ORDER BY writer_epoch DESC LIMIT 1",
+    NEW: "SELECT lower(toString(state)), writer_epoch, is_retirement_verified "
+    "FROM system.cas_pool_members "
+    "WHERE disk_name = '{disk}' AND server_root_id = '{server_root_id}' "
+    "ORDER BY writer_epoch DESC LIMIT 1",
+}
+
+# The lease of this server's own mount of a disk, ``state, lifecycle, renewal sequence,
+# seconds until expiry``. New servers give the lease in ``system.cas_pool_members`` (the row
+# with ``is_local``) and the lifecycle in ``system.cas_disks``.
+OWN_MOUNT_QUERY = {
+    OLD: "SELECT state, lifecycle, renewal_sequence, dateDiff('second', now(), expires_at) "
+    "FROM system.cas_mounts WHERE disk = '{disk}' AND renewal_in_progress IS NOT NULL "
+    "FORMAT TSV",
+    NEW: "SELECT lower(toString(m.state)), lower(toString(d.state)), m.lease_renewal_number, "
+    "dateDiff('second', now(), m.lease_expiration_time) "
+    "FROM system.cas_pool_members AS m INNER JOIN system.cas_disks AS d "
+    "ON m.disk_name = d.disk_name "
+    "WHERE m.disk_name = '{disk}' AND m.is_local = 1 FORMAT TSV",
 }
 
 # Every ``CAS*`` ProfileEvent of each shape, from ``src/Common/ProfileEvents.cpp``.

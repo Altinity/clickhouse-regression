@@ -25,6 +25,7 @@ from cas.requirements.requirements import (
 )
 from cas.tests.steps import (
     collect_garbage,
+    compat,
     create_cas_merge_tree_table,
     insert_cas_partitions,
 )
@@ -50,10 +51,9 @@ REPORT_COLUMNS = (
 
 def mount_slot(node, disk, server_root_id):
     """Return `(state, writer_epoch, retirement_verified)` of a member's mount slot."""
+    query = compat.MOUNT_SLOT_QUERY[compat.server_shape(node)]
     row = node.query(
-        "SELECT state, writer_epoch, retirement_verified FROM system.cas_mounts "
-        f"WHERE disk = '{disk}' AND server_root_id = '{server_root_id}' "
-        "ORDER BY writer_epoch DESC LIMIT 1"
+        query.format(disk=disk, server_root_id=server_root_id) + " FORMAT TSV"
     ).output.strip()
     if not row:
         return None, None, None
@@ -159,7 +159,7 @@ def retire_and_rejoin(self):
         with When("the second server is stopped cleanly"):
             victim.stop_clickhouse()
 
-        with And("its mount slot is terminal in system.cas_mounts"):
+        with And("its mount slot is terminal"):
             wait_for_terminal_slot(
                 node=survivor, disk=disk, server_root_id=victim_root
             )
