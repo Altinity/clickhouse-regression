@@ -140,7 +140,6 @@ The following team members SHALL be dedicated to the release:
 
 ### Open Issues
 
-* [clickhouse-driver] [`use_client_time_zone` ignored for string datetime literals in INSERT when `async_insert` is enabled](https://github.com/ClickHouse/ClickHouse/issues/108038) — 2 failing timezone tests on 26.3; passes on 25.8; workaround: `SETTINGS async_insert=0`
 * [sanitizers] [`ATTACH PARTITION` of a detached part with level `4294967295` aborts debug/sanitizer builds with `Logical error: 'level == MAX_LEVEL'`](https://github.com/Altinity/ClickHouse/issues/3109) — MSAN and TSAN (`alter_attach_partition_3`); release builds give the part a wrong name and later merges fail. Upstream bug, also in stable-26.3 and antalya-26.6, so not a regression in 26.8; not fixed upstream
 * [sanitizers] [Second read of a Parquet file with an empty column name aborts debug/sanitizer builds with `Logical error: '!part.empty()'`](https://github.com/Altinity/ClickHouse/issues/3115) — TSAN (`parquet`, test `nameswithemoji`); release builds return `AMBIGUOUS_COLUMN_NAME`. Also in stable-26.3 and antalya-26.6, so not a regression in 26.8; fixed upstream in [#125134](https://github.com/ClickHouse/ClickHouse/pull/125134) (26.11), not backported; workaround: `SETTINGS schema_inference_use_cache_for_file=0`
 * [sanitizers] [`atomic_insert`: `Logical error: 'Got unexpected tail_ptr'` when nodes share one transaction log](https://github.com/Altinity/ClickHouse/issues/2989) — ASAN and MSAN; experimental transactions only; also found in Antalya 26.8, pre-existing since at least 25.8
