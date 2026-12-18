@@ -39,6 +39,21 @@ screenshots to `.../lts/<suite>/` in the artifact bucket, and as the
 job's GitHub artifact. See [lts/README.md](../../lts/README.md) and
 [lts/DEBUGGING.md](../../lts/DEBUGGING.md).
 
+### Run IcebergBench
+
+The `🧊 IcebergBench` workflow (`run-iceberg-bench.yml`) runs the hermetic tier of
+[Altinity/iceberg-bench](https://github.com/Altinity/iceberg-bench) on one x86 runner: MinIO, an
+Iceberg REST catalog and a 2-replica ClickHouse cluster in docker compose. It checks correctness
+and stability on Iceberg. The timings are not performance numbers.
+
+* **package**: `docker://<image>:<tag>`. It replaces the ClickHouse server image in the compose file.
+* **version**: the expected version, checked with `SELECT version()`.
+* **engines**: `clickhouse`, or `all` to add Trino and StarRocks and compare result checksums.
+* **rows**, **cache_mode**, **diagnostics_mode**, **clickhouse_settings**: passed to `datagen.py` and `bench.py`.
+
+The iceberg-bench repository is private. The repository secret `ICEBERG_BENCH_DEPLOY_KEY` must hold
+the private half (OpenSSH format) of a read-only deploy key added to that repository.
+
 ### Regression docker images
 
 Table of which suites rely on what docker images.

@@ -404,8 +404,81 @@ def replicas_agree(cluster, query):
     ), vals
 
 
+_DIVERGENCE_SECTIONS = (
+    ("rows per part", "SELECT _part, count() AS rows, sum(cityHash64(*)) AS hash FROM {t} GROUP BY _part ORDER BY _part"),
+    (
+        "parts",
+        "SELECT name, active, rows, level, disk_name, modification_time, remove_time, partition_id, min_block_number, "
+        "max_block_number, part_type FROM system.parts WHERE database = currentDatabase() AND table = '{t}' "
+        "ORDER BY partition_id, min_block_number, max_block_number, level, name",
+    ),
+    (
+        "mutations",
+        "SELECT mutation_id, command, create_time, parts_to_do, is_done, latest_fail_reason "
+        "FROM system.mutations WHERE database = currentDatabase() AND table = '{t}' ORDER BY mutation_id",
+    ),
+    (
+        "replication queue",
+        "SELECT position, node_name, type, create_time, new_part_name, source_replica, num_tries, last_exception, "
+        "num_postponed, postpone_reason FROM system.replication_queue "
+        "WHERE database = currentDatabase() AND table = '{t}' ORDER BY position",
+    ),
+    (
+        "replica state",
+        "SELECT is_readonly, is_session_expired, queue_size, inserts_in_queue, merges_in_queue, part_mutations_in_queue, "
+        "absolute_delay, log_pointer, log_max_index, last_queue_update_exception, zookeeper_exception "
+        "FROM system.replicas WHERE database = currentDatabase() AND table = '{t}'",
+    ),
+    (
+        "part log",
+        "SELECT event_time, event_type, part_name, rows, error, exception, merged_from FROM system.part_log "
+        "WHERE database = currentDatabase() AND table = '{t}' ORDER BY event_time_microseconds",
+    ),
+)
+_DIVERGENCE_MAX_LINES = 400
+
+
+def _table_of(query):
+    import re
+
+    m = re.search(r"\bFROM\s+(?:\w+\.)?(\w+)", query, re.IGNORECASE)
+    return m.group(1) if m else None
+
+
+def dump_divergence(result, cluster, query, name, table=None):
+    """Record each replica's view of the table when replicas disagree, so it can be diagnosed later.
+
+    Parts, mutations, queue, replica state and part log from every node, into
+    ``result.observations["divergence_dump"]`` and the run log. Never raises.
+    """
+    table = table or _table_of(query)
+    if not table:
+        return
+    dump = {}
+    for node in cluster.nodes():
+        per_node = {}
+        try:
+            node.query("SYSTEM FLUSH LOGS", timeout=60)
+        except Exception:
+            pass
+        for label, sql in _DIVERGENCE_SECTIONS:
+            try:
+                out = node.query(sql.format(t=table) + " FORMAT TSVWithNames", timeout=60).strip()
+            except Exception as e:
+                out = f"ERROR: {type(e).__name__}: {str(e)[:200]}"
+            lines = out.splitlines()
+            if len(lines) > _DIVERGENCE_MAX_LINES:
+                lines = lines[:1] + lines[-_DIVERGENCE_MAX_LINES:] + [f"(truncated to the last {_DIVERGENCE_MAX_LINES} rows)"]
+            per_node[label] = "\n".join(lines)
+        dump[node.container] = per_node
+    result.observations.setdefault("divergence_dump", {})[name] = dump
+    for container, per_node in dump.items():
+        for label, text in per_node.items():
+            note(f"DIVERGENCE {name} [{container}] {label}:\n{text}")
+
+
 def assert_replicas_agree(
-    result, cluster, query, name="replica agreement", attempts=5, poll_s=2.0, sleep_fn=time.sleep
+    result, cluster, query, name="replica agreement", attempts=5, poll_s=2.0, sleep_fn=time.sleep, table=None
 ):
     agree, vals = replicas_agree(cluster, query)
     for _ in range(max(0, attempts - 1)):
@@ -414,6 +487,11 @@ def assert_replicas_agree(
         sleep_fn(poll_s)
         agree, vals = replicas_agree(cluster, query)
     result.observations.setdefault("replica_values", {})[name] = vals
+    if not agree and not any(str(v).startswith("ERROR") for v in vals.values()):
+        try:
+            dump_divergence(result, cluster, query, name, table)
+        except Exception as e:
+            note(f"divergence dump failed: {e}")
     if not agree and any(str(v).startswith("ERROR") for v in vals.values()):
         result.add(
             Verdict.inconclusive(
@@ -675,12 +753,24 @@ def standard_end(*, cluster, result, tables, optimize=True, expect_exception=Fal
     if expect_exception:
         note("end checkpoint: skipping quiesce (expect_exception card)")
     else:
+        # A card that killed or restarted a node left its cached shell dead.
+        from cas.soak_tests.steps.chaos import refresh_node_shells
+
+        refresh_node_shells()
         for table in tables:
             note(f"end checkpoint: quiesce {table}")
             try:
                 quiesce(table=table, materialize_ttl=False)
             except Exception as e:
                 note(f"end checkpoint: quiesce {table} raised: {e}")
+                result.add(
+                    Verdict.check(
+                        f"end checkpoint quiesce {table}",
+                        "replication and mutations drained",
+                        f"raised {type(e).__name__}: {str(e)[:200]}",
+                        False,
+                    )
+                )
     try:
         gc_round(cluster.node1, timeout=120)
     except Exception as e:

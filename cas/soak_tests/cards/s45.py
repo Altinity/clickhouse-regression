@@ -9,7 +9,7 @@ from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
 from cas.soak_tests.steps import observe as O
-from cas.soak_tests.steps.chaos import ensure_clickhouse_daemon
+from cas.soak_tests.steps.chaos import ensure_clickhouse_daemon, refresh_node_shells
 from cas.soak_tests.steps.checkpoint import FSCK_CONFIG, FSCK_DISK
 
 _VICTIM_SRID = os.environ.get("CA_SOAK_TESTS_VICTIM_SRID", "ca_soak_clickhouse2")
@@ -252,6 +252,7 @@ class S45(Scenario):
         finally:
             ctx.log(f"S45: restarting victim {_CH2} so later cards have a 2-replica cluster")
             subprocess.run(["docker", "start", _CH2], capture_output=True, timeout=120)
+            refresh_node_shells()
             healthy, detail = _rejoin_victim(ctx, node)
             result.add(
                 Verdict.check(

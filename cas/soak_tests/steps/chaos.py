@@ -95,6 +95,26 @@ def ensure_clickhouse_daemon(container):
     _ensure_clickhouse_daemon(container)
 
 
+def refresh_node_shells(names=("clickhouse1", "clickhouse2")):
+    """Drop the framework's cached ``docker exec`` shells to the nodes.
+
+    A container that was stopped, killed or restarted takes its ``docker exec``
+    sessions with it. The next ``node.query`` then dies with ``OSError: [Errno 5]
+    Input/output error`` instead of reconnecting, which failed S20's end checkpoint
+    on every run. Call this after a card stops or starts a container directly.
+    """
+    from testflows.core import current
+
+    cluster = getattr(current().context, "cluster", None)
+    if cluster is None or not hasattr(cluster, "close_bash"):
+        return
+    for name in names:
+        try:
+            cluster.close_bash(name)
+        except Exception:
+            pass
+
+
 def apply_fault(fault, mapping=None):
     cs = _containers(fault.target, mapping)
     if fault.action == FaultAction.KILL:

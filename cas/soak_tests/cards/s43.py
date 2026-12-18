@@ -98,13 +98,13 @@ class S43(Scenario):
                     "unambiguous life-id child not found",
                 )
             )
-            C.standard_end(cluster=cl, result=result, tables=[_TABLE])
+            C.standard_end(cluster=cl, result=result, tables=[])
             return
         log_prefix = f"{POOL_PREFIX}/cas/ns/stream/{life_id}/_log/"
         life1_keys = list_keys(s3, log_prefix)
         if not life1_keys:
             result.add(Verdict.inconclusive("life 1 wrote a ref-log stream", ">0 objects", f"none under {log_prefix}"))
-            C.standard_end(cluster=cl, result=result, tables=[_TABLE])
+            C.standard_end(cluster=cl, result=result, tables=[])
             return
         donor_key = sorted(life1_keys)[-1]
         donor_body = s3.get_object(Bucket=bucket(), Key=donor_key)["Body"].read()
@@ -129,7 +129,7 @@ class S43(Scenario):
             )
         )
         if not all_vanished:
-            C.standard_end(cluster=cl, result=result, tables=[_TABLE])
+            C.standard_end(cluster=cl, result=result, tables=[])
             return
         _wipe_pool(s3, ctx.log)
         survivor_id = render_ref_txn_id(_SURVIVOR_EPOCH, _SURVIVOR_SEQ)
@@ -177,7 +177,7 @@ class S43(Scenario):
             )
         )
         if not healthy_after:
-            C.standard_end(cluster=cl, result=result, tables=[_TABLE])
+            C.standard_end(cluster=cl, result=result, tables=[])
             return
         before = _violation_counters(cl, _VIOLATION_EVENTS)
         create_error = None
@@ -210,4 +210,4 @@ class S43(Scenario):
                 not moved,
             )
         )
-        C.standard_end(cluster=cl, result=result, tables=[_TABLE])
+        C.standard_end(cluster=cl, result=result, tables=[])

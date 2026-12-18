@@ -7,7 +7,7 @@ from cas.soak_tests.oracle.chaos import Fault, FaultAction, FaultTarget
 from cas.soak_tests.oracle.scenario import Scenario, register
 from cas.soak_tests.oracle.verdict import Verdict
 from cas.soak_tests.steps import card as C
-from cas.soak_tests.steps.chaos import apply_fault
+from cas.soak_tests.steps.chaos import apply_fault, refresh_node_shells
 from cas.soak_tests.steps.observe import ca_event_counts, wait_cluster_healthy
 from cas.tests.steps import compat
 
@@ -243,6 +243,16 @@ class S13(Scenario):
                 "pass",
             )
         )
+        # The kill rounds leave one replica behind: a part fetch from a just-restarted peer fails with
+        # NO_SUCH_INTERSERVER_IO_ENDPOINT until that peer's table is attached, then retries with
+        # backoff. Drain replication first; comparing replicas during that lag is not a divergence.
+        # A failure here is reported by the end checkpoint below.
+        refresh_node_shells()
+        for t in tables:
+            try:
+                C.quiesce(table=t, materialize_ttl=False)
+            except Exception as e:
+                C.note(f"S13: drain before replica agreement {t} raised: {e}")
         for t in tables:
             try:
                 C.assert_replicas_agree(result, cl, C.table_checksum_query(t), name=f"replica agreement {t}")

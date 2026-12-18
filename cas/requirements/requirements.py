@@ -3724,16 +3724,15 @@ RQ_SRS_048_CAS_Restrictions_Backup_NativeSnapshot = Requirement(
 
 RQ_SRS_048_CAS_Restrictions_Encryption = Requirement(
     name='RQ.SRS-048.CAS.Restrictions.Encryption',
-    version='1.0',
+    version='1.1',
     priority=None,
     group=None,
     type=None,
     uid=None,
     description=(
         'An `encrypted` disk wrapping a [CAS] disk is not supported. `CREATE TABLE` on\n'
-        'such a disk MAY succeed; the first `INSERT` SHALL fail (documented as\n'
-        '`Autocommit writes are not supported for content part files on a\n'
-        'content-addressed disk`). Cache-over-[CAS] is the supported wrapper; encryption\n'
+        'such a disk SHALL fail with `NOT_IMPLEMENTED` at creation, so that no unusable\n'
+        'table is left behind. Cache-over-[CAS] is the supported wrapper; encryption\n'
         'at rest currently has to come from the object store.\n'
         '\n'
     ),
@@ -6475,12 +6474,11 @@ approved but not implemented and SHALL NOT be treated as wired into the
 [RQ.SRS-048.CAS.Restore](#rqsrs-048casrestore).
 
 #### RQ.SRS-048.CAS.Restrictions.Encryption
-version: 1.0
+version: 1.1
 
 An `encrypted` disk wrapping a [CAS] disk is not supported. `CREATE TABLE` on
-such a disk MAY succeed; the first `INSERT` SHALL fail (documented as
-`Autocommit writes are not supported for content part files on a
-content-addressed disk`). Cache-over-[CAS] is the supported wrapper; encryption
+such a disk SHALL fail with `NOT_IMPLEMENTED` at creation, so that no unusable
+table is left behind. Cache-over-[CAS] is the supported wrapper; encryption
 at rest currently has to come from the object store.
 
 #### RQ.SRS-048.CAS.Restrictions.Azure
