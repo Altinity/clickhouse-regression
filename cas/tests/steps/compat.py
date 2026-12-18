@@ -617,6 +617,47 @@ MOUNT_SLOT_QUERY = {
     "ORDER BY writer_epoch DESC LIMIT 1",
 }
 
+# The columns of the one-row report of ``SYSTEM CAS DROP POOL MEMBER``, in order. Old
+# servers say whether the member was retired in ``member_retired``; new servers say it in
+# ``status``, which is ``Ok`` for a verified retirement.
+DROP_POOL_MEMBER_COLUMNS = {
+    OLD: (
+        "server_root_id",
+        "namespaces_removed",
+        "namespaces_already_removed",
+        "committed_refs_removed",
+        "precommits_removed",
+        "manifest_debris_removed",
+        "staging_objects_removed",
+        "mountpoint_objects_removed",
+        "member_retired",
+        "warnings",
+        "namespaces_pending_gc",
+    ),
+    NEW: (
+        "disk_name",
+        "server_root_id",
+        "status",
+        "warnings",
+        "namespaces_removed",
+        "namespaces_already_removed",
+        "namespaces_pending_gc",
+        "refs_removed",
+        "precommits_removed",
+        "manifests_deleted",
+        "staging_objects_deleted",
+        "mount_objects_deleted",
+    ),
+}
+
+
+def member_retired(shape, report):
+    """Whether a ``SYSTEM CAS DROP POOL MEMBER`` report, as a dict, says the member is retired."""
+    if shape == OLD:
+        return report["member_retired"] in ("1", "true")
+    return report["status"] == "Ok"
+
+
 # The lease of this server's own mount of a disk, ``state, lifecycle, renewal sequence,
 # seconds until expiry``. New servers give the lease in ``system.cas_pool_members`` (the row
 # with ``is_local``) and the lifecycle in ``system.cas_disks``.

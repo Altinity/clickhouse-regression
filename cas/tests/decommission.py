@@ -33,22 +33,6 @@ from cas.tests.steps import (
 ROWS = 20
 BAD_ARGUMENTS = 36
 
-# Columns of the report that `SYSTEM CAS DROP POOL MEMBER` returns, in order.
-REPORT_COLUMNS = (
-    "server_root_id",
-    "namespaces_removed",
-    "namespaces_already_removed",
-    "committed_refs_removed",
-    "precommits_removed",
-    "manifest_debris_removed",
-    "staging_objects_removed",
-    "mountpoint_objects_removed",
-    "member_retired",
-    "warnings",
-    "namespaces_pending_gc",
-)
-
-
 def mount_slot(node, disk, server_root_id):
     """Return `(state, writer_epoch, retirement_verified)` of a member's mount slot."""
     query = compat.MOUNT_SLOT_QUERY[compat.server_shape(node)]
@@ -169,14 +153,18 @@ def retire_and_rejoin(self):
             result = survivor.query(
                 f"SYSTEM CAS DROP POOL MEMBER '{victim_root}' FROM DISK '{disk}'"
             )
+            shape = compat.server_shape(survivor)
             report = dict(
-                zip(REPORT_COLUMNS, result.output.strip().splitlines()[-1].split("\t"))
+                zip(
+                    compat.DROP_POOL_MEMBER_COLUMNS[shape],
+                    result.output.strip().splitlines()[-1].split("\t"),
+                )
             )
             note(f"drop pool member: {report}")
 
         with Then("the report names the member and marks it retired"):
             assert report["server_root_id"] == victim_root, error(report)
-            assert report["member_retired"] in ("1", "true"), error(report)
+            assert compat.member_retired(shape, report), error(report)
             assert report["warnings"] in ("", "[]"), error(report)
 
         with Then("the slot reads retired and verified"):
