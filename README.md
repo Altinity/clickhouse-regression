@@ -75,6 +75,7 @@ All times UTC.
     * 6.5.4 [Running on GCS Storage](#running-on-gcs-storage)
     * 6.5.5 [Pausing In Tests](#pausing-in-tests)
 * 7 [Running GitHub Actions](#running-github-actions)
+* 8 [Release Branch](#release-branch)
 
 ## [Supported Environment](#table-of-contents)
 
@@ -668,6 +669,27 @@ Version: Version of clickhouse to use for tests. The test verifies that the node
 Suite: Which suite to run. Default runs all suites.
  
 Artifacts: Specify whether to upload to internal or public s3 bucket. 'altinity-internal-test-reports' for internal upload, 'altinity-test-reports' for public.
+
+## [Release Branch](#table-of-contents)
+
+The `release` branch is the copy of `main` that runs on pull requests. Development happens on `main`. `release` does not receive its own commits: it is moved to `main` by hand, only when the maintainers decide that `main` has reached a stable state.
+
+### Updating `release`
+
+Before updating, check that the latest scheduled and manual runs on `main` are in the state you want PRs to run against, and that everything you want in `release` is already pushed to `origin/main`.
+
+```bash
+git checkout main
+git pull
+git checkout release
+git reset --hard origin/main
+git push --force origin release
+git checkout main
+```
+
+This makes `release` identical to `origin/main`. **The push is a force-push**: any commit that is on `release` but not on `main` is discarded, and `release` is never merged or rebased. Do not commit to `release` directly. Anything that has to be in `release` goes into `main` first.
+
+Commit or stash local changes before running the commands, because the checkouts fail when local changes conflict with the target branch.
 
 [Python 3]: https://www.python.org/
 [Ubuntu]: https://ubuntu.com/ 
