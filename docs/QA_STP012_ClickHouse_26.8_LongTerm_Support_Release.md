@@ -209,7 +209,7 @@ Build report: https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.8.65.10
 | Production Cluster Operation | [Pass](#production-cluster-operation) | |
 | Upgrade And Downgrade | [Pass](#upgrade-and-downgrade) | |
 | Grafana | [Pass](#grafana) | |
-| Tableau | [*Pass](#tableau) | 849 passed, 24 failed (97%). Expected fails. |
+| Tableau | [Skipped](#tableau) | |
 | Superset | [Pass](#superset) | |
 | Grype | [Pass](#grype) | |
 
