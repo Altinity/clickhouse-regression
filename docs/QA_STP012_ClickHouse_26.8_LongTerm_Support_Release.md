@@ -17,8 +17,8 @@
 
 **Build Report:**
 
-* [TODO] https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/4a452fa66dbb7e8062cc6a8b7018073ec1c87197/47588139805/ci_run_report.html
-* https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/49430074765/ci_run_report.html
+* https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/50383573972/ci_run_report.html (release run)
+* https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/4a452fa66dbb7e8062cc6a8b7018073ec1c87197/47588139805/ci_run_report.html - Some tests were executed with this build
 
 **Summary:**
 
@@ -40,43 +40,44 @@
         * 6.1.3 [Integration](#integration)
         * 6.1.4 [SQL Compatibility](#sql-compatibility)
         * 6.1.5 [Unit](#unit)
-        * 6.1.6 [Altinity TestFlows Integration](#altinity-testflows-integration)
-            * 6.1.6.1 [AES Encryption](#aes-encryption)
-            * 6.1.6.2 [Aggregate Functions](#aggregate-functions)
-            * 6.1.6.3 [Alter](#alter)
-            * 6.1.6.4 [Atomic Insert](#atomic-insert)
-            * 6.1.6.5 [Attach](#attach)
-            * 6.1.6.6 [Base58](#base58)
-            * 6.1.6.7 [Ontime Benchmark](#ontime-benchmark)
-            * 6.1.6.8 [ClickHouse Keeper](#clickhouse-keeper)
-            * 6.1.6.9 [ClickHouse Keeper Failover](#clickhouse-keeper-failover)
-            * 6.1.6.10 [Data Types](#data-types)
-            * 6.1.6.11 [DateTime64 Extended Range](#datetime64-extended-range)
-            * 6.1.6.12 [Disk Level Encryption](#disk-level-encryption)
-            * 6.1.6.13 [DNS](#dns)
-            * 6.1.6.14 [Engines](#engines)
-            * 6.1.6.15 [Example](#example)
-            * 6.1.6.16 [Extended Precision Data Types](#extended-precision-data-types)
-            * 6.1.6.17 [Functions](#functions)
-            * 6.1.6.18 [Iceberg](#iceberg)
-            * 6.1.6.19 [JWT Authentication](#jwt-authentication)
-            * 6.1.6.20 [Kafka](#kafka)
-            * 6.1.6.21 [Kerberos](#kerberos)
-            * 6.1.6.22 [Key Value](#key-value)
-            * 6.1.6.23 [LDAP](#ldap)
-            * 6.1.6.24 [Lightweight Delete](#lightweight-delete)
-            * 6.1.6.25 [Memory](#memory)
-            * 6.1.6.26 [Parquet](#parquet)
-            * 6.1.6.27 [Part Moves Between Shards](#part-moves-between-shards)
-            * 6.1.6.28 [RBAC](#rbac)
-            * 6.1.6.29 [S3](#s3)
-            * 6.1.6.30 [Selects](#selects)
-            * 6.1.6.31 [Session Timezone](#session-timezone)
-            * 6.1.6.32 [Settings](#settings)
-            * 6.1.6.33 [SSL Server](#ssl-server)
-            * 6.1.6.34 [Tiered Storage](#tiered-storage)
-            * 6.1.6.35 [Version](#version)
-            * 6.1.6.36 [Window Functions](#window-functions)
+        * 6.1.6 [Packaging](#packaging)
+        * 6.1.7 [Altinity TestFlows Integration](#altinity-testflows-integration)
+            * 6.1.7.1 [AES Encryption](#aes-encryption)
+            * 6.1.7.2 [Aggregate Functions](#aggregate-functions)
+            * 6.1.7.3 [Alter](#alter)
+            * 6.1.7.4 [Atomic Insert](#atomic-insert)
+            * 6.1.7.5 [Attach](#attach)
+            * 6.1.7.6 [Base58](#base58)
+            * 6.1.7.7 [Ontime Benchmark](#ontime-benchmark)
+            * 6.1.7.8 [ClickHouse Keeper](#clickhouse-keeper)
+            * 6.1.7.9 [ClickHouse Keeper Failover](#clickhouse-keeper-failover)
+            * 6.1.7.10 [Data Types](#data-types)
+            * 6.1.7.11 [DateTime64 Extended Range](#datetime64-extended-range)
+            * 6.1.7.12 [Disk Level Encryption](#disk-level-encryption)
+            * 6.1.7.13 [DNS](#dns)
+            * 6.1.7.14 [Engines](#engines)
+            * 6.1.7.15 [Example](#example)
+            * 6.1.7.16 [Extended Precision Data Types](#extended-precision-data-types)
+            * 6.1.7.17 [Functions](#functions)
+            * 6.1.7.18 [Iceberg](#iceberg)
+            * 6.1.7.19 [JWT Authentication](#jwt-authentication)
+            * 6.1.7.20 [Kafka](#kafka)
+            * 6.1.7.21 [Kerberos](#kerberos)
+            * 6.1.7.22 [Key Value](#key-value)
+            * 6.1.7.23 [LDAP](#ldap)
+            * 6.1.7.24 [Lightweight Delete](#lightweight-delete)
+            * 6.1.7.25 [Memory](#memory)
+            * 6.1.7.26 [Parquet](#parquet)
+            * 6.1.7.27 [Part Moves Between Shards](#part-moves-between-shards)
+            * 6.1.7.28 [RBAC](#rbac)
+            * 6.1.7.29 [S3](#s3)
+            * 6.1.7.30 [Selects](#selects)
+            * 6.1.7.31 [Session Timezone](#session-timezone)
+            * 6.1.7.32 [Settings](#settings)
+            * 6.1.7.33 [SSL Server](#ssl-server)
+            * 6.1.7.34 [Tiered Storage](#tiered-storage)
+            * 6.1.7.35 [Version](#version)
+            * 6.1.7.36 [Window Functions](#window-functions)
     * 6.2 [Regression Tests with Sanitizers](#regression-tests-with-sanitizers)
         * 6.2.1 [ASAN + UBSAN](#asan--ubsan)
         * 6.2.2 [MSAN](#msan)
@@ -147,7 +148,7 @@ The following team members SHALL be dedicated to the release:
 * [sanitizers] [LeakSanitizer: 137 bytes leaked in the LDAP client at shutdown](https://github.com/Altinity/ClickHouse/issues/2993) — ASAN (`ldap_role_mapping`; the test passes); minor; also found in Antalya 26.8
 
 ### Summary
-Build report: https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/49430074765/ci_run_report.html
+Build report: https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/50383573972/ci_run_report.html
 
 > [!NOTE]
 > **\*Pass** - tests passed with known fails
@@ -159,6 +160,7 @@ Build report: https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8
 | Integration | [Pass](#integration) | |
 | SQL Compatibility | [Pass](#sql-compatibility) | |
 | Unit | [Pass](#unit) | |
+| Packaging | [Pass](#packaging) | |
 | AES Encryption | [Pass](#aes-encryption) | |
 | Aggregate Functions | [Pass](#aggregate-functions) | |
 | Alter | [Pass](#alter) | |
@@ -225,72 +227,58 @@ The following automated regression test suites SHALL be executed.
 Results:
 
 * ARM Binary
- * [Stateless tests (arm_binary, parallel)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_binary%2C%20parallel%29)
- * [Stateless tests (arm_binary, sequential)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_binary%2C%20sequential%29)
+ * [Stateless tests (arm_binary, parallel)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_binary%2C%20parallel%29)
+ * [Stateless tests (arm_binary, sequential)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_binary%2C%20sequential%29)
 
 * ARM ASan + UBSan (Azure)
- * [Stateless tests (arm_asan_ubsan, azure, parallel, 1/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%201%2F8%29)
- * [Stateless tests (arm_asan_ubsan, azure, parallel, 2/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%202%2F8%29)
- * [Stateless tests (arm_asan_ubsan, azure, parallel, 3/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%203%2F8%29)
- * [Stateless tests (arm_asan_ubsan, azure, parallel, 4/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%204%2F8%29)
- * [Stateless tests (arm_asan_ubsan, azure, parallel, 5/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%205%2F8%29)
- * [Stateless tests (arm_asan_ubsan, azure, parallel, 6/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%206%2F8%29)
- * [Stateless tests (arm_asan_ubsan, azure, parallel, 7/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%207%2F8%29)
- * [Stateless tests (arm_asan_ubsan, azure, parallel, 8/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%208%2F8%29)
- * [Stateless tests (arm_asan_ubsan, azure, sequential, 1/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20sequential%2C%201%2F2%29)
- * [Stateless tests (arm_asan_ubsan, azure, sequential, 2/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20sequential%2C%202%2F2%29)
+ * [Stateless tests (arm_asan_ubsan, azure, parallel, 1/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%201%2F8%29)
+ * [Stateless tests (arm_asan_ubsan, azure, parallel, 2/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%202%2F8%29)
+ * [Stateless tests (arm_asan_ubsan, azure, parallel, 3/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%203%2F8%29)
+ * [Stateless tests (arm_asan_ubsan, azure, parallel, 4/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%204%2F8%29)
+ * [Stateless tests (arm_asan_ubsan, azure, parallel, 5/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%205%2F8%29)
+ * [Stateless tests (arm_asan_ubsan, azure, parallel, 6/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%206%2F8%29)
+ * [Stateless tests (arm_asan_ubsan, azure, parallel, 7/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%207%2F8%29)
+ * [Stateless tests (arm_asan_ubsan, azure, parallel, 8/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20parallel%2C%208%2F8%29)
+ * [Stateless tests (arm_asan_ubsan, azure, sequential, 1/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20sequential%2C%201%2F2%29)
+ * [Stateless tests (arm_asan_ubsan, azure, sequential, 2/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28arm_asan_ubsan%2C%20azure%2C%20sequential%2C%202%2F2%29)
 
 * AMD Debug
- * [Stateless tests (amd_debug, parallel)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_debug%2C%20parallel%29)
- * [Stateless tests (amd_debug, sequential)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_debug%2C%20sequential%29)
- * [Stateless tests (amd_debug, distributed plan, s3 storage, parallel)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_debug%2C%20distributed%20plan%2C%20s3%20storage%2C%20parallel%29)
- * [Stateless tests (amd_debug, distributed plan, s3 storage, sequential)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_debug%2C%20distributed%20plan%2C%20s3%20storage%2C%20sequential%29)
-
-* AMD LLVM Coverage (per test)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 1/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%201%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 2/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%202%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 3/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%203%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 4/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%204%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 5/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%205%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 6/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%206%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 7/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%207%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 8/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%208%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 9/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%209%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 10/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%2010%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 11/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%2011%2F12%29)
- * [Stateless tests (amd_llvm_coverage_per_test, per_test_coverage, 12/12)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_llvm_coverage_per_test%2C%20per_test_coverage%2C%2012%2F12%29)
+ * [Stateless tests (amd_debug, parallel)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_debug%2C%20parallel%29)
+ * [Stateless tests (amd_debug, sequential)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_debug%2C%20sequential%29)
+ * [Stateless tests (amd_debug, distributed plan, s3 storage, parallel)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_debug%2C%20distributed%20plan%2C%20s3%20storage%2C%20parallel%29)
+ * [Stateless tests (amd_debug, distributed plan, s3 storage, sequential)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_debug%2C%20distributed%20plan%2C%20s3%20storage%2C%20sequential%29)
 
 * AMD ASan + UBSan
- * [Stateless tests (amd_asan_ubsan, distributed plan, parallel, 1/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_asan_ubsan%2C%20distributed%20plan%2C%20parallel%2C%201%2F2%29)
- * [Stateless tests (amd_asan_ubsan, distributed plan, parallel, 2/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_asan_ubsan%2C%20distributed%20plan%2C%20parallel%2C%202%2F2%29)
- * [Stateless tests (amd_asan_ubsan, db disk, distributed plan, sequential, 1/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20distributed%20plan%2C%20sequential%2C%201%2F3%29)
- * [Stateless tests (amd_asan_ubsan, db disk, distributed plan, sequential, 2/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20distributed%20plan%2C%20sequential%2C%202%2F3%29)
- * [Stateless tests (amd_asan_ubsan, db disk, distributed plan, sequential, 3/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20distributed%20plan%2C%20sequential%2C%203%2F3%29)
+ * [Stateless tests (amd_asan_ubsan, distributed plan, parallel, 1/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_asan_ubsan%2C%20distributed%20plan%2C%20parallel%2C%201%2F2%29)
+ * [Stateless tests (amd_asan_ubsan, distributed plan, parallel, 2/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_asan_ubsan%2C%20distributed%20plan%2C%20parallel%2C%202%2F2%29)
+ * [Stateless tests (amd_asan_ubsan, db disk, distributed plan, sequential, 1/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20distributed%20plan%2C%20sequential%2C%201%2F3%29)
+ * [Stateless tests (amd_asan_ubsan, db disk, distributed plan, sequential, 2/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20distributed%20plan%2C%20sequential%2C%202%2F3%29)
+ * [Stateless tests (amd_asan_ubsan, db disk, distributed plan, sequential, 3/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20distributed%20plan%2C%20sequential%2C%203%2F3%29)
 
 * AMD MSan
- * [Stateless tests (amd_msan, WasmEdge, parallel, 1/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%201%2F6%29)
- * [Stateless tests (amd_msan, WasmEdge, parallel, 2/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%202%2F6%29)
- * [Stateless tests (amd_msan, WasmEdge, parallel, 3/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%203%2F6%29)
- * [Stateless tests (amd_msan, WasmEdge, parallel, 4/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%204%2F6%29)
- * [Stateless tests (amd_msan, WasmEdge, parallel, 5/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%205%2F6%29)
- * [Stateless tests (amd_msan, WasmEdge, parallel, 6/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%206%2F6%29)
- * [Stateless tests (amd_msan, WasmEdge, sequential, 1/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20sequential%2C%201%2F4%29)
- * [Stateless tests (amd_msan, WasmEdge, sequential, 2/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20sequential%2C%202%2F4%29)
- * [Stateless tests (amd_msan, WasmEdge, sequential, 3/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20sequential%2C%203%2F4%29)
- * [Stateless tests (amd_msan, WasmEdge, sequential, 4/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20sequential%2C%204%2F4%29)
+ * [Stateless tests (amd_msan, WasmEdge, parallel, 1/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%201%2F6%29)
+ * [Stateless tests (amd_msan, WasmEdge, parallel, 2/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%202%2F6%29)
+ * [Stateless tests (amd_msan, WasmEdge, parallel, 3/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%203%2F6%29)
+ * [Stateless tests (amd_msan, WasmEdge, parallel, 4/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%204%2F6%29)
+ * [Stateless tests (amd_msan, WasmEdge, parallel, 5/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%205%2F6%29)
+ * [Stateless tests (amd_msan, WasmEdge, parallel, 6/6)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20parallel%2C%206%2F6%29)
+ * [Stateless tests (amd_msan, WasmEdge, sequential, 1/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20sequential%2C%201%2F4%29)
+ * [Stateless tests (amd_msan, WasmEdge, sequential, 2/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20sequential%2C%202%2F4%29)
+ * [Stateless tests (amd_msan, WasmEdge, sequential, 3/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20sequential%2C%203%2F4%29)
+ * [Stateless tests (amd_msan, WasmEdge, sequential, 4/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_msan%2C%20WasmEdge%2C%20sequential%2C%204%2F4%29)
 
 * AMD TSan
- * [Stateless tests (amd_tsan, parallel, 1/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20parallel%2C%201%2F4%29)
- * [Stateless tests (amd_tsan, parallel, 2/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20parallel%2C%202%2F4%29)
- * [Stateless tests (amd_tsan, parallel, 3/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20parallel%2C%203%2F4%29)
- * [Stateless tests (amd_tsan, parallel, 4/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20parallel%2C%204%2F4%29)
- * [Stateless tests (amd_tsan, sequential, 1/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20sequential%2C%201%2F2%29)
- * [Stateless tests (amd_tsan, sequential, 2/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20sequential%2C%202%2F2%29)
- * [Stateless tests (amd_tsan, s3 storage, parallel, 1/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20s3%20storage%2C%20parallel%2C%201%2F3%29)
- * [Stateless tests (amd_tsan, s3 storage, parallel, 2/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20s3%20storage%2C%20parallel%2C%202%2F3%29)
- * [Stateless tests (amd_tsan, s3 storage, parallel, 3/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20s3%20storage%2C%20parallel%2C%203%2F3%29)
- * [Stateless tests (amd_tsan, s3 storage, sequential, 1/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20s3%20storage%2C%20sequential%2C%201%2F2%29)
- * [Stateless tests (amd_tsan, s3 storage, sequential, 2/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20s3%20storage%2C%20sequential%2C%202%2F2%29)
+ * [Stateless tests (amd_tsan, parallel, 1/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20parallel%2C%201%2F4%29)
+ * [Stateless tests (amd_tsan, parallel, 2/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20parallel%2C%202%2F4%29)
+ * [Stateless tests (amd_tsan, parallel, 3/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20parallel%2C%203%2F4%29)
+ * [Stateless tests (amd_tsan, parallel, 4/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20parallel%2C%204%2F4%29)
+ * [Stateless tests (amd_tsan, sequential, 1/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20sequential%2C%201%2F2%29)
+ * [Stateless tests (amd_tsan, sequential, 2/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20sequential%2C%202%2F2%29)
+ * [Stateless tests (amd_tsan, s3 storage, parallel, 1/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20s3%20storage%2C%20parallel%2C%201%2F3%29)
+ * [Stateless tests (amd_tsan, s3 storage, parallel, 2/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20s3%20storage%2C%20parallel%2C%202%2F3%29)
+ * [Stateless tests (amd_tsan, s3 storage, parallel, 3/3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20s3%20storage%2C%20parallel%2C%203%2F3%29)
+ * [Stateless tests (amd_tsan, s3 storage, sequential, 1/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20s3%20storage%2C%20sequential%2C%201%2F2%29)
+ * [Stateless tests (amd_tsan, s3 storage, sequential, 2/2)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stateless%20tests%20%28amd_tsan%2C%20s3%20storage%2C%20sequential%2C%202%2F2%29)
 
 
 The standard `stateless` suite that consists of running SQL, python and bash scripts that check various features of the server.
@@ -300,30 +288,30 @@ The standard `stateless` suite that consists of running SQL, python and bash scr
 Results:
 
 * Stress
- * [Stress test (amd_asan_ubsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28amd_asan_ubsan%29)
- * [Stress test (amd_debug)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28amd_debug%29)
- * [Stress test (amd_msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28amd_msan%29)
- * [Stress test (amd_tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28amd_tsan%29)
- * [Stress test (arm_asan_ubsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28arm_asan_ubsan%29)
- * [Stress test (arm_asan_ubsan, s3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28arm_asan_ubsan%2C%20s3%29)
- * [Stress test (arm_debug)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28arm_debug%29)
- * [Stress test (arm_msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28arm_msan%29)
- * [Stress test (arm_release)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28arm_release%29)
- * [Stress test (arm_tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28arm_tsan%29)
- * [Stress test (azure, amd_msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28azure%2C%20amd_msan%29)
- * [Stress test (azure, amd_tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Stress%20test%20%28azure%2C%20amd_tsan%29)
+ * [Stress test (amd_asan_ubsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28amd_asan_ubsan%29)
+ * [Stress test (amd_debug)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28amd_debug%29)
+ * [Stress test (amd_msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28amd_msan%29)
+ * [Stress test (amd_tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28amd_tsan%29)
+ * [Stress test (arm_asan_ubsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28arm_asan_ubsan%29)
+ * [Stress test (arm_asan_ubsan, s3)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28arm_asan_ubsan%2C%20s3%29)
+ * [Stress test (arm_debug)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28arm_debug%29)
+ * [Stress test (arm_msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28arm_msan%29)
+ * [Stress test (arm_release)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28arm_release%29)
+ * [Stress test (arm_tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28arm_tsan%29)
+ * [Stress test (azure, amd_msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28azure%2C%20amd_msan%29)
+ * [Stress test (azure, amd_tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Stress%20test%20%28azure%2C%20amd_tsan%29)
 
 * AST Fuzzer
- * [AST fuzzer (amd_debug)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=AST%20fuzzer%20%28amd_debug%29)
- * [AST fuzzer (amd_msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=AST%20fuzzer%20%28amd_msan%29)
- * [AST fuzzer (amd_tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=AST%20fuzzer%20%28amd_tsan%29)
- * [AST fuzzer (arm_asan_ubsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=AST%20fuzzer%20%28arm_asan_ubsan%29)
+ * [AST fuzzer (amd_debug)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=AST%20fuzzer%20%28amd_debug%29)
+ * [AST fuzzer (amd_msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=AST%20fuzzer%20%28amd_msan%29)
+ * [AST fuzzer (amd_tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=AST%20fuzzer%20%28amd_tsan%29)
+ * [AST fuzzer (arm_asan_ubsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=AST%20fuzzer%20%28arm_asan_ubsan%29)
 
 * BuzzHouse
- * [BuzzHouse (amd_debug)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=BuzzHouse%20%28amd_debug%29)
- * [BuzzHouse (amd_msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=BuzzHouse%20%28amd_msan%29)
- * [BuzzHouse (amd_tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=BuzzHouse%20%28amd_tsan%29)
- * [BuzzHouse (arm_asan_ubsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=BuzzHouse%20%28arm_asan_ubsan%29)
+ * [BuzzHouse (amd_debug)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=BuzzHouse%20%28amd_debug%29)
+ * [BuzzHouse (amd_msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=BuzzHouse%20%28amd_msan%29)
+ * [BuzzHouse (amd_tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=BuzzHouse%20%28amd_tsan%29)
+ * [BuzzHouse (arm_asan_ubsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=BuzzHouse%20%28arm_asan_ubsan%29)
 
 Tests that look for server crashes, hang-ups, sanitizer errors and logical errors; they do not check query results.
 
@@ -336,42 +324,42 @@ Tests that look for server crashes, hang-ups, sanitizer errors and logical error
 Results:
 
 * ARM Binary
- * [Integration tests (arm_binary, distributed plan, 1/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28arm_binary%2C%20distributed%20plan%2C%201%2F4%29)
- * [Integration tests (arm_binary, distributed plan, 2/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28arm_binary%2C%20distributed%20plan%2C%202%2F4%29)
- * [Integration tests (arm_binary, distributed plan, 3/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28arm_binary%2C%20distributed%20plan%2C%203%2F4%29)
- * [Integration tests (arm_binary, distributed plan, 4/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28arm_binary%2C%20distributed%20plan%2C%204%2F4%29)
+ * [Integration tests (arm_binary, distributed plan, 1/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28arm_binary%2C%20distributed%20plan%2C%201%2F4%29)
+ * [Integration tests (arm_binary, distributed plan, 2/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28arm_binary%2C%20distributed%20plan%2C%202%2F4%29)
+ * [Integration tests (arm_binary, distributed plan, 3/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28arm_binary%2C%20distributed%20plan%2C%203%2F4%29)
+ * [Integration tests (arm_binary, distributed plan, 4/4)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28arm_binary%2C%20distributed%20plan%2C%204%2F4%29)
 
 * AMD ASan + UBSan
- * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 1/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%201%2F8%29)
- * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 2/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%202%2F8%29)
- * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 3/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%203%2F8%29)
- * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 4/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%204%2F8%29)
- * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 5/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%205%2F8%29)
- * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 6/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%206%2F8%29)
- * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 7/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%207%2F8%29)
- * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 8/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%208%2F8%29)
+ * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 1/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%201%2F8%29)
+ * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 2/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%202%2F8%29)
+ * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 3/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%203%2F8%29)
+ * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 4/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%204%2F8%29)
+ * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 5/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%205%2F8%29)
+ * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 6/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%206%2F8%29)
+ * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 7/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%207%2F8%29)
+ * [Integration tests (amd_asan_ubsan, db disk, old analyzer, 8/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_asan_ubsan%2C%20db%20disk%2C%20old%20analyzer%2C%208%2F8%29)
 
 * AMD MSan
- * [Integration tests (amd_msan, 1/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%201%2F10%29)
- * [Integration tests (amd_msan, 2/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%202%2F10%29)
- * [Integration tests (amd_msan, 3/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%203%2F10%29)
- * [Integration tests (amd_msan, 4/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%204%2F10%29)
- * [Integration tests (amd_msan, 5/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%205%2F10%29)
- * [Integration tests (amd_msan, 6/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%206%2F10%29)
- * [Integration tests (amd_msan, 7/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%207%2F10%29)
- * [Integration tests (amd_msan, 8/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%208%2F10%29)
- * [Integration tests (amd_msan, 9/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%209%2F10%29)
- * [Integration tests (amd_msan, 10/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%2010%2F10%29)
+ * [Integration tests (amd_msan, 1/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%201%2F10%29)
+ * [Integration tests (amd_msan, 2/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%202%2F10%29)
+ * [Integration tests (amd_msan, 3/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%203%2F10%29)
+ * [Integration tests (amd_msan, 4/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%204%2F10%29)
+ * [Integration tests (amd_msan, 5/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%205%2F10%29)
+ * [Integration tests (amd_msan, 6/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%206%2F10%29)
+ * [Integration tests (amd_msan, 7/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%207%2F10%29)
+ * [Integration tests (amd_msan, 8/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%208%2F10%29)
+ * [Integration tests (amd_msan, 9/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%209%2F10%29)
+ * [Integration tests (amd_msan, 10/10)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_msan%2C%2010%2F10%29)
 
 * AMD TSan
- * [Integration tests (amd_tsan, 1/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%201%2F8%29)
- * [Integration tests (amd_tsan, 2/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%202%2F8%29)
- * [Integration tests (amd_tsan, 3/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%203%2F8%29)
- * [Integration tests (amd_tsan, 4/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%204%2F8%29)
- * [Integration tests (amd_tsan, 5/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%205%2F8%29)
- * [Integration tests (amd_tsan, 6/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%206%2F8%29)
- * [Integration tests (amd_tsan, 7/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%207%2F8%29)
- * [Integration tests (amd_tsan, 8/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%208%2F8%29)
+ * [Integration tests (amd_tsan, 1/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%201%2F8%29)
+ * [Integration tests (amd_tsan, 2/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%202%2F8%29)
+ * [Integration tests (amd_tsan, 3/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%203%2F8%29)
+ * [Integration tests (amd_tsan, 4/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%204%2F8%29)
+ * [Integration tests (amd_tsan, 5/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%205%2F8%29)
+ * [Integration tests (amd_tsan, 6/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%206%2F8%29)
+ * [Integration tests (amd_tsan, 7/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%207%2F8%29)
+ * [Integration tests (amd_tsan, 8/8)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Integration%20tests%20%28amd_tsan%2C%208%2F8%29)
 
 
 The standard `integration` suite of tests consists of various suites of automated tests that use [PyTest Framework](https://pytest.org) .
@@ -381,13 +369,13 @@ The standard `integration` suite of tests consists of various suites of automate
 Results:
 
 * SQLLogic
- * [SQLLogic test](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=SQLLogic%20test)
+ * [SQLLogic test](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=SQLLogic%20test)
 
 * SQLTest
- * [SQLTest](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=SQLTest)
+ * [SQLTest](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=SQLTest)
 
 * SQLStorm
- * [SQLStorm test](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=SQLStorm%20test)
+ * [SQLStorm test](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=SQLStorm%20test)
 
 External SQL test suites that check that ClickHouse answers standard SQL and SQL written for other databases correctly.
 
@@ -399,14 +387,31 @@ External SQL test suites that check that ClickHouse answers standard SQL and SQL
 
 Results:
 
-* [Unit tests (asan_ubsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Unit%20tests%20%28asan_ubsan%29)
-* [Unit tests (msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Unit%20tests%20%28msan%29)
-* [Unit tests (tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Unit%20tests%20%28tsan%29)
-* [Unit tests (asan_ubsan, function_prop_fuzzer)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Unit%20tests%20%28asan_ubsan%2C%20function_prop_fuzzer%29)
-* [Unit tests (msan, function_prop_fuzzer)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Unit%20tests%20%28msan%2C%20function_prop_fuzzer%29)
-* [Unit tests (tsan, function_prop_fuzzer)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=stable-26.8&sha=7505e39226fd88e751ddf163680b3dcc8c1a02be&name_0=MasterCI&name_1=Unit%20tests%20%28tsan%2C%20function_prop_fuzzer%29)
+* [Unit tests (asan_ubsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Unit%20tests%20%28asan_ubsan%29)
+* [Unit tests (msan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Unit%20tests%20%28msan%29)
+* [Unit tests (tsan)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Unit%20tests%20%28tsan%29)
+* [Unit tests (asan_ubsan, function_prop_fuzzer)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Unit%20tests%20%28asan_ubsan%2C%20function_prop_fuzzer%29)
+* [Unit tests (msan, function_prop_fuzzer)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Unit%20tests%20%28msan%2C%20function_prop_fuzzer%29)
+* [Unit tests (tsan, function_prop_fuzzer)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Unit%20tests%20%28tsan%2C%20function_prop_fuzzer%29)
 
 The standard `unit` suite of C++ tests built with sanitizers. The `function_prop_fuzzer` jobs run only the `FunctionsStress.*` tests, which call SQL functions with random arguments.
+
+#### Packaging
+
+Results:
+
+* Install Packages
+ * [Install packages (amd_release)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Install%20packages%20%28amd_release%29)
+ * [Install packages (arm_release)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Install%20packages%20%28arm_release%29)
+
+* Compatibility Check
+ * [Compatibility check (amd_release)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Compatibility%20check%20%28amd_release%29)
+ * [Compatibility check (arm_release)](https://altinity-build-artifacts.s3.amazonaws.com/json.html?REF=v26.8.65.10001.altinitystable&sha=6ccec3fa315a8709e9d34ba492166de91fc71ec7&name_0=MasterCI&name_1=Compatibility%20check%20%28arm_release%29)
+
+Tests of the release packages and binary as customers install them.
+
+* `Install packages` installs the server, client and keeper `deb` and `rpm` packages in clean containers and starts the server and keeper with `systemctl`, `init.d` and the binary itself.
+* `Compatibility check` fails if the binary needs a newer glibc than the supported maximum (2.4 on amd64, 2.18 on arm64), so that it runs on old Linux distributions.
 
 #### Altinity TestFlows Integration
 
@@ -414,8 +419,8 @@ The standard `unit` suite of C++ tests built with sanitizers. The `function_prop
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/aes_encryption/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/aes_encryption/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/aes_encryption/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/aes_encryption/report.html
 
 Altinity AES Encryption tests.
 
@@ -423,12 +428,12 @@ Altinity AES Encryption tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions1/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions2/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions1/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions2/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions1/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions2/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions1/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions2/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/aggregate_functions3/report.html
  
 Altinity Aggregate Functions integration tests.
 
@@ -436,16 +441,16 @@ Altinity Aggregate Functions integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/alter1/attach_partition/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/alter2/attach_partition/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/alter3/attach_partition/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/alter/move_partition/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/alter/replace_partition/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/alter1/attach_partition/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/alter2/attach_partition/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/alter3/attach_partition/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/alter/move_partition/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/alter/replace_partition/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/alter1/attach_partition/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/alter2/attach_partition/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/alter3/attach_partition/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/alter/move_partition/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/alter/replace_partition/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/alter1/attach_partition/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/alter2/attach_partition/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/alter3/attach_partition/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/alter/move_partition/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/alter/replace_partition/report.html
 
 Altinity Alter tests.
 
@@ -453,8 +458,8 @@ Altinity Alter tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/atomic_insert/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/atomic_insert/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/atomic_insert/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/atomic_insert/report.html
 
 Altinity Atomic Insert integration tests.
 
@@ -462,8 +467,8 @@ Altinity Atomic Insert integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/attach/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/attach/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/attach/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/attach/report.html
 
 Altinity Attach tests.
 
@@ -471,8 +476,8 @@ Altinity Attach tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/base_58/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/base_58/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/base_58/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/base_58/report.html
 
 Altinity Base58 encode and decode functions integration tests.
 
@@ -480,12 +485,12 @@ Altinity Base58 encode and decode functions integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/aws_s3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/gcs/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/minio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/aws_s3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/gcs/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/aws_s3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/gcs/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/aws_s3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/gcs/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ontime_benchmark/minio/report.html
 
 Altinity OnTime Benchmark tests.
 
@@ -493,14 +498,14 @@ Altinity OnTime Benchmark tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper1/no_ssl/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper1/ssl/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper2/no_ssl/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper2/ssl/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper1/no_ssl/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper1/ssl/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper2/no_ssl/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper2/ssl/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper1/no_ssl/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper1/ssl/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper2/no_ssl/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper2/ssl/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper1/no_ssl/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper1/ssl/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper2/no_ssl/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper2/ssl/report.html
 
 Altinity ClickHouse Keeper integration tests.
 
@@ -508,8 +513,8 @@ Altinity ClickHouse Keeper integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper_failover/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper_failover/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper_failover/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/clickhouse_keeper_failover/report.html
 
 Altinity ClickHouse Keeper Failover integration tests.
 
@@ -517,8 +522,8 @@ Altinity ClickHouse Keeper Failover integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/data_types/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/data_types/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/data_types/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/data_types/report.html
 
 Altinity data types integration tests.
 
@@ -526,8 +531,8 @@ Altinity data types integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/datetime64_extended_range/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/datetime64_extended_range/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/datetime64_extended_range/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/datetime64_extended_range/report.html
 
 Altinity DateTime64 extended range integration tests.
 
@@ -535,8 +540,8 @@ Altinity DateTime64 extended range integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/disk_level_encryption/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/disk_level_encryption/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/disk_level_encryption/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/disk_level_encryption/report.html
 
 Altinity Disk Level Encryption integration tests.
 
@@ -544,8 +549,8 @@ Altinity Disk Level Encryption integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/dns/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/dns/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/dns/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/dns/report.html
 
 Altinity DNS integration tests.
 
@@ -553,8 +558,8 @@ Altinity DNS integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/engines/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/engines/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/engines/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/engines/report.html
 
 Altinity Engines tests.
 
@@ -562,8 +567,8 @@ Altinity Engines tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/example/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/example/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/example/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/example/report.html
 
 Altinity Example tests.
 
@@ -571,8 +576,8 @@ Altinity Example tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/extended_precision_data_types/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/extended_precision_data_types/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/extended_precision_data_types/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/extended_precision_data_types/report.html
 
 Altinity Extended Precision Data Types integration tests.
 
@@ -580,8 +585,8 @@ Altinity Extended Precision Data Types integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/functions/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/functions/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/functions/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/functions/report.html
 
 Altinity Functions tests.
 
@@ -589,10 +594,10 @@ Altinity Functions tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/iceberg1/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/iceberg2/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/iceberg1/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/iceberg2/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/iceberg1/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/iceberg2/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/iceberg1/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/iceberg2/report.html
 
 Altinity Iceberg tests.
 
@@ -600,8 +605,8 @@ Altinity Iceberg tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/jwt_authentication/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/jwt_authentication/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/jwt_authentication/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/jwt_authentication/report.html
 
 Altinity JWT Authentication tests.
 
@@ -609,8 +614,8 @@ Altinity JWT Authentication tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/kafka/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/kafka/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/kafka/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/kafka/report.html
 
 Altinity Kafka integration tests.
 
@@ -618,8 +623,8 @@ Altinity Kafka integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/kerberos/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/kerberos/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/kerberos/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/kerberos/report.html
 
 Altinity Kerberos integration tests.
 
@@ -627,8 +632,8 @@ Altinity Kerberos integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/key_value/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/key_value/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/key_value/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/key_value/report.html
 
 Altinity Key Value function tests.
 
@@ -636,12 +641,12 @@ Altinity Key Value function tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/authentication/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/external_user_directory/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/role_mapping/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/authentication/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/external_user_directory/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/role_mapping/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/authentication/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/external_user_directory/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/role_mapping/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/authentication/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/external_user_directory/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ldap/role_mapping/report.html
 
 Altinity LDAP integration tests.
 
@@ -649,14 +654,14 @@ Altinity LDAP integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete1/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete2/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete4/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete1/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete2/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete4/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete1/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete2/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete4/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete1/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete2/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete4/report.html
 
 Altinity Lightweight Delete integration tests.
 
@@ -664,8 +669,8 @@ Altinity Lightweight Delete integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/memory/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/memory/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/memory/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/memory/report.html
 
 Altinity Memory tests.
 
@@ -673,12 +678,12 @@ Altinity Memory tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/parquet/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/parquetaws_s3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/parquetminio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/parquet/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/parquetaws_s3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/parquetminio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/parquet/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/parquetaws_s3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/parquetminio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/parquet/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/parquetaws_s3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/parquetminio/report.html
 
 Altinity Parquet format integration tests.
 
@@ -686,8 +691,8 @@ Altinity Parquet format integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/part_moves_between_shards/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/part_moves_between_shards/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/part_moves_between_shards/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/part_moves_between_shards/report.html
 
 Altinity Part Moves Between Shards integration tests.
 
@@ -695,50 +700,50 @@ Altinity Part Moves Between Shards integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/rbac1/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/rbac2/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/rbac3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/rbac1/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/rbac2/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/rbac3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/rbac1/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/rbac2/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/rbac3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/rbac1/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/rbac2/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/rbac3/report.html
 
 Altinity RBAC integration tests.
 
 ##### S3
 
 AWS Results:
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s31/aws_s3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s32/aws_s3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s31/aws_s3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s32/aws_s3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s31/aws_s3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s32/aws_s3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s31/aws_s3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s32/aws_s3/report.html
 
 Azure Results:
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s31/azure/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s32/azure/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s31/azure/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s32/azure/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s31/azure/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s32/azure/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s31/azure/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s32/azure/report.html
 
 GCS Results:
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s31/gcs/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s32/gcs/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s31/gcs/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s32/gcs/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s31/gcs/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s32/gcs/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s31/gcs/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s32/gcs/report.html
 
 MinIO Results:
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s31/minio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s32/minio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s33/minio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s31/minio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s32/minio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s33/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s31/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s32/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s33/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s31/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s32/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s33/minio/report.html
 
 Export Parts Results:
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s3part/minio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s3part/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s3part/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s3part/minio/report.html
 
 Export Partition Results:
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s3partition/minio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s3partition/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/s3partition/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/s3partition/minio/report.html
 
 Altinity S3 integration tests.
 
@@ -746,8 +751,8 @@ Altinity S3 integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/selects/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/selects/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/selects/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/selects/report.html
 
 Altinity Selects tests.
 
@@ -755,8 +760,8 @@ Altinity Selects tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/session_timezone/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/session_timezone/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/session_timezone/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/session_timezone/report.html
 
 Altinity Session Timezone tests.
 
@@ -764,8 +769,8 @@ Altinity Session Timezone tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/settings/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/settings/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/settings/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/settings/report.html
 
 Altinity Settings tests.
 
@@ -773,12 +778,12 @@ Altinity Settings tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server1/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server2/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server3/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server1/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server2/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server1/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server2/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server3/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server1/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server2/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/ssl_server3/report.html
 
 Altinity basic SSL server integration tests.
 
@@ -786,14 +791,14 @@ Altinity basic SSL server integration tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/local/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/minio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/s3amazon/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/s3gcs/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/local/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/minio/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/s3amazon/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/s3gcs/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/local/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/s3amazon/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/s3gcs/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/local/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/minio/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/s3amazon/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/tiered_storage/s3gcs/report.html
 
 Altinity Tiered-Storage tests.
 
@@ -801,8 +806,8 @@ Altinity Tiered-Storage tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/version/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/version/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/version/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/version/report.html
 
 Altinity Version tests.
 
@@ -810,8 +815,8 @@ Altinity Version tests.
 
 Results:
 
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/window_functions/report.html
-* https://altinity-build-artifacts.s3.amazonaws.com/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/window_functions/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/aarch64/with_analyzer/zookeeper/without_thread_fuzzer/window_functions/report.html
+* https://altinity-build-artifacts.s3.amazonaws.com/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/window_functions/report.html
 
 Altinity Window Functions integration tests.
 
@@ -1071,9 +1076,9 @@ The tests were run against Superset version `4.1.1`. Currently, there is an issu
 #### Grype
 
 Results:
-* [ClickHouse-Keeper](https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/grype/altinityinfra_clickhouse-keeper_0-26.8.57.10001.altinitytest/results.html)
-* [ClickHouse-Server Alpine](https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/grype/altinityinfra_clickhouse-server_0-26.8.57.10001.altinitytest-alpine/results.html)
-* [ClickHouse-Server Ubuntu](https://s3.amazonaws.com/altinity-build-artifacts/REFs/stable-26.8/7505e39226fd88e751ddf163680b3dcc8c1a02be/grype/altinityinfra_clickhouse-server_0-26.8.57.10001.altinitytest/results.html)
+* [ClickHouse-Keeper](https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/grype/altinityinfra_clickhouse-keeper_0-26.8.65.10001.altinitystable/results.html)
+* [ClickHouse-Server Alpine](https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/grype/altinityinfra_clickhouse-server_0-26.8.65.10001.altinitystable-alpine/results.html)
+* [ClickHouse-Server Ubuntu](https://s3.amazonaws.com/altinity-build-artifacts/REFs/v26.8.65.10001.altinitystable/6ccec3fa315a8709e9d34ba492166de91fc71ec7/grype/altinityinfra_clickhouse-server_0-26.8.65.10001.altinitystable/results.html)
 
 
 
