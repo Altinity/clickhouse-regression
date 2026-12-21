@@ -124,7 +124,7 @@ The following team members SHALL be dedicated to the release:
 
 * Vitaliy Zakaznikov (manager)
 * Davit Mnatobishvili (clickhouse-odbc, grafana, superset, DBeaver)
-* Alsu Giliazova (regression, clickhouse-jdbc, sqlalchemy, clickhouse-driver)
+* Alsu Giliazova (clickhouse-jdbc, sqlalchemy, clickhouse-driver)
 * Carlos Raymundo (regression)
 * Saba Momtselidze (clickhouse-operator)
 * Vitalii Sviderskyi (clickhouse-backup, ACM, ACM backup, ACM upgrade and downgrade)
