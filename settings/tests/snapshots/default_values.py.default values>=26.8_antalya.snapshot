@@ -1776,6 +1776,8 @@ input_format_parquet_page_filter_push_down = r"""'{"default":"1"}'"""
 
 input_format_parquet_prefer_block_bytes = r"""'{"default":"16744704"}'"""
 
+input_format_parquet_prefetch_bandwidth_hide_seconds = r"""'{"default":"0"}'"""
+
 input_format_parquet_prefetch_memory_fraction = r"""'{"default":"0.6"}'"""
 
 input_format_parquet_preserve_order = r"""'{"default":"0"}'"""
@@ -1787,6 +1789,8 @@ input_format_parquet_read_alignment_min_bytes = r"""'{"default":"1048576"}'"""
 input_format_parquet_skip_columns_with_unsupported_types_in_schema_inference = r"""'{"default":"0"}'"""
 
 input_format_parquet_spatial_filter_push_down = r"""'{"default":"1"}'"""
+
+input_format_parquet_use_constant_column_optimization = r"""'{"default":"1"}'"""
 
 input_format_parquet_use_native_reader = r"""'{"default":"0"}'"""
 
