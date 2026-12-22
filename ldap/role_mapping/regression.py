@@ -8,7 +8,11 @@ append_path(sys.path, "..", "..")
 from helpers.cluster import create_cluster
 from helpers.argparser import argparser, CaptureClusterArgs
 from ldap.role_mapping.requirements import *
-from helpers.common import check_clickhouse_version, experimental_analyzer
+from helpers.common import (
+    check_clickhouse_version,
+    check_if_antalya_build,
+    experimental_analyzer,
+)
 
 
 # Cross-outs of known fails
@@ -19,6 +23,22 @@ xfails = {
     ],
     "cluster secret/external user directory/:/:/cluster with secret/ldap user/:mapped True/select using mapped role/with privilege on source and distributed": [
         (Fail, "https://github.com/ClickHouse/ClickHouse/issues/34130")
+    ],
+    "cluster secret/external user directory/dynamic/:/:/ldap user/:mapped True/select using mapped role": [
+        (
+            Fail,
+            "https://github.com/Altinity/ClickHouse/issues/3183",
+            lambda test: check_if_antalya_build(test)
+            and check_clickhouse_version(">=26.8")(test),
+        )
+    ],
+    "cluster secret/external user directory/dynamic and static/:/:/ldap user/:mapped True/select using mapped role": [
+        (
+            Fail,
+            "https://github.com/Altinity/ClickHouse/issues/3183",
+            lambda test: check_if_antalya_build(test)
+            and check_clickhouse_version(">=26.8")(test),
+        )
     ],
     "user dn detection/mapping/add new role not present": [
         (Error, "https://github.com/ClickHouse/ClickHouse/issues/41380",check_clickhouse_version("<23.8")),
