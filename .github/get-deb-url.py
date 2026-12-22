@@ -90,6 +90,15 @@ def artifact_workflow_name(workflow_config):
     return ""
 
 
+def has_binary_build(workflow_config):
+    # 26.12+ publishes the raw binary from the release build only.
+    version = (workflow_config.get("custom_data") or {}).get("version") or {}
+    major, minor = version.get("major"), version.get("minor")
+    if isinstance(major, int) and isinstance(minor, int):
+        return (major, minor) < (26, 12)
+    return True
+
+
 def get_cached_build_url(workflow_config, s3_base_url):
     if ARCH == "x86_64":
         build_arch = "amd"
@@ -211,7 +220,11 @@ if __name__ == "__main__":
                 args.branch_name,
                 args.commit_hash,
                 # This is a good heuristic
-                "binary" if args.binary else "release",
+                (
+                    "binary"
+                    if args.binary and has_binary_build(workflow_config)
+                    else "release"
+                ),
                 artifact_workflow_name(workflow_config),
             )
         build_report = fetch_json(url)
