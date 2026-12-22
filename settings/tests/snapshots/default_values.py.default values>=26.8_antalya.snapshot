@@ -438,6 +438,8 @@ async_insert_threads = r"""'{"default":"16"}'"""
 
 async_insert_use_adaptive_busy_timeout = r"""'{"default":"1"}'"""
 
+async_insert_use_deduplication_cache = r"""'{"default":"1"}'"""
+
 async_query_sending_for_remote = r"""'{"default":"1"}'"""
 
 async_socket_for_remote = r"""'{"default":"1"}'"""
@@ -1738,6 +1740,8 @@ input_format_parquet_allow_geoparquet_parser = r"""'{"default":"1"}'"""
 
 input_format_parquet_allow_missing_columns = r"""'{"default":"1"}'"""
 
+input_format_parquet_bloom_filter_coalesce_max_bytes = r"""'{"default":"67108864"}'"""
+
 input_format_parquet_bloom_filter_push_down = r"""'{"default":"1"}'"""
 
 input_format_parquet_case_insensitive_column_matching = r"""'{"default":"0"}'"""
@@ -1775,6 +1779,10 @@ input_format_parquet_prefer_block_bytes = r"""'{"default":"16744704"}'"""
 input_format_parquet_prefetch_memory_fraction = r"""'{"default":"0.6"}'"""
 
 input_format_parquet_preserve_order = r"""'{"default":"0"}'"""
+
+input_format_parquet_read_alignment_bytes = r"""'{"default":"0"}'"""
+
+input_format_parquet_read_alignment_min_bytes = r"""'{"default":"1048576"}'"""
 
 input_format_parquet_skip_columns_with_unsupported_types_in_schema_inference = r"""'{"default":"0"}'"""
 
