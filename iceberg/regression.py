@@ -22,6 +22,19 @@ from helpers.common import (
 )
 
 
+def argparser(parser):
+    """Minio arguments plus the REST catalog to run against."""
+    argparser_minio(parser)
+
+    parser.add_argument(
+        "--rest-catalog",
+        choices=["ice", "lakekeeper"],
+        default="ice",
+        help="REST catalog the ice-rest-catalog tests run against "
+        "(default: ice)",
+    )
+
+
 xfails = {
     "/iceberg/token forwarding/capture/server setting is reported as hot reloadable": [
         (
@@ -973,7 +986,7 @@ def _sweep_runtime_users_d_overlays():
 @Name("iceberg")
 @FFails(ffails)
 @XFails(xfails)
-@ArgumentParser(argparser_minio)
+@ArgumentParser(argparser)
 @Specifications(Apache_Iceberg_Table)
 @CaptureClusterArgs
 @CaptureMinioArgs
@@ -984,8 +997,10 @@ def regression(
     stress=None,
     with_analyzer=False,
     minio_args=None,
+    rest_catalog="ice",
 ):
     """Run tests for Iceberg tables."""
+    self.context.rest_catalog_profile = rest_catalog
     warnings.filterwarnings(
         "ignore", message="Delete operation did not match any records"
     )
@@ -1038,9 +1053,14 @@ def regression(
         test=load("iceberg.tests.iceberg_engine.native_create.feature", "feature"),
     )(minio_root_user=minio_root_user, minio_root_password=minio_root_password)
 
-    Feature(
-        test=load("iceberg.tests.iceberg_engine.token_forwarding.feature", "feature"),
-    )(minio_root_user=minio_root_user, minio_root_password=minio_root_password)
+    # Tests ice-rest-catalog's bearer-token checks; unsecured Lakekeeper
+    # ignores tokens, so a Lakekeeper run skips it.
+    if rest_catalog == "ice":
+        Feature(
+            test=load(
+                "iceberg.tests.iceberg_engine.token_forwarding.feature", "feature"
+            ),
+        )(minio_root_user=minio_root_user, minio_root_password=minio_root_password)
 
     Feature(
         test=load("iceberg.tests.iceberg_engine.aggregate_states.feature", "feature"),

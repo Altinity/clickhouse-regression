@@ -88,6 +88,7 @@ on:
           - extended_precision_data_types
           - functions
           - iceberg
+          - iceberg_lakekeeper
           - jwt_authentication
           - kafka
           - kerberos
@@ -1251,6 +1252,27 @@ jobs:
       timeout_minutes: 180
       storage_path: /iceberg 
       regression_args: '--only "/iceberg/iceberg engine/glue catalog/*" "/iceberg/iceberg table engine/*"'
+      runner_type: ${{ inputs.arch == 'arm64' && 'type-cax41' || 'type-cpx62' }}
+      ref: ${{ inputs.ref }}
+      package: ${{ inputs.package }}
+      version: ${{ inputs.version }}
+      flags: ${{ inputs.flags }}
+      output_format: ${{ inputs.output_format }}
+      extra_args: ${{ inputs.extra_args }}
+      artifacts: ${{ inputs.artifacts }}
+      runner_arch: ${{ inputs.arch }}
+    secrets: inherit
+
+  iceberg_lakekeeper:
+    # Opt-in until the first Lakekeeper results are triaged.
+    if: ${{ inputs.suite == 'iceberg_lakekeeper' }}
+    uses: ./.github/workflows/reusable-suite.yml
+    with:
+      suite_name: iceberg
+      job_name: iceberg_lakekeeper
+      timeout_minutes: 180
+      storage_path: /iceberg 
+      regression_args: '--rest-catalog lakekeeper --only "/iceberg/iceberg engine/rest catalog/*" "/iceberg/s3 table function/*" "/iceberg/icebergS3 table function/*" "/iceberg/iceberg cache/*" "/iceberg/iceberg table engine/*" "/iceberg/export partition/*"'
       runner_type: ${{ inputs.arch == 'arm64' && 'type-cax41' || 'type-cpx62' }}
       ref: ${{ inputs.ref }}
       package: ${{ inputs.package }}
