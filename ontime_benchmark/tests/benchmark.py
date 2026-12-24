@@ -209,7 +209,7 @@ def create_ontime_table(self, table_name, table_settings, node=None):
     finally:
         with Finally("I drop the table"):
             node.query(
-                f"DROP TABLE IF EXISTS {table_name} SETTINGS receive_timeout=3600",
+                f"DROP TABLE IF EXISTS {table_name} SYNC SETTINGS receive_timeout=3600",
                 timeout=3600,
             )
 
