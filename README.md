@@ -686,9 +686,28 @@ git fetch origin
 git push origin origin/main:release
 ```
 
-This moves `release` to the current `origin/main`. It does not touch your working tree, so there is no need to check out `release` or to stash local changes first. The push is a normal push, not a force-push: it succeeds only when `release` can fast-forward to `main`. If git rejects it, `release` has a commit that is not on `main`. Do not commit to `release` directly; anything that has to be in `release` goes into `main` first.
+This moves `release` to the current `origin/main`. It does not touch your working tree, so there is no need to check out `release` or to stash local changes first. The push is a normal push, not a force-push. Do not commit to `release` directly; anything that has to be in `release` goes into `main` first.
 
-The older commands (`git reset --hard origin/main` followed by `git push --force origin release`) still work, but they are no longer needed.
+If an update causes problems, move `release` back to an earlier commit of `main`. This is the only case that needs a force-push:
+
+```bash
+git push --force origin <sha>:release
+```
+
+### Push or pull request to `release` is rejected
+
+`release` only accepts commits that were pushed to `main`. A ruleset requires a check that the [on-main.yml](.github/workflows/on-main.yml) workflow adds to the last commit of each push to `main`. When the check is missing, a pull request to `release` cannot be merged, and `git push` fails with this error:
+
+```
+remote: error: GH013: Repository rule violations found for refs/heads/release.
+remote: - Required status check "on-main: release only accepts commits from main, see README" is expected.
+```
+
+What to do:
+
+* **You want to change something in `release`:** push the change to `main`, or open the pull request against `main`. If the pull request is already open, click **Edit** next to its title and change the base branch to `main`. Then update `release` as described above.
+* **You are updating `release` from `main`:** wait until the check passes on the [latest commit of `main`](https://github.com/Altinity/clickhouse-regression/commits/main), then push again.
+* **The commit is on `main` but does not have the check:** use a later commit that has it. Only the last commit of each push gets the check. Commits with `[skip ci]` and commits older than `7e089cd4b` do not have it.
 
 [Python 3]: https://www.python.org/
 [Ubuntu]: https://ubuntu.com/ 
