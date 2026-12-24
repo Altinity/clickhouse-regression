@@ -1,0 +1,34 @@
+name: PR to release
+
+# Fails on every pull request to the release branch and explains what to do.
+# The merge itself is blocked by the ruleset that requires the check from
+# on-main.yml. This workflow only gives the reason.
+
+on:
+  pull_request:
+    branches:
+      - release
+    # "edited" covers a pull request whose base branch is changed to release.
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  wrong-base-branch:
+    name: "Wrong base branch: change it to main"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Explain how to fix the pull request
+        run: |
+          echo "::error title=Wrong base branch::Pull requests to release are not accepted. Click Edit next to the pull request title and change the base branch to main."
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ## Wrong base branch
+
+          `release` only accepts commits that are already on `main`, so this pull request cannot be merged.
+
+          Click **Edit** next to the pull request title and change the base branch to `main`.
+
+          See [Release Branch](https://github.com/Altinity/clickhouse-regression/blob/main/README.md#release-branch) in the README.
+          EOF
+          exit 1
