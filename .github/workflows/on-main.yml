@@ -1,0 +1,27 @@
+name: On main
+
+# Marks commits pushed to main with the "on-main" check.
+# The ruleset for the release branch requires this check, so release can only
+# be moved to a commit that is already on main:
+#
+#   git fetch origin
+#   git push origin origin/main:release
+#
+# The ruleset refers to the check by the job name. Do not rename the job, and do
+# not add other triggers: the check must only exist on commits pushed to main.
+
+on:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  on-main:
+    name: on-main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Mark commit
+        run: echo "$GITHUB_SHA is on main"
