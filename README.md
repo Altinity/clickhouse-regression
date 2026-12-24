@@ -9,12 +9,13 @@ that involves several ClickHouse instances, custom configs, ZooKeeper, etc.
 
 ##  🗓 Scheduled Regression Runs
 
-Results for **the latest** scheduled workflow runs. Most scheduled runs are **x86 only**. **arm64** runs on ClickHouse **head**, ClickHouse **26.8**, **Antalya 26.8**, and **Altinity stable 26.8**.
+Results for **the latest** scheduled workflow runs. Most scheduled runs are **x86 only**. **arm64** runs on ClickHouse **head**, ClickHouse **26.12**, **Antalya 26.8**, and **Altinity stable 26.8**.
 
 | ClickHouse Version                  | Status                                                                                                                                                                                                                                                                                |
 |-------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **`head`** (x86 + arm64)            | [![Scheduled ClickHouse head](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-head.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-head.yml)                  |
-| **`26.8`** (x86 + arm64)            | [![🗓 Scheduled ClickHouse 26.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-8.yml) |
+| **`26.12`** (x86 + arm64)            | [![🗓 Scheduled ClickHouse 26.12](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-12.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-12.yml) |
+| **`26.8`**                          | [![🗓 Scheduled ClickHouse 26.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-8.yml) |
 | **`26.3`**                          | [![🗓 Scheduled ClickHouse 26.3](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-3.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-26-3.yml) |
 | **`25.8`**                          | [![🗓 Scheduled ClickHouse 25.8](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-25-8.yml.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-clickhouse-25-8.yml.yml) |
 | **`26.8.65.20001.altinityantalya`** (x86 + arm64) | [![🗓 Scheduled Altinity 26.8 Antalya](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-26-8.yml/badge.svg)](https://github.com/Altinity/clickhouse-regression/actions/workflows/scheduled-regression-altinity-antalya-26-8.yml)      |
@@ -43,7 +44,7 @@ All times UTC.
 | **Saturday**  | ❌   | ✅             |
 
 - **head** runs at 00:00 UTC on Tuesday and Thursday (x86 + arm64).
-- **All other versions** run once a week at 22:00 UTC on Saturday (x86 only, except ClickHouse **26.8**, **Antalya 26.8**, and **Altinity stable 26.8**, which also run arm64).
+- **All other versions** run once a week at 22:00 UTC on Saturday (x86 only, except ClickHouse **26.12**, **Antalya 26.8**, and **Altinity stable 26.8**, which also run arm64).
 
 ## 🔍 Table of Contents
 
