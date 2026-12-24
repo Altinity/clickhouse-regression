@@ -1,14 +1,16 @@
 name: On main
 
-# Marks commits pushed to main with the "on-main" check.
+# Marks commits pushed to main with the check defined below.
 # The ruleset for the release branch requires this check, so release can only
 # be moved to a commit that is already on main:
 #
 #   git fetch origin
 #   git push origin origin/main:release
 #
-# The ruleset refers to the check by the job name. Do not rename the job, and do
-# not add other triggers: the check must only exist on commits pushed to main.
+# GitHub shows the job name in the error when a push or a pull request to release
+# is rejected, so the name explains the reason. The ruleset refers to the check by
+# this exact name: do not change it without updating the ruleset. Do not add other
+# triggers: the check must only exist on commits pushed to main.
 
 on:
   push:
@@ -19,7 +21,7 @@ permissions: {}
 
 jobs:
   on-main:
-    name: on-main
+    name: "on-main: release only accepts commits from main, see README"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
