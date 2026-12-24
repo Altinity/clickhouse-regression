@@ -72,6 +72,77 @@ services:
       minio:
         condition: service_healthy
   
+  # Lakekeeper REST catalog (https://github.com/lakekeeper/lakekeeper), used
+  # when regression.py runs with --rest-catalog lakekeeper. Unsecured: no
+  # auth, so ClickHouse and PyIceberg connect without a token.
+  lakekeeper-db:
+    image: postgres:17
+    environment:
+      - POSTGRES_PASSWORD=postgres
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -p 5432 -d postgres"]
+      interval: 2s
+      timeout: 10s
+      retries: 10
+      start_period: 10s
+
+  lakekeeper-migrate:
+    image: &lakekeeper-image quay.io/lakekeeper/catalog:v0.15.3
+    environment: &lakekeeper-env
+      - LAKEKEEPER__PG_ENCRYPTION_KEY=This-is-NOT-Secure!
+      - LAKEKEEPER__PG_DATABASE_URL_READ=postgresql://postgres:postgres@lakekeeper-db:5432/postgres
+      - LAKEKEEPER__PG_DATABASE_URL_WRITE=postgresql://postgres:postgres@lakekeeper-db:5432/postgres
+      - RUST_LOG=info
+    restart: "no"
+    command: ["migrate"]
+    depends_on:
+      lakekeeper-db:
+        condition: service_healthy
+
+  lakekeeper:
+    image: *lakekeeper-image
+    environment: *lakekeeper-env
+    command: ["serve"]
+    ports:
+      - 8181:8181
+    healthcheck:
+      test: ["CMD", "/home/nonroot/lakekeeper", "healthcheck"]
+      interval: 2s
+      timeout: 10s
+      retries: 10
+      start_period: 5s
+    depends_on:
+      lakekeeper-migrate:
+        condition: service_completed_successfully
+      lakekeeper-db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  # One-shot: bootstrap Lakekeeper and create the "demo" warehouse at
+  # s3://warehouse/lakekeeper/. STS and remote signing are both off, so
+  # clients use their own S3 keys and Lakekeeper vends no credentials.
+  lakekeeper-init:
+    image: curlimages/curl:8.11.1
+    restart: "no"
+    configs:
+      - source: lakekeeper-warehouse-json
+        target: /tmp/warehouse.json
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        curl -sS -X POST http://lakekeeper:8181/management/v1/bootstrap -H 'Content-Type: application/json' --data '{"accept-terms-of-use": true}' -o /dev/null -w 'bootstrap: %{http_code}\n'
+        code=$$(curl -sS -X POST http://lakekeeper:8181/management/v1/warehouse -H 'Content-Type: application/json' --data @/tmp/warehouse.json -o /tmp/out -w '%{http_code}')
+        echo "create warehouse: $$code"; cat /tmp/out; echo
+        case "$$code" in 2*|409) exit 0 ;; *) exit 1 ;; esac
+    depends_on:
+      lakekeeper:
+        condition: service_healthy
+      mc:
+        condition: service_healthy
+
   localstack:
     image: localstack/localstack-pro
     container_name: iceberg_localstack
@@ -172,11 +243,36 @@ services:
       #   condition: service_healthy
       mc:
         condition: service_healthy
+      lakekeeper-init:
+        condition: service_completed_successfully
 
 volumes:
   localstack_data:
 
 configs:
+  lakekeeper-warehouse-json:
+    content: |
+      {
+        "warehouse-name": "demo",
+        "project-id": "00000000-0000-0000-0000-000000000000",
+        "storage-profile": {
+          "type": "s3",
+          "bucket": "warehouse",
+          "key-prefix": "lakekeeper",
+          "endpoint": "http://minio:9000",
+          "region": "us-east-1",
+          "path-style-access": true,
+          "flavor": "s3-compat",
+          "sts-enabled": false,
+          "remote-signing-enabled": false
+        },
+        "storage-credential": {
+          "type": "s3",
+          "credential-type": "access-key",
+          "access-key-id": "admin",
+          "secret-access-key": "password"
+        }
+      }
   ice-rest-catalog-yaml:
     content: |
       uri: jdbc:sqlite:file:/var/lib/ice-rest-catalog/db.sqlite?journal_mode=WAL&synchronous=OFF&journal_size_limit=500

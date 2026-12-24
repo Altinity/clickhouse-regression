@@ -43,6 +43,54 @@ from helpers.common import getuid
 
 CATALOG_TYPE = "rest"
 
+# REST catalog the suite runs against, chosen with regression.py
+# --rest-catalog. Helpers whose argument is left at UNSET take the value from
+# the active profile; an explicitly passed value (None included) always wins.
+UNSET = object()
+
+REST_CATALOG_PROFILES = {
+    "ice": {
+        # PyIceberg, from the host
+        "uri": "http://localhost:5000/",
+        "token": "foo",
+        "warehouse": None,
+        # ClickHouse DataLakeCatalog, from inside the compose network
+        "clickhouse_url": "http://ice-rest-catalog:5000",
+        "clickhouse_warehouse": "s3://bucket1/",
+        "clickhouse_auth_header": "Authorization: Bearer foo",
+        # ice does not send s3.endpoint back to clients
+        "pin_s3_endpoint": False,
+    },
+    "lakekeeper": {
+        "uri": "http://localhost:8181/catalog",
+        "token": None,
+        "warehouse": "demo",
+        "clickhouse_url": "http://lakekeeper:8181/catalog",
+        "clickhouse_warehouse": "demo",
+        "clickhouse_auth_header": None,
+        # Lakekeeper's table config carries s3.endpoint=http://minio:9000,
+        # which the host cannot resolve: keep the client's own endpoint.
+        "pin_s3_endpoint": True,
+    },
+}
+
+
+def rest_catalog_profile(context):
+    """Return the active REST catalog profile (ice unless chosen otherwise)."""
+    return REST_CATALOG_PROFILES[getattr(context, "rest_catalog_profile", "ice")]
+
+
+def _pin_s3_endpoint(catalog, s3_endpoint):
+    """Make every FileIO of *catalog* use *s3_endpoint*, overriding the
+    s3.endpoint that the catalog server returns in the table config."""
+    load_file_io = catalog._load_file_io
+
+    def _load_file_io(properties={}, location=None):
+        return load_file_io({**properties, "s3.endpoint": s3_endpoint}, location)
+
+    catalog._load_file_io = _load_file_io
+
+
 _PRIMITIVE_TYPES = [
     StringType,
     IntegerType,
@@ -63,17 +111,30 @@ _PRIMITIVE_TYPES = [
 @TestStep(Given)
 def create_rest_catalog(
     self,
-    uri="http://localhost:5000/",  # "http://localhost:8182/"
+    uri=UNSET,
     name=None,
     s3_access_key_id="test",
     s3_secret_access_key="test",
     s3_endpoint="http://localhost:9002",
     catalog_type=CATALOG_TYPE,
-    auth_header="foo",
+    auth_header=UNSET,
+    warehouse=UNSET,
     clean_up_minio_bucket=True,
 ):
     if name is None:
         name = f"catalog_{getuid()}"
+
+    # A caller that names its own catalog (e.g. Tabular.io) keeps the
+    # historical defaults whichever profile is active.
+    if uri is UNSET:
+        profile = rest_catalog_profile(self.context)
+        uri = profile["uri"]
+    else:
+        profile = REST_CATALOG_PROFILES["ice"]
+    if auth_header is UNSET:
+        auth_header = profile["token"]
+    if warehouse is UNSET:
+        warehouse = profile["warehouse"]
 
     try:
         conf = {
@@ -87,6 +148,9 @@ def create_rest_catalog(
         if auth_header:
             conf["token"] = auth_header
 
+        if warehouse:
+            conf["warehouse"] = warehouse
+
         if sys.platform == "darwin":
             conf["py-io-impl"] = "pyiceberg.io.fsspec.FsspecFileIO"
 
@@ -94,6 +158,10 @@ def create_rest_catalog(
             name,
             **conf,
         )
+
+        if profile["pin_s3_endpoint"]:
+            _pin_s3_endpoint(catalog, s3_endpoint)
+
         yield catalog
 
     finally:
