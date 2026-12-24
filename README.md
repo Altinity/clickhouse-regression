@@ -682,17 +682,13 @@ The `release` branch is the copy of `main` that runs on pull requests. Developme
 Before updating, check that the latest scheduled and manual runs on `main` are in the state you want PRs to run against, and that everything you want in `release` is already pushed to `origin/main`.
 
 ```bash
-git checkout main
-git pull
-git checkout release
-git reset --hard origin/main
-git push --force origin release
-git checkout main
+git fetch origin
+git push origin origin/main:release
 ```
 
-This makes `release` identical to `origin/main`. **The push is a force-push**: any commit that is on `release` but not on `main` is discarded, and `release` is never merged or rebased. Do not commit to `release` directly. Anything that has to be in `release` goes into `main` first.
+This moves `release` to the current `origin/main`. It does not touch your working tree, so there is no need to check out `release` or to stash local changes first. The push is a normal push, not a force-push: it succeeds only when `release` can fast-forward to `main`. If git rejects it, `release` has a commit that is not on `main`. Do not commit to `release` directly; anything that has to be in `release` goes into `main` first.
 
-Commit or stash local changes before running the commands, because the checkouts fail when local changes conflict with the target branch.
+The older commands (`git reset --hard origin/main` followed by `git push --force origin release`) still work, but they are no longer needed.
 
 [Python 3]: https://www.python.org/
 [Ubuntu]: https://ubuntu.com/ 
