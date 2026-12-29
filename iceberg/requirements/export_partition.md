@@ -51,6 +51,8 @@
     * 7.6 [RQ.Iceberg.ExportPartition.MultiReplicaRecovery.ZooKeeperBounce](#rqicebergexportpartitionmultireplicarecoveryzookeeperbounce)
     * 7.7 [RQ.Iceberg.ExportPartition.MultiReplicaRecovery.RandomisedChaos](#rqicebergexportpartitionmultireplicarecoveryrandomisedchaos)
     * 7.8 [RQ.Iceberg.ExportPartition.MultiReplicaRecovery.SettingDisabledFailover](#rqicebergexportpartitionmultireplicarecoverysettingdisabledfailover)
+    * 7.9 [RQ.Iceberg.ExportPartition.DispatchTimeSchema.FailFast](#rqicebergexportpartitiondispatchtimeschemafailfast)
+    * 7.10 [RQ.Iceberg.ExportPartition.DispatchTimeSchema.LaggingReplicaRetry](#rqicebergexportpartitiondispatchtimeschemalaggingreplicaretry)
 * 8 [Observability and export settings](#observability-and-export-settings)
     * 8.1 [RQ.Iceberg.ExportPartition.SystemMonitoring.ReplicatedPartitionExports](#rqicebergexportpartitionsystemmonitoringreplicatedpartitionexports)
     * 8.2 [RQ.Iceberg.ExportPartition.SystemMonitoring.PartLog](#rqicebergexportpartitionsystemmonitoringpartlog)
@@ -468,6 +470,27 @@ version: 1.0
 Iceberg regression containers bind one host `users.d` directory into every replica service; overriding `profiles/default` on “just clickhouse1” is not replica-local, so the regression adds a dedicated restrictive profile and a matching **SQL** ``CREATE USER`` identity (``GRANT`` cannot extend ``users_xml``-only users).
 
 **Regression module:** `iceberg.tests.export_partition.replicas` (`replicas.py`).
+
+### RQ.Iceberg.ExportPartition.DispatchTimeSchema.FailFast
+version: 1.0
+
+[ClickHouse] SHALL fail a replicated `EXPORT PARTITION` task immediately when a deterministic schema error is raised while a part is dispatched, instead of leaving the task `PENDING` until the task timeout. The error is raised when the source schema changes between the moment the export is accepted and the moment a part is dispatched:
+
+* The task status SHALL become `FAILED` within seconds of the dispatch attempt.
+* The exception SHALL be recorded in `last_exception_per_replica` of `system.replicated_partition_exports`.
+* Nothing SHALL be committed to the Iceberg destination.
+
+**Regression module:** `iceberg.tests.export_partition.dispatch_time_schema` (`dispatch_time_schema.py`).
+
+### RQ.Iceberg.ExportPartition.DispatchTimeSchema.LaggingReplicaRetry
+version: 1.0
+
+[ClickHouse] SHALL NOT fail a replicated `EXPORT PARTITION` task because of a schema error raised on a replica that has not yet applied the source `ALTER` the export was accepted with. Such an error is not deterministic:
+
+* The task SHALL stay `PENDING` while the replica is behind.
+* The task SHALL reach `COMPLETED` with every source row in the destination once the replica applies the `ALTER`.
+
+**Regression module:** `iceberg.tests.export_partition.dispatch_time_schema` (`dispatch_time_schema.py`).
 
 ## Observability and export settings
 

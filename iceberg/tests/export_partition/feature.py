@@ -55,6 +55,7 @@ MODULES = (
     "disaster_recovery",
     "multi_replica_recovery",
     "replicas",
+    "dispatch_time_schema",  # Altinity/ClickHouse#3219
     "system_monitoring",
     "settings",
     "direct_writes",
