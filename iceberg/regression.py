@@ -795,6 +795,13 @@ ffails = {
         "build that has it; older builds export without the check.",
         lambda test: True,
     ),
+    "/iceberg/export partition/: catalog/*/dispatch time schema/*": (
+        Skip,
+        "dispatch-time schema fail-fast is not merged yet "
+        "(Altinity/ClickHouse#3219). Delete this entry to run it against a "
+        "build that has it; older builds keep retrying instead of failing.",
+        lambda test: True,
+    ),
     "/iceberg/export partition/: catalog/*/schema compatibility/*": (
         Skip,
         "create-time schema compatibility matrix is not merged yet "
