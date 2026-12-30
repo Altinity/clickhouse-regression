@@ -778,9 +778,9 @@ ffails = {
     ),
     "/iceberg/export partition/: catalog/plain merge tree/*": (
         Skip,
-        "Plain MergeTree EXPORT PARTITION is not merged yet "
-        "(Altinity/ClickHouse#2032)",
-        lambda test: True,
+        "Plain MergeTree EXPORT PARTITION is only in builds from "
+        "26.6.8.20001 (Altinity/ClickHouse#2032, #2290)",
+        check_clickhouse_version("<26.6.8.20001"),
     ),
     "/iceberg/export partition/: catalog/*/settings/schema match mode/*": (
         Skip,
@@ -796,15 +796,15 @@ ffails = {
     ),
     "/iceberg/export partition/: catalog/*/system monitoring/commit-info columns name Iceberg files after success": (
         Skip,
-        "commit-info persistence is not in a released build yet "
+        "commit-info persistence is only in builds from 26.6.8.20001 "
         "(Altinity/ClickHouse#2290)",
-        lambda test: True,
+        check_clickhouse_version("<26.6.8.20001"),
     ),
     "/iceberg/export partition/: catalog/*/system monitoring/commit-info columns stay empty before commit": (
         Skip,
-        "commit-info persistence is not in a released build yet "
+        "commit-info persistence is only in builds from 26.6.8.20001 "
         "(Altinity/ClickHouse#2290)",
-        lambda test: True,
+        check_clickhouse_version("<26.6.8.20001"),
     ),
     # Altinity/ClickHouse#2157: getIcebergType gained Int8/UInt8/Bool/Decimal
     # on 26.6. Older builds still reject those types.
