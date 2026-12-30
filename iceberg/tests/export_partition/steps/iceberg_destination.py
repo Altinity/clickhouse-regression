@@ -49,6 +49,7 @@ def create_iceberg_s3_destination(
     columns,
     partition_by,
     table_name=None,
+    order_by=None,
     minio_root_user=None,
     minio_root_password=None,
     storage_endpoint=None,
@@ -69,6 +70,8 @@ def create_iceberg_s3_destination(
         partition_by: Expression used for ``PARTITION BY``. Empty string for
             an unpartitioned Iceberg table.
         table_name: Defaults to a unique name.
+        order_by: Sort order the table declares in its Iceberg metadata
+            (``ORDER BY`` clause). ``None`` declares none.
         minio_root_user / minio_root_password: S3 credentials.
         storage_endpoint: MinIO base URL, defaults to
             ``http://minio:9000``.
@@ -99,11 +102,13 @@ def create_iceberg_s3_destination(
 
     url = f"{storage_endpoint}/{location_prefix}/{table_name}/"
     pclause = f"PARTITION BY {partition_by}" if partition_by else ""
+    oclause = f"ORDER BY {order_by}" if order_by else ""
 
     query = textwrap.dedent(
         f"""
         CREATE TABLE {table_name} ({columns})
         ENGINE = IcebergS3('{url}', '{minio_root_user}', '{minio_root_password}')
+        {oclause}
         {pclause}
         SETTINGS {settings_str}
         """
@@ -259,6 +264,7 @@ _ICEBERG_S3_ONLY_KWARGS = (
     "location_prefix",
     "extra_settings",
     "query_settings",
+    "order_by",
 )
 
 

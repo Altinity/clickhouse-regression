@@ -68,6 +68,9 @@
     * 9.5 [RQ.Iceberg.ExportPartition.MinMaxPruning](#rqicebergexportpartitionminmaxpruning)
 * 10 [Source replica and ZooKeeper compatibility](#source-replica-and-zookeeper-compatibility)
     * 10.1 [RQ.Iceberg.ExportPartition.ZooKeeperCompat](#rqicebergexportpartitionzookeepercompat)
+* 11 [Destination sort order compatibility](#destination-sort-order-compatibility)
+    * 11.1 [RQ.Iceberg.ExportPartition.SortOrderCompatibility.AcceptedSortOrders](#rqicebergexportpartitionsortordercompatibilityacceptedsortorders)
+    * 11.2 [RQ.Iceberg.ExportPartition.SortOrderCompatibility.MismatchRejection](#rqicebergexportpartitionsortordercompatibilitymismatchrejection)
 
 ## Introduction
 
@@ -598,3 +601,37 @@ version: 1.0
 [ClickHouse] SHALL recreate the **`/exports`** coordination subtree under a `ReplicatedMergeTree` table's ZooKeeper path during normal replica attach / restart flows, so tables whose ZooKeeper state predates the export feature — or has had `/exports` deleted by an operator — become eligible for `EXPORT PARTITION` after a documented recovery step (`SYSTEM RESTART REPLICA` or full server restart) without manual ZooKeeper surgery.
 
 **Regression module:** `iceberg.tests.export_partition.zk_compat` (`zk_compat.py`).
+
+## Destination sort order compatibility
+
+### RQ.Iceberg.ExportPartition.SortOrderCompatibility.AcceptedSortOrders
+version: 1.0
+
+[ClickHouse] SHALL accept `EXPORT PARTITION` into an Iceberg destination whose default sort order is guaranteed by the source `ORDER BY`, because an export writes the rows of each part in the order the source stores them, without sorting. The sort order of the destination is guaranteed when it is a prefix of the source sorting key, every element being the source element at the same position or a monotonic function of it, in the same direction. In particular:
+
+* A destination without a sort order SHALL always be accepted.
+* A destination sort order identical to, or a strict prefix of, the source sorting key SHALL be accepted.
+* A monotonic but not strictly monotonic function of a source element (for example `day`) SHALL be accepted as the last element of the destination sort order.
+* A `DESC` element SHALL be accepted over a `DESC` source element, including a `Nullable` one whose NULLs are stored first.
+* With `export_merge_tree_part_schema_match_mode = 'NAME'` the columns of the sort order SHALL be matched by name, not by position.
+
+In every accepted case each exported data file SHALL be sorted by the destination sort order.
+
+**Regression module:** `iceberg.tests.export_partition.sort_order_compatibility` (`sort_order_compatibility.py`).
+
+### RQ.Iceberg.ExportPartition.SortOrderCompatibility.MismatchRejection
+version: 1.0
+
+[ClickHouse] SHALL reject `EXPORT PARTITION` synchronously with `BAD_ARGUMENTS` when the source `ORDER BY` does not guarantee the sort order of the Iceberg destination, including:
+
+* A destination sort order longer than the source sorting key, or a source without a sorting key.
+* A destination element that is not the source element at the same position (the first element skipped, or the elements in another order).
+* A direction that differs from the source one.
+* A non-strictly monotonic function (for example `day`) that is not the last element, or a cast that loses precision (`DateTime64(9)` to `DateTime64(6)`).
+* A function that is not monotonic (for example `icebergBucket`).
+* A `Nullable` source element whose NULL placement differs from the `null-order` of the destination field.
+* With `export_merge_tree_part_schema_match_mode = 'POSITION'` (the default), a sort order column that is not at the same position, with the same name, in both tables.
+
+In every rejected case nothing is scheduled and the destination stays empty.
+
+**Regression module:** `iceberg.tests.export_partition.sort_order_compatibility` (`sort_order_compatibility.py`).
