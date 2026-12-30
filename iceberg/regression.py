@@ -788,6 +788,13 @@ ffails = {
         "(Altinity/ClickHouse#2220)",
         lambda test: True,
     ),
+    "/iceberg/export partition/: catalog/*/sort order compatibility/*": (
+        Skip,
+        "destination sort order check is not merged yet "
+        "(Altinity/ClickHouse#3213). Delete this entry to run it against a "
+        "build that has it; older builds export without the check.",
+        lambda test: True,
+    ),
     "/iceberg/export partition/: catalog/*/schema compatibility/*": (
         Skip,
         "create-time schema compatibility matrix is not merged yet "
