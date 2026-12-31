@@ -54,8 +54,8 @@ python3 cicd-trigger.py [options]
 |-----------------------|----------------------------------------------------|-------------------------------------------------------------------|
 | `--arch`              | Architecture: `x86` or `arm64`, passed to `run-regression.yml` | `x86`                                                 |
 | `--branch`            | Branch to run tests on                             | `main`                                                            |
-| `--package`           | ClickHouse package URL (`docker://` or `https://`) | `docker://altinity/clickhouse-server:25.3.14.10003.altinitystable` |
-| `--version`           | Expected ClickHouse version                        | `25.3.14.10003.altinitystable`                                     |
+| `--package`           | ClickHouse package URL (`docker://` or `https://`) | `docker://altinity/clickhouse-server:25.3.14.10004.altinitystable` |
+| `--version`           | Expected ClickHouse version                        | `25.3.14.10004.altinitystable`                                     |
 | `--flags`             | Test flags (see below)                             | `--use-keeper --with-analyzer`                                    |
 | `-s, --suite`         | Test suite to run (see below). Any name the workflow on `--branch` accepts | `all`                                     |
 | `--artifacts`         | Artifact bucket. The workflow accepts only `hetzner` | `hetzner`                                                       |
