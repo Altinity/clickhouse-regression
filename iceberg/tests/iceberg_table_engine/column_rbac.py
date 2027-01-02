@@ -82,7 +82,6 @@ def feature(self, minio_root_user, minio_root_password, node=None):
 
     with Given("create catalog and namespace"):
         catalog = catalog_steps.create_catalog(
-            uri="http://localhost:5000/",
             s3_endpoint="http://localhost:9002",
             s3_access_key_id=minio_root_user,
             s3_secret_access_key=minio_root_password,

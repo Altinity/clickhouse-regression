@@ -23,11 +23,11 @@ def create_experimental_iceberg_database_with_rest_catalog(
     s3_access_key_id,
     s3_secret_access_key,
     database_name=None,
-    warehouse="s3://bucket1/",
-    rest_catalog_url="http://ice-rest-catalog:5000",
+    warehouse=catalog_steps.UNSET,
+    rest_catalog_url=catalog_steps.UNSET,
     catalog_type=CATALOG_TYPE,
     storage_endpoint="http://minio:9000/warehouse",
-    auth_header="Authorization: Bearer foo",
+    auth_header=catalog_steps.UNSET,
     cluster_name=None,
     namespaces=None,
     default_base_location=None,
@@ -57,6 +57,18 @@ def create_experimental_iceberg_database_with_rest_catalog(
 
     if database_name is None:
         database_name = "iceberg_database_" + getuid()
+
+    # Defaults come from the active REST catalog profile (--rest-catalog);
+    # a caller that names its own catalog URL keeps the historical defaults.
+    if rest_catalog_url is catalog_steps.UNSET:
+        profile = catalog_steps.rest_catalog_profile(self.context)
+        rest_catalog_url = profile["clickhouse_url"]
+    else:
+        profile = catalog_steps.REST_CATALOG_PROFILES["ice"]
+    if warehouse is catalog_steps.UNSET:
+        warehouse = profile["clickhouse_warehouse"]
+    if auth_header is catalog_steps.UNSET:
+        auth_header = profile["clickhouse_auth_header"]
 
     database_engine_name = (
         "Iceberg" if check_clickhouse_version("<25.3")(self) else "DataLakeCatalog"
